@@ -3,12 +3,13 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AppSwitcher from './AppSwitcher.vue'
 import BaseAvatar from './BaseAvatar.vue'
+import BaseBottomNav from './BaseBottomNav.vue'
 import BaseIcon from './BaseIcon.vue'
 import BaseSubSidebar from './BaseSubSidebar.vue'
 import BaseToast from './BaseToast.vue'
 import CommandPalette from './CommandPalette.vue'
 import { pageAction } from './shellState'
-import type { ShellApp, ShellCreate, ShellMenuGroup, ShellNotice, ShellSearchItem } from './shellTypes'
+import type { ShellApp, ShellCreate, ShellMenuGroup, ShellMenuItem, ShellNotice, ShellSearchItem } from './shellTypes'
 
 const props = defineProps<{
   apps: readonly ShellApp[]
@@ -23,6 +24,9 @@ const props = defineProps<{
   creates: readonly ShellCreate[]
   searchItems: readonly ShellSearchItem[]
   settingsRoute?: string | undefined
+  accountRoute?: string | undefined
+  bottomNav?: readonly ShellMenuItem[] | undefined
+  remoteSearch?: ((q: string) => Promise<ShellSearchItem[]>) | undefined
 }>()
 const emit = defineEmits<{ logout: [] }>()
 
@@ -122,6 +126,7 @@ function runCreate(c: ShellCreate): void {
           </button>
           <div v-if="account" class="bmenu" role="menu" style="top: auto; bottom: 4px; left: calc(100% + 4px); right: auto">
             <div class="who">{{ user }}<small v-if="userSub">{{ userSub }}</small></div>
+            <button v-if="accountRoute" type="button" role="menuitem" data-testid="account-link" @click="go(accountRoute)"><BaseIcon name="person" />Tài khoản của tôi</button>
             <button type="button" role="menuitem" data-testid="logout" @click="emit('logout')"><BaseIcon name="logout" />Đăng xuất</button>
           </div>
         </div>
@@ -166,7 +171,8 @@ function runCreate(c: ShellCreate): void {
 
     <div v-if="railOpen || sideOpen" class="bpop-scrim" style="z-index: 29" @click="closeAll" />
     <AppSwitcher v-if="switcher" :apps="apps" @close="switcher = false" @pick="switcher = false" />
-    <CommandPalette v-if="palette" :items="searchItems" @close="palette = false" @go="go" />
+    <CommandPalette v-if="palette" :items="searchItems" :remote="remoteSearch" @close="palette = false" @go="go" />
+    <BaseBottomNav :items="bottomNav ?? []" />
     <BaseToast />
   </div>
 </template>

@@ -13,7 +13,7 @@ from typing import Any
 
 import frappe  # type: ignore[import-not-found]
 
-from vita_erp.vita_core.frappe_api import check, map_errors, module_guard
+from vita_erp.vita_core.frappe_api import check, map_errors, module_guard, write_audit
 
 from ..domain import ticket_types as tt
 from ..services import approval_service as svc
@@ -49,9 +49,13 @@ def approve(name: str) -> dict[str, Any]:
 @frappe.whitelist()
 @module_guard(MOD)
 @map_errors
-def reject(name: str) -> dict[str, Any]:
+def reject(name: str, reason: str = "") -> dict[str, Any]:
     check(MOD, "approve")
-    return svc.act(name, frappe.session.user, False)
+    result = svc.act(name, frappe.session.user, False)
+    text = " ".join((reason or "").split())[:200]
+    if text:
+        write_audit("Vita Approval Request", name, "reject_reason", {"reason": text})
+    return result
 
 
 @frappe.whitelist()

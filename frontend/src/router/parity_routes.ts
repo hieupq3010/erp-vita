@@ -63,6 +63,11 @@ const [KD, TC, VH, NS] = PARITY_CATEGORIES
 /** Mục menu theo 4 nhóm; mỗi mục trỏ tới một route có thật trong `parityRoutes`. */
 export const PARITY_NAV: readonly ParityNavItem[] = [
   { id: 'crm', label: 'CRM', module: 'mod_crm', route: '/vita/crm', category: KD },
+  { id: 'crm-leads', label: 'Lead', module: 'mod_crm', route: '/vita/crm/leads', category: KD },
+  { id: 'crm-funnel', label: 'Phễu bán hàng', module: 'mod_crm', route: '/vita/crm/funnel', category: KD },
+  { id: 'crm-customers', label: 'Khách hàng', module: 'mod_crm', route: '/vita/crm/customers', category: KD },
+  { id: 'crm-contacts', label: 'Liên hệ', module: 'mod_crm', route: '/vita/crm/contacts', category: KD },
+  { id: 'crm-trash', label: 'Thùng rác CRM', module: 'mod_crm', route: '/vita/crm/trash', category: KD, requires: 'delete' },
   { id: 'crm-360', label: 'Khách hàng 360', module: 'mod_crm', route: '/vita/crm/customer360', category: KD },
   { id: 'omnichannel', label: 'Hộp thư đa kênh', module: 'mod_omnichannel', route: '/vita/omnichannel', category: KD },
   { id: 'portal-kb', label: 'Cổng tri thức', module: 'mod_portal_miniapp', route: '/vita/portal/kb', category: KD },

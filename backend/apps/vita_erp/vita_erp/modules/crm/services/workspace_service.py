@@ -13,7 +13,7 @@ import frappe  # type: ignore[import-not-found]
 
 from vita_erp.vita_core import rbac, registry
 from vita_erp.vita_core.errors import InvalidArgumentError, NotFoundError
-from vita_erp.vita_core.frappe_api import check, requested_modules, write_audit
+from vita_erp.vita_core.frappe_api import action_predicate, check, requested_modules, write_audit
 
 from ..domain import deal as dl
 from ..domain import lead as ld
@@ -29,7 +29,11 @@ _PIPELINE_FILTER_MAX = 200
 
 
 def _record(doc: Any) -> rbac.Record:
-    return rbac.Record(owner=doc.owner, department=getattr(doc, "department", None), branch=None)
+    return rbac.Record(
+        owner=doc.owner,
+        department=getattr(doc, "department", None),
+        branch=getattr(doc, "branch", None),
+    )
 
 
 def _get(doctype: str, name: str, *, lock: bool = False) -> Any:
@@ -117,10 +121,20 @@ def list_deals(
         DEAL,
         filters=filters,
         fields=["name", "title", "customer", "pipeline", "stage", "stage_since", "amount",
-                "probability", "status", "sales_person", "is_deleted", "modified"],
+                "probability", "status", "sales_person", "is_deleted", "modified", "owner", "department", "branch"],
         order_by="modified desc",
         limit_page_length=min(int(limit), 500),
     )  # fmt: skip
+    allow = action_predicate(MODULE, "read")
+    rows = [
+        r
+        for r in rows
+        if allow(
+            rbac.Record(
+                owner=r.get("owner"), department=r.get("department"), branch=r.get("branch")
+            )
+        )
+    ]
     needle = search.strip().lower()[:100]
     out = []
     for r in rows:
@@ -241,9 +255,9 @@ def soft_delete(kind: str, name: str, reason: str) -> dict[str, Any]:
     doctype = KINDS.get(kind)
     if doctype is None:
         raise InvalidArgumentError(f"Loại không hợp lệ: {kind}")
-    why = tr.clean_reason(reason)
     doc = _get(doctype, name, lock=True)
     check(MODULE, "delete", _record(doc))
+    why = tr.clean_reason(reason)
     if doctype == DEAL:
         tr.check_deal_deletable(_s(doc.status))
     if getattr(doc, "is_deleted", 0):

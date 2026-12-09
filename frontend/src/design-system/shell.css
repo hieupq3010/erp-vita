@@ -115,7 +115,7 @@
   .btop-search span, .btop-search kbd { display: none; }
   .bswitch { left: var(--space-8); width: calc(100vw - 16px); }
   .bswitch-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .bshell-content { padding: var(--space-12) var(--space-12) var(--space-40); }
+  .bshell-content { padding: var(--space-12) var(--space-12) calc(var(--space-40) + 56px); }
   .btop { padding: 0 var(--space-8); gap: var(--space-4); }
   .btn-cta span { display: none; }
   .btn-cta { padding: 0 var(--space-10); }

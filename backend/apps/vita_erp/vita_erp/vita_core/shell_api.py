@@ -131,7 +131,11 @@ def _employee_hits(query: str, like: str, effective: dict[str, bool]) -> list[di
 def _check_ref(ref_doctype: str, ref_name: str) -> None:
     if ref_doctype not in DOCTYPE_MODULE:
         raise InvalidArgumentError("DocType không hỗ trợ đánh dấu đã xem")
-    if not frappe.has_permission(ref_doctype, "read", doc=ref_name):
+    try:
+        doc = frappe.get_doc(ref_doctype, ref_name)
+    except frappe.DoesNotExistError as e:
+        raise InvalidArgumentError("Bản ghi không tồn tại") from e
+    if not frappe.has_permission(ref_doctype, "read", doc=doc):
         raise PermissionDeniedError("Không có quyền xem bản ghi")
 
 
@@ -358,7 +362,7 @@ def home_blocks() -> dict[str, Any]:
         rows = visible([r for r in rows if not r.get("is_deleted")], allow)
         hot = [r for r in rows if int(r.get("probability") or 0) >= 60][:5]
         blocks.append({"id": "deals_hot", "title": "Deal sắp chốt", "module": "mod_crm", "count": len(hot),
-                       "route": "/vita/crm/deals", "items": [{"label": _s(r["title"]), "sub": _s(r["stage"]),
+                       "route": "/vita/crm", "items": [{"label": _s(r["title"]), "sub": _s(r["stage"]),
                        "route": f"/vita/crm/deals/{r['name']}"} for r in hot]})  # fmt: skip
         leads = frappe.get_all("Vita Lead", filters={"status": "Open"}, fields=["name", "lead_name", "owner", "department", "branch", "is_deleted"],
                                limit_page_length=200)  # fmt: skip

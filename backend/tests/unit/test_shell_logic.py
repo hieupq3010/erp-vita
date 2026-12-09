@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import pytest
-
 from vita_erp.modules.crm.domain import trash as tr
 from vita_erp.vita_core import shell_logic as sl
 from vita_erp.vita_core.errors import InvalidArgumentError
@@ -43,7 +42,10 @@ def test_validate_menu_rejects_foreign_routes_and_duplicates() -> None:
         [{"route": "/vita/crm", "hidden": True}, {"route": "/vita/sales"}],
         ["/vita/crm", "/vita/crm", "http://evil", "/vita/sales"],
     )
-    assert items == [{"route": "/vita/crm", "hidden": True}, {"route": "/vita/sales", "hidden": False}]
+    assert items == [
+        {"route": "/vita/crm", "hidden": True},
+        {"route": "/vita/sales", "hidden": False},
+    ]
     assert pins == ["/vita/crm", "/vita/sales"]
     for bad in ("/admin", "//vita/x", "/vita/../etc", "javascript:alert(1)"):
         with pytest.raises(InvalidArgumentError):
