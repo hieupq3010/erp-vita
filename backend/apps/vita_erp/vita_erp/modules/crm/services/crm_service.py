@@ -80,7 +80,7 @@ def create_lead(fields: dict[str, str]) -> dict[str, Any]:
             company_name=clean.get("company_name", ""),
             lead_name=clean.get("lead_name", ""),
             city=clean.get("city", ""),
-        )  # fmt: skip
+        )
     )
     doc = frappe.get_doc(
         {"doctype": LEAD, **clean, "status": "Open", "lead_owner": frappe.session.user,
@@ -219,7 +219,7 @@ def customer_360(customer: str) -> dict[str, Any]:
             birthday=None,
             group=getattr(c, "customer_group", "") or "",
             owner=c.owner or "",
-        ),  # fmt: skip
+        ),
         orders.orders(customer),
         orders.order_bags(customer),
         rec.outstanding(customer),

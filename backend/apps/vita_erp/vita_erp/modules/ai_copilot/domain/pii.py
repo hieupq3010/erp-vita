@@ -1,4 +1,3 @@
-# ruff: noqa: E501
 """Che PII và secret TRƯỚC khi gửi LLM ngoài: SĐT, email, CCCD, số tài khoản, số thẻ, API key."""
 
 from __future__ import annotations

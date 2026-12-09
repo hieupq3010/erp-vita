@@ -7,13 +7,20 @@ import json
 import re
 from collections.abc import Collection
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, cast
 
 from ..ports import CopilotContext
 from .gateway import AiGateway, LlmRequest
 
 ACTION_KINDS = frozenset(
-    {"ask_phone", "send_order_link", "create_order", "send_payment_link", "call", "handover_manager"}
+    {
+        "ask_phone",
+        "send_order_link",
+        "create_order",
+        "send_payment_link",
+        "call",
+        "handover_manager",
+    }
 )
 HEATS = ("Nóng", "Ấm", "Lạnh", "Spam")
 MAX_MESSAGES = 16
@@ -64,10 +71,21 @@ def parse_suggestion(text: str, allowed_actions: Collection[str] = ACTION_KINDS)
             data = {}
     if not isinstance(data, dict):
         return Suggestion("", (), ())
-    replies = [t.strip() for t in (_pick(r, "text") for r in _items(data.get("replies"))) if isinstance(t, str) and t.strip()]  # pyright: ignore[reportUnknownMemberType]
-    actions = [k for k in (_pick(a, "kind") for a in _items(data.get("actions"))) if isinstance(k, str) and k in allowed_actions]  # pyright: ignore[reportUnknownMemberType]
-    summary = data.get("summary")  # pyright: ignore[reportUnknownMemberType, reportUnknownVariableType]
-    return Suggestion(summary if isinstance(summary, str) else "", tuple(replies[:3]), tuple(actions))
+    data = cast("dict[str, Any]", data)
+    replies = [
+        t.strip()
+        for t in (_pick(r, "text") for r in _items(data.get("replies")))
+        if isinstance(t, str) and t.strip()
+    ]
+    actions = [
+        k
+        for k in (_pick(a, "kind") for a in _items(data.get("actions")))
+        if isinstance(k, str) and k in allowed_actions
+    ]
+    summary = data.get("summary")
+    return Suggestion(
+        summary if isinstance(summary, str) else "", tuple(replies[:3]), tuple(actions)
+    )
 
 
 def fallback_from_kb(ctx: CopilotContext) -> Suggestion:

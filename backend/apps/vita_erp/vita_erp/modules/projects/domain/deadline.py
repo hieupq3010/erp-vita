@@ -85,9 +85,7 @@ class Counters:
     waiting_my_review: int
 
 
-def counters(
-    rows: list[tuple[Status, date | None, Role]], today: date
-) -> Counters:
+def counters(rows: list[tuple[Status, date | None, Role]], today: date) -> Counters:
     """Bộ đếm cho một người; `Role` là vai của người đó với từng việc."""
     o = od = dt = wr = 0
     for status, due, role in rows:

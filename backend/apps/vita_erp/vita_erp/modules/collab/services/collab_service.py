@@ -133,7 +133,9 @@ def mark_read(channel: str, seq: int) -> dict[str, Any]:
 
 # ------------------------------------------------------------ Họp
 def _meeting_record(doc: Any) -> rbac.Record:
-    return rbac.Record(owner=doc.organizer or doc.owner, department=getattr(doc, "department", None))
+    return rbac.Record(
+        owner=doc.organizer or doc.owner, department=getattr(doc, "department", None)
+    )
 
 
 def create_meeting(title: str, starts_at: str, ends_at: str, participants: dict[str, str] | None = None,
@@ -163,7 +165,9 @@ def _action_items(raw: dict[str, Any]) -> list[mt.ActionItem]:
             for i in raw.get("items", [])]  # fmt: skip
 
 
-def simulate_finalize(name: str, minutes: str, action_items: list[dict[str, Any]]) -> dict[str, Any]:
+def simulate_finalize(
+    name: str, minutes: str, action_items: list[dict[str, Any]]
+) -> dict[str, Any]:
     """Không ghi DB: cho biết việc nào sẽ được sinh."""
     doc = _get(MEETING, name)
     check(MODULE, "read", _meeting_record(doc))
@@ -200,7 +204,11 @@ def finalize_minutes(name: str, minutes: str, action_items: list[dict[str, Any]]
     doc.status = "FINAL"
     doc.save()
     write_audit(MEETING, name, "finalize", {"new_items": len([v for v in results.values() if v])})
-    return {"name": name, "created": created, "pending": [p.item.id for p in plan if not results.get(p.item.id)]}
+    return {
+        "name": name,
+        "created": created,
+        "pending": [p.item.id for p in plan if not results.get(p.item.id)],
+    }
 
 
 def get_meeting(name: str) -> dict[str, Any]:
@@ -252,14 +260,18 @@ def list_events(start: str, end: str) -> list[dict[str, Any]]:
             for v in cal.visible_events(evs, frappe.session.user)]  # fmt: skip
 
 
-def _draft(title: str, starts_at: str, ends_at: str, visibility: str, attendees: list[str], room: str) -> cal.Event:
+def _draft(
+    title: str, starts_at: str, ends_at: str, visibility: str, attendees: list[str], room: str
+) -> cal.Event:
     return cal.validate_event(cal.Event(
         "new", title, frappe.session.user, datetime.fromisoformat(starts_at), datetime.fromisoformat(ends_at),
         cal.Visibility(visibility), frozenset(attendees), room,
     ))  # fmt: skip
 
 
-def check_conflicts(starts_at: str, ends_at: str, attendees: list[str], room: str = "") -> list[dict[str, str]]:
+def check_conflicts(
+    starts_at: str, ends_at: str, attendees: list[str], room: str = ""
+) -> list[dict[str, str]]:
     check(MODULE, "read")
     ev = _draft("x", starts_at, ends_at, "PUBLIC", attendees, room)
     found = cal.find_conflicts(ev, _events_between(ev.start, ev.end))

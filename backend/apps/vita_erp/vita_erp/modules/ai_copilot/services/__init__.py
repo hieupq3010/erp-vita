@@ -1,4 +1,3 @@
-# ruff: noqa: E501
 """Dịch vụ AI/Copilot (ORM Frappe + HTTP Anthropic). Secret chỉ từ ENV; mọi prompt qua AiGateway."""
 
 from __future__ import annotations
@@ -33,19 +32,33 @@ class AnthropicProvider:
 
     def complete(self, request: LlmRequest) -> LlmResponse:
         key = os.environ.get("ANTHROPIC_API_KEY", "")
-        body = json.dumps({
-            "model": self._model, "max_tokens": request.max_tokens, "system": request.system,
-            "messages": [{"role": "user", "content": request.prompt}],
-        }).encode()
-        req = urllib.request.Request(  # noqa: S310 - URL cố định https
-            _ANTHROPIC_URL, data=body, method="POST",
-            headers={"x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json"},
+        body = json.dumps(
+            {
+                "model": self._model,
+                "max_tokens": request.max_tokens,
+                "system": request.system,
+                "messages": [{"role": "user", "content": request.prompt}],
+            }
+        ).encode()
+        req = urllib.request.Request(
+            _ANTHROPIC_URL,
+            data=body,
+            method="POST",
+            headers={
+                "x-api-key": key,
+                "anthropic-version": "2023-06-01",
+                "content-type": "application/json",
+            },
         )
         with urllib.request.urlopen(req, timeout=30) as r:  # noqa: S310
             data: dict[str, Any] = json.loads(r.read())
         text = "".join(b.get("text", "") for b in data.get("content", []))
         u = data.get("usage", {})
-        return LlmResponse(text, int(u.get("input_tokens", estimate_tokens(request.prompt))), int(u.get("output_tokens", estimate_tokens(text))))
+        return LlmResponse(
+            text,
+            int(u.get("input_tokens", estimate_tokens(request.prompt))),
+            int(u.get("output_tokens", estimate_tokens(text))),
+        )
 
 
 def _period() -> str:
@@ -61,7 +74,10 @@ def build_gateway() -> AiGateway:
     period = _period()
     return AiGateway(
         provider=AnthropicProvider(str(get_setting("ai_model") or "claude-haiku-5-5")),
-        pricing=Pricing(Decimal(str(get_setting("ai_price_in_per_1k") or "0.001")), Decimal(str(get_setting("ai_price_out_per_1k") or "0.005"))),
+        pricing=Pricing(
+            Decimal(str(get_setting("ai_price_in_per_1k") or "0.001")),
+            Decimal(str(get_setting("ai_price_out_per_1k") or "0.005")),
+        ),
         budget_cap=Decimal(str(get_setting("ai_budget_cap") or "0")),
         period=period,
         enabled=bool(int(get_setting("ai_enabled") or 0)),
@@ -71,17 +87,29 @@ def build_gateway() -> AiGateway:
 
 def _log(g: AiGateway, before: int) -> None:
     for e in g.usage[before:]:
-        frappe.get_doc({
-            "doctype": USAGE, "period": e.period, "provider": e.provider, "purpose": e.purpose,
-            "input_tokens": e.input_tokens, "output_tokens": e.output_tokens, "cost": str(e.cost),
-            "prompt_sent": e.prompt_sent,
-        }).insert(ignore_permissions=True)
+        frappe.get_doc(
+            {
+                "doctype": USAGE,
+                "period": e.period,
+                "provider": e.provider,
+                "purpose": e.purpose,
+                "input_tokens": e.input_tokens,
+                "output_tokens": e.output_tokens,
+                "cost": str(e.cost),
+                "prompt_sent": e.prompt_sent,
+            }
+        ).insert(ignore_permissions=True)
 
 
 def settings_status() -> dict[str, Any]:
     check(M, "read")
     g = build_gateway()
-    return {"enabled": g.enabled, "period": g.period, "budget_cap": str(g.budget_cap), "spent": str(g.spent)}
+    return {
+        "enabled": g.enabled,
+        "period": g.period,
+        "budget_cap": str(g.budget_cap),
+        "spent": str(g.spent),
+    }
 
 
 def simulate(prompt: str) -> dict[str, Any]:
@@ -98,4 +126,9 @@ def copilot_suggest(conversation_id: str, ctx_port: ContextPort | None = None) -
     s = _suggest(g, ctx)
     _log(g, n)
     write_audit(USAGE, conversation_id, "copilot_suggest", {"replies": len(s.replies)})
-    return {"summary": s.summary, "replies": list(s.replies), "actions": list(s.actions), "auto_send": False}
+    return {
+        "summary": s.summary,
+        "replies": list(s.replies),
+        "actions": list(s.actions),
+        "auto_send": False,
+    }

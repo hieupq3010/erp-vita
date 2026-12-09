@@ -39,10 +39,13 @@ def test_dm_members_exact_two() -> None:
 
 
 @given(
-    st.frozensets(users, max_size=4), users,
+    st.frozensets(users, max_size=4),
+    users,
     st.lists(st.tuples(st.integers(1, 100), users, st.text(min_size=1, max_size=10)), max_size=10),
 )
-def test_non_member_sees_nothing(members: frozenset[str], viewer: str, raw: list[tuple[int, str, str]]) -> None:
+def test_non_member_sees_nothing(
+    members: frozenset[str], viewer: str, raw: list[tuple[int, str, str]]
+) -> None:
     msgs = [ch.Message(*m) for m in raw]
     vis = ch.visible_messages(members, viewer, msgs)
     if viewer in members:
@@ -107,7 +110,10 @@ def test_action_items_not_duplicated_on_repeat(n: int, repeats: int) -> None:
 def test_null_port_results_do_not_mark_created() -> None:
     port = ports.NullWorkItems()
     plan = mt.plan_work_items("M1", _items(2), {})
-    results = {p.item.id: port.create_work_item(p.key, "t", "b", "o", None, "Vita Meeting", "M1") for p in plan}
+    results = {
+        p.item.id: port.create_work_item(p.key, "t", "b", "o", None, "Vita Meeting", "M1")
+        for p in plan
+    }
     created = mt.merge_created({}, results)
     assert created == {}
     assert len(mt.plan_work_items("M1", _items(2), created)) == 2  # bật module sau sẽ sinh
@@ -122,7 +128,10 @@ def test_port_off_returns_null_object() -> None:
 
 
 def test_merge_keeps_old_ref() -> None:
-    assert mt.merge_created({"i0": "WI-1"}, {"i0": "WI-9", "i1": "WI-2"}) == {"i0": "WI-1", "i1": "WI-2"}
+    assert mt.merge_created({"i0": "WI-1"}, {"i0": "WI-9", "i1": "WI-2"}) == {
+        "i0": "WI-1",
+        "i1": "WI-2",
+    }
 
 
 def test_action_validation() -> None:
@@ -146,8 +155,11 @@ def test_finalize_permission_and_agenda() -> None:
 
 
 def test_overdue_conclusions() -> None:
-    items = [mt.ActionItem("a", "t", "b", date(2026, 12, 1)), mt.ActionItem("b", "t", "b", date(2026, 12, 1)),
-             mt.ActionItem("c", "t", "b", None)]
+    items = [
+        mt.ActionItem("a", "t", "b", date(2026, 12, 1)),
+        mt.ActionItem("b", "t", "b", date(2026, 12, 1)),
+        mt.ActionItem("c", "t", "b", None),
+    ]
     assert mt.overdue_conclusions(items, frozenset({"b"}), date(2026, 12, 9)) == ("a",)
 
 
@@ -155,8 +167,16 @@ def test_overdue_conclusions() -> None:
 T0 = datetime(2026, 12, 9, 8, 0)
 
 
-def _ev(i: str, start_h: int, dur_h: int, org: str = "a", att: frozenset[str] = frozenset(), room: str = "",
-        vis: cal.Visibility = cal.Visibility.PUBLIC, cancelled: bool = False) -> cal.Event:
+def _ev(
+    i: str,
+    start_h: int,
+    dur_h: int,
+    org: str = "a",
+    att: frozenset[str] = frozenset(),
+    room: str = "",
+    vis: cal.Visibility = cal.Visibility.PUBLIC,
+    cancelled: bool = False,
+) -> cal.Event:
     s = T0 + timedelta(hours=start_h)
     return cal.Event(i, f"ev {i}", org, s, s + timedelta(hours=dur_h), vis, att, room, cancelled)
 
@@ -177,8 +197,13 @@ def test_room_and_person_conflicts() -> None:
 
 events = st.builds(
     lambda i, s, d, o, att, room, canc: _ev(i, s, d, o, frozenset(att), room, cancelled=canc),
-    st.sampled_from(["x", "y"]), st.integers(0, 6), st.integers(1, 4), users,
-    st.lists(users, max_size=3), st.sampled_from(["", "R1", "R2"]), st.booleans(),
+    st.sampled_from(["x", "y"]),
+    st.integers(0, 6),
+    st.integers(1, 4),
+    users,
+    st.lists(users, max_size=3),
+    st.sampled_from(["", "R1", "R2"]),
+    st.booleans(),
 )
 
 
@@ -199,7 +224,9 @@ def test_privacy_view() -> None:
 
 @given(events, users)
 def test_private_title_never_leaks(e: cal.Event, viewer: str) -> None:
-    priv = cal.Event(e.id, "BÍ MẬT", e.organizer, e.start, e.end, cal.Visibility.PRIVATE, e.attendees, e.room)
+    priv = cal.Event(
+        e.id, "BÍ MẬT", e.organizer, e.start, e.end, cal.Visibility.PRIVATE, e.attendees, e.room
+    )
     v = cal.view_for(priv, viewer)
     assert (v.title == "BÍ MẬT") == (viewer in priv.participants)
 

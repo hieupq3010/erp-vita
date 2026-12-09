@@ -1,4 +1,3 @@
-# ruff: noqa: E501
 """Dịch vụ bảng công: tổng hợp, chốt/khóa kỳ, bổ sung lần chấm, xuất bảng."""
 
 from __future__ import annotations

@@ -1,4 +1,3 @@
-# ruff: noqa: E501
 """Cổng LLM dùng chung: kill-switch, budget cap theo kỳ (Decimal), che PII trước khi gọi, usage log.
 
 Provider chỉ là Protocol; bản thật (Anthropic HTTP) nằm ở services, secret từ ENV. MockProvider
@@ -52,7 +51,8 @@ def estimate_tokens(text: str) -> int:
 
 def cost_of(pricing: Pricing, input_tokens: int, output_tokens: int) -> Decimal:
     raw = (
-        Decimal(input_tokens) * pricing.input_per_1k + Decimal(output_tokens) * pricing.output_per_1k
+        Decimal(input_tokens) * pricing.input_per_1k
+        + Decimal(output_tokens) * pricing.output_per_1k
     ) / _THOUSAND
     return quantize(raw, 6)
 
@@ -66,7 +66,9 @@ class MockProvider:
     def complete(self, request: LlmRequest) -> LlmResponse:
         self.received.append(request)
         return LlmResponse(
-            self.reply, estimate_tokens(request.prompt + request.system), estimate_tokens(self.reply)
+            self.reply,
+            estimate_tokens(request.prompt + request.system),
+            estimate_tokens(self.reply),
         )
 
 
@@ -93,7 +95,9 @@ class AiGateway:
 
     @staticmethod
     def _sanitize(request: LlmRequest) -> LlmRequest:
-        return LlmRequest(redact_pii(request.prompt), redact_pii(request.system), request.max_tokens)
+        return LlmRequest(
+            redact_pii(request.prompt), redact_pii(request.system), request.max_tokens
+        )
 
     def _estimate(self, safe: LlmRequest) -> Decimal:
         return cost_of(self.pricing, estimate_tokens(safe.prompt + safe.system), safe.max_tokens)
@@ -123,8 +127,13 @@ class AiGateway:
         self.spent += actual
         self.usage.append(
             UsageEntry(
-                self.period, self.provider.name, purpose, resp.input_tokens, resp.output_tokens,
-                actual, safe.prompt,
+                self.period,
+                self.provider.name,
+                purpose,
+                resp.input_tokens,
+                resp.output_tokens,
+                actual,
+                safe.prompt,
             )
         )
         assert_invariant(self.spent >= before, "ai_spent_monotonic")

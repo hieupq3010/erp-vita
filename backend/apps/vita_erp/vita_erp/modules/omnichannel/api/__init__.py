@@ -1,4 +1,3 @@
-# ruff: noqa: E501
 """Endpoint Hộp thư đa kênh: webhook công khai (guest) chỉ qua verify chữ ký; còn lại cần quyền."""
 
 from __future__ import annotations
@@ -41,7 +40,9 @@ def webhook(channel: str) -> dict[str, Any]:
 @module_guard(M)
 @map_errors
 def meta_verify(**kw: Any) -> str | None:
-    return meta_challenge(kw.get("hub.mode"), kw.get("hub.verify_token"), str(kw.get("hub.challenge", "")))
+    return meta_challenge(
+        kw.get("hub.mode"), kw.get("hub.verify_token"), str(kw.get("hub.challenge", ""))
+    )
 
 
 @frappe.whitelist()

@@ -63,7 +63,9 @@ def _status(doc: Any) -> wf.Status:
     return wf.Status(doc.status or wf.Status.OPEN.value)
 
 
-def _item_progress(rows: dict[str, Any], name: str, children: dict[str, list[str]]) -> pg.ItemProgress:
+def _item_progress(
+    rows: dict[str, Any], name: str, children: dict[str, list[str]]
+) -> pg.ItemProgress:
     r = rows[name]
     cl = _checklist(r.get("checklist_json"))
     return pg.ItemProgress(
@@ -94,7 +96,9 @@ def _children_map(rows: dict[str, Any]) -> dict[str, list[str]]:
     return m
 
 
-def _view(r: dict[str, Any], rows: dict[str, Any], kids: dict[str, list[str]], user: str, today: date) -> dict[str, Any]:
+def _view(
+    r: dict[str, Any], rows: dict[str, Any], kids: dict[str, list[str]], user: str, today: date
+) -> dict[str, Any]:
     status = wf.Status(r["status"])
     role = wf.role_of(
         user, assigner=r.get("assigned_by") or r["owner"], assignee=r.get("assignee") or "",
@@ -121,7 +125,9 @@ def _view(r: dict[str, Any], rows: dict[str, Any], kids: dict[str, list[str]], u
 
 
 # ------------------------------------------------------------ Dự án
-def create_project(title: str, manager: str = "", due_date: str = "", link_doctype: str = "", link_name: str = "") -> dict[str, Any]:
+def create_project(
+    title: str, manager: str = "", due_date: str = "", link_doctype: str = "", link_name: str = ""
+) -> dict[str, Any]:
     check(MODULE, "create")
     if not title.strip():
         raise InvalidArgumentError("Tên dự án bắt buộc.")
@@ -195,7 +201,9 @@ def _plan(doc: Any, target: str, reason: str) -> wf.Move:
         col = wf.Column(target)
     except ValueError as e:
         raise InvalidArgumentError("Cột không hợp lệ.") from e
-    return wf.plan_move(_status(doc), col, _role(doc, frappe.session.user), bool(doc.require_review), reason)
+    return wf.plan_move(
+        _status(doc), col, _role(doc, frappe.session.user), bool(doc.require_review), reason
+    )
 
 
 def simulate_move(name: str, target: str, reason: str = "") -> dict[str, Any]:
@@ -219,7 +227,11 @@ def move_item(name: str, target: str, reason: str = "") -> dict[str, Any]:
 def toggle_check(name: str, index: int, done: bool) -> dict[str, Any]:
     doc = _get(ITEM, name, lock=True)
     check(MODULE, "write", _record(doc))
-    if _role(doc, frappe.session.user) not in (wf.Role.ASSIGNER, wf.Role.ASSIGNEE, wf.Role.CO_WORKER):
+    if _role(doc, frappe.session.user) not in (
+        wf.Role.ASSIGNER,
+        wf.Role.ASSIGNEE,
+        wf.Role.CO_WORKER,
+    ):
         raise PermissionDeniedError(wf.ERR_DENIED)
     cl = _checklist(doc.checklist_json)
     if not 0 <= index < len(cl):
@@ -243,7 +255,9 @@ def set_due(name: str, new_due: str) -> dict[str, Any]:
 def request_extension(name: str, new_due: str, reason: str) -> dict[str, Any]:
     doc = _get(ITEM, name, lock=True)
     check(MODULE, "write", _record(doc))
-    req = dl.validate_extension(_role(doc, frappe.session.user), doc.due_date, date.fromisoformat(new_due), reason)
+    req = dl.validate_extension(
+        _role(doc, frappe.session.user), doc.due_date, date.fromisoformat(new_due), reason
+    )
     doc.deadline_request_json = json.dumps({"new_due": req.new_due.isoformat(), "reason": req.reason,
                                             "by": frappe.session.user})  # fmt: skip
     doc.save()
@@ -278,4 +292,9 @@ def counters() -> dict[str, int]:
             continue
         data.append((wf.Status(r["status"]), r.get("due_date"), role))
     c = dl.counters(data, date.today())
-    return {"open": c.open, "overdue": c.overdue, "due_today": c.due_today, "waiting_my_review": c.waiting_my_review}
+    return {
+        "open": c.open,
+        "overdue": c.overdue,
+        "due_today": c.due_today,
+        "waiting_my_review": c.waiting_my_review,
+    }

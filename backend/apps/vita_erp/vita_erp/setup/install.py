@@ -40,9 +40,13 @@ def seed_module_configs() -> int:
     existing = {str(m) for m in frappe.get_all(CONFIG_DOCTYPE, pluck="module_id")}
     created = 0
     for module in modules_to_seed(existing):
-        frappe.get_doc({"doctype": CONFIG_DOCTYPE, "module_id": module, "enabled": int(PARITY_DEFAULT.get(module, True))}).insert(
-            ignore_permissions=True
-        )
+        frappe.get_doc(
+            {
+                "doctype": CONFIG_DOCTYPE,
+                "module_id": module,
+                "enabled": int(PARITY_DEFAULT.get(module, True)),
+            }
+        ).insert(ignore_permissions=True)
         created += 1
     warm_module_cache()
     return created

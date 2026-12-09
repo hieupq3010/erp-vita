@@ -67,9 +67,9 @@ def test_every_whitelisted_endpoint_has_module_guard(pkg: str) -> None:
                 _has(d, "whitelist") for d in node.decorator_list
             ):
                 checked += 1
-                assert any(
-                    _has(d, "module_guard") for d in node.decorator_list
-                ), f"{f.name}:{node.name}"
+                assert any(_has(d, "module_guard") for d in node.decorator_list), (
+                    f"{f.name}:{node.name}"
+                )
     assert checked >= 1
 
 
@@ -93,7 +93,7 @@ def test_enabled_module_passes_guard_and_toggle_is_immediate(
     frappe_api.invalidate_module_cache()
     try:
         getattr(mod, fn)(*args)
-    except Exception as e:  # noqa: BLE001 - lỗi nghiệp vụ/quyền khác là chấp nhận, chỉ cấm 403 do module tắt
+    except Exception as e:
         assert "ERR_MODULE_DISABLED" not in str(e), f"{key} vẫn bị chặn dù đã bật"
     # tắt -> 403 ngay, không cần reload
     _put_all(fake_frappe, {key: 0})

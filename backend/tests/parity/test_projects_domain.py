@@ -32,7 +32,9 @@ def test_done_direct_when_flag_off() -> None:
 def test_review_return_needs_reason_and_only_assigner() -> None:
     with pytest.raises(InvalidArgumentError):
         wf.plan_move(S.PENDING_REVIEW, C.WORKING, R.ASSIGNER, True, "  ")
-    assert wf.plan_move(S.PENDING_REVIEW, C.WORKING, R.ASSIGNER, True, "sai").new_status is S.WORKING
+    assert (
+        wf.plan_move(S.PENDING_REVIEW, C.WORKING, R.ASSIGNER, True, "sai").new_status is S.WORKING
+    )
     with pytest.raises(PermissionDeniedError) as e:
         wf.plan_move(S.PENDING_REVIEW, C.DONE, R.ASSIGNEE, True)
     assert str(e.value) == wf.ERR_PENDING
@@ -55,10 +57,10 @@ def test_reopen_from_done() -> None:
         wf.plan_move(S.COMPLETED, C.WORKING, R.ASSIGNEE, True)
 
 
-@given(
-    st.sampled_from(list(S)), st.sampled_from(list(C)), st.sampled_from(list(R)), st.booleans()
-)
-def test_reachable_matches_plan_move(status: wf.Status, target: wf.Column, role: wf.Role, rr: bool) -> None:
+@given(st.sampled_from(list(S)), st.sampled_from(list(C)), st.sampled_from(list(R)), st.booleans())
+def test_reachable_matches_plan_move(
+    status: wf.Status, target: wf.Column, role: wf.Role, rr: bool
+) -> None:
     """Kéo thả chỉ qua chuyển hợp lệ: reachable_columns == tập đích mà plan_move chấp nhận."""
     ok = True
     try:
@@ -68,16 +70,20 @@ def test_reachable_matches_plan_move(status: wf.Status, target: wf.Column, role:
     assert (target in wf.reachable_columns(status, role, rr)) == ok
 
 
-@given(
-    st.sampled_from(list(S)), st.sampled_from(list(C)), st.sampled_from(list(R)), st.booleans()
-)
-def test_watcher_other_never_move(status: wf.Status, target: wf.Column, role: wf.Role, rr: bool) -> None:
+@given(st.sampled_from(list(S)), st.sampled_from(list(C)), st.sampled_from(list(R)), st.booleans())
+def test_watcher_other_never_move(
+    status: wf.Status, target: wf.Column, role: wf.Role, rr: bool
+) -> None:
     if role in (R.WATCHER, R.OTHER):
         assert wf.reachable_columns(status, role, rr) == ()
 
 
-@given(st.sampled_from(list(S)), st.sampled_from(list(C)), st.sampled_from([R.ASSIGNEE, R.CO_WORKER]))
-def test_worker_cannot_complete_when_review_required(status: wf.Status, target: wf.Column, role: wf.Role) -> None:
+@given(
+    st.sampled_from(list(S)), st.sampled_from(list(C)), st.sampled_from([R.ASSIGNEE, R.CO_WORKER])
+)
+def test_worker_cannot_complete_when_review_required(
+    status: wf.Status, target: wf.Column, role: wf.Role
+) -> None:
     try:
         mv = wf.plan_move(status, target, role, True, "x")
     except (InvalidArgumentError, PermissionDeniedError):
@@ -86,7 +92,12 @@ def test_worker_cannot_complete_when_review_required(status: wf.Status, target: 
 
 
 def test_role_of_priority() -> None:
-    kw = {"assigner": "a", "assignee": "b", "co_workers": frozenset({"c"}), "watchers": frozenset({"w"})}
+    kw = {
+        "assigner": "a",
+        "assignee": "b",
+        "co_workers": frozenset({"c"}),
+        "watchers": frozenset({"w"}),
+    }
     assert wf.role_of("a", **kw) is R.ASSIGNER
     assert wf.role_of("m", managers=frozenset({"m"}), **kw) is R.ASSIGNER
     assert wf.role_of("b", **kw) is R.ASSIGNEE
@@ -96,7 +107,9 @@ def test_role_of_priority() -> None:
 
 
 # ---- progress
-def _item(done: int, total: int, status: wf.Status = S.WORKING, kids: tuple[pg.ItemProgress, ...] = ()) -> pg.ItemProgress:
+def _item(
+    done: int, total: int, status: wf.Status = S.WORKING, kids: tuple[pg.ItemProgress, ...] = ()
+) -> pg.ItemProgress:
     return pg.ItemProgress(status=status, checklist_done=done, checklist_total=total, children=kids)
 
 
@@ -133,6 +146,7 @@ def test_progress_monotonic_in_done_count(total: int, a: int, b: int) -> None:
 @given(st.lists(st.sampled_from([0, 100]), min_size=1, max_size=15), st.integers(0, 15))
 def test_progress_monotonic_with_children(vals: list[int], k: int) -> None:
     """Hoàn thành thêm một việc con không làm tiến độ cha giảm."""
+
     def mk(n_done: int) -> int:
         kids = tuple(_item(0, 0, S.COMPLETED if i < n_done else S.OPEN) for i in range(len(vals)))
         return pg.work_item_progress(_item(0, 0, S.WORKING, kids))
@@ -149,10 +163,27 @@ def test_overdue_and_phase() -> None:
     assert not dl.is_overdue(today, today, S.OPEN)
     assert dl.days_late(date(2026, 12, 6), today, S.OPEN) == 3
     kw = {"today": today, "start": None}
-    assert dl.phase_of(status=S.OPEN, is_milestone=True, due=date(2026, 12, 1), **kw) is dl.Phase.MILESTONE_LATE
-    assert dl.phase_of(status=S.COMPLETED, is_milestone=True, due=None, **kw) is dl.Phase.MILESTONE_DONE
-    assert dl.phase_of(status=S.OPEN, is_milestone=False, due=date(2026, 12, 20), today=today, start=date(2026, 12, 10)) is dl.Phase.NOT_STARTED
-    assert dl.phase_of(status=S.OPEN, is_milestone=False, due=date(2026, 12, 1), **kw) is dl.Phase.LATE
+    assert (
+        dl.phase_of(status=S.OPEN, is_milestone=True, due=date(2026, 12, 1), **kw)
+        is dl.Phase.MILESTONE_LATE
+    )
+    assert (
+        dl.phase_of(status=S.COMPLETED, is_milestone=True, due=None, **kw)
+        is dl.Phase.MILESTONE_DONE
+    )
+    assert (
+        dl.phase_of(
+            status=S.OPEN,
+            is_milestone=False,
+            due=date(2026, 12, 20),
+            today=today,
+            start=date(2026, 12, 10),
+        )
+        is dl.Phase.NOT_STARTED
+    )
+    assert (
+        dl.phase_of(status=S.OPEN, is_milestone=False, due=date(2026, 12, 1), **kw) is dl.Phase.LATE
+    )
     assert dl.phase_of(status=S.WORKING, is_milestone=False, due=None, **kw) is dl.Phase.IN_PROGRESS
 
 

@@ -11,7 +11,9 @@ from dataclasses import dataclass
 PAGE_SIZE_MAX = 50
 PAGE_MAX = 1000
 QUERY_MAX = 200
-DISCLAIMER = "Sản phẩm là nước uống, không phải thuốc và không có tác dụng thay thế thuốc chữa bệnh."
+DISCLAIMER = (
+    "Sản phẩm là nước uống, không phải thuốc và không có tác dụng thay thế thuốc chữa bệnh."
+)
 PUBLISHED = "published"
 INTERNAL = "internal"
 

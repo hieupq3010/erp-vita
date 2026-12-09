@@ -1,4 +1,4 @@
-# ruff: noqa: S105, S106, S107, E501
+# ruff: noqa: S106, S107
 from __future__ import annotations
 
 import hashlib
@@ -18,8 +18,13 @@ ALL = frozenset(ad.CHANNELS)
 
 def _zalo_body(ts: str = "1700000000", mid: str = "m1") -> bytes:
     return json.dumps(
-        {"app_id": "app", "event_name": "user_send_text", "timestamp": ts,
-         "sender": {"id": "u1"}, "message": {"msg_id": mid, "text": "xin chào"}}
+        {
+            "app_id": "app",
+            "event_name": "user_send_text",
+            "timestamp": ts,
+            "sender": {"id": "u1"},
+            "message": {"msg_id": mid, "text": "xin chào"},
+        }
     ).encode()
 
 
@@ -33,7 +38,9 @@ def test_zalo_signature_ok_and_bad() -> None:
     assert a.verify({"X-ZEvent-Signature": _zalo_sig(body)}, body)
     assert not a.verify({"X-ZEvent-Signature": _zalo_sig(body, secret="x")}, body)
     assert not a.verify({}, body)
-    assert not ad.ZaloAdapter(app_id="app", oa_secret="").verify({"X-ZEvent-Signature": _zalo_sig(body, "")}, body)
+    assert not ad.ZaloAdapter(app_id="app", oa_secret="").verify(
+        {"X-ZEvent-Signature": _zalo_sig(body, "")}, body
+    )
 
 
 def test_meta_signature_ok_and_bad() -> None:
@@ -46,9 +53,18 @@ def test_meta_signature_ok_and_bad() -> None:
 
 
 def test_meta_challenge() -> None:
-    assert sec.verify_meta_challenge(mode="subscribe", token="t", expected_token="t", challenge="c1") == "c1"
-    assert sec.verify_meta_challenge(mode="subscribe", token="x", expected_token="t", challenge="c1") is None
-    assert sec.verify_meta_challenge(mode="subscribe", token="", expected_token="", challenge="c") is None
+    assert (
+        sec.verify_meta_challenge(mode="subscribe", token="t", expected_token="t", challenge="c1")
+        == "c1"
+    )
+    assert (
+        sec.verify_meta_challenge(mode="subscribe", token="x", expected_token="t", challenge="c1")
+        is None
+    )
+    assert (
+        sec.verify_meta_challenge(mode="subscribe", token="", expected_token="", challenge="c")
+        is None
+    )
 
 
 def test_receive_webhook_rejects_bad_sig_and_disabled_channel() -> None:
@@ -71,13 +87,17 @@ def test_disabled_channel_refuses_poll_and_ingest() -> None:
 
 
 def test_oa_events_ignored() -> None:
-    body = json.dumps({"event_name": "oa_send_text", "sender": {"id": "1"}, "message": {"msg_id": "z"}}).encode()
+    body = json.dumps(
+        {"event_name": "oa_send_text", "sender": {"id": "1"}, "message": {"msg_id": "z"}}
+    ).encode()
     assert ad.ZaloAdapter(app_id="a", oa_secret="b").parse(body) == ()
 
 
 def test_telephony_bearer_and_parse() -> None:
     t = ad.TelephonyAdapter(webhook_token="tok")
-    body = json.dumps({"call_id": "c1", "direction": "in", "from": "0912345678", "duration": 12}).encode()
+    body = json.dumps(
+        {"call_id": "c1", "direction": "in", "from": "0912345678", "duration": 12}
+    ).encode()
     assert t.verify({"Authorization": "Bearer tok"}, body)
     assert not t.verify({"Authorization": "Bearer nope"}, body)
     assert not t.verify({}, body)
@@ -88,7 +108,9 @@ def test_inbox_state_rules_and_merge() -> None:
     box = ib.Inbox(default_assignee="sale1")
     r = box.ingest(ad.InboundMessage(ad.ZALO, "oa", "u1", "m1", "hi", phone="+84 912 345 678"), ALL)
     box.ingest(ad.InboundMessage(ad.FACEBOOK, "pg", "f9", "m2", "hello", phone="0912345678"), ALL)
-    box.ingest(ad.InboundMessage(ad.WEBCHAT, "web", "w:x", "m3", "yo", phone="123"), ALL)  # SĐT sai: không gộp
+    box.ingest(
+        ad.InboundMessage(ad.WEBCHAT, "web", "w:x", "m3", "yo", phone="123"), ALL
+    )  # SĐT sai: không gộp
     c = box.get(r.conv_id)
     assert c.assigned_to == "sale1" and c.unread == 1 and c.customer_key == "P:0912345678"
     assert len(box.customer_conversations("P:0912345678")) == 2
@@ -127,6 +149,18 @@ def test_wrong_signature_always_rejected(body: bytes, header: str) -> None:
 
 
 def test_redact_hides_secrets_and_pii() -> None:
-    out = sec.redact({"access_token": "abc", "n": {"Authorization": "Bearer xyz"}, "t": "gọi 0912 345 678 a@b.vn access_token=ZZZ"})
+    out = sec.redact(
+        {
+            "access_token": "abc",
+            "n": {"Authorization": "Bearer xyz"},
+            "t": "gọi 0912 345 678 a@b.vn access_token=ZZZ",
+        }
+    )
     s = json.dumps(out, ensure_ascii=False)
-    assert "abc" not in s and "xyz" not in s and "ZZZ" not in s and "0912" not in s and "a@b.vn" not in s
+    assert (
+        "abc" not in s
+        and "xyz" not in s
+        and "ZZZ" not in s
+        and "0912" not in s
+        and "a@b.vn" not in s
+    )

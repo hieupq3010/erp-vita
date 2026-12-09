@@ -23,7 +23,7 @@ class AttendancePort(Protocol):
         self, employee: str, start: date, end: date
     ) -> Mapping[date, Sequence[Checkin]]: ...
 
-    def add_supplement(self, employee: str, at: datetime, reason: str, added_by: str) -> None: ...
+    def add_supplement(self, employee: str, at: datetime, reason: str, _added_by: str) -> None: ...
 
 
 class LeavePort(Protocol):
@@ -48,7 +48,7 @@ class NullAttendance:
     def checkins(self, employee: str, start: date, end: date) -> Mapping[date, Sequence[Checkin]]:
         return {}
 
-    def add_supplement(self, employee: str, at: datetime, reason: str, added_by: str) -> None:
+    def add_supplement(self, employee: str, at: datetime, reason: str, _added_by: str) -> None:
         raise InvalidArgumentError("attendance source unavailable")
 
 

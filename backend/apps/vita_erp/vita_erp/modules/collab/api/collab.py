@@ -82,7 +82,9 @@ def get_meeting(name: str) -> dict[str, Any]:
 @module_guard(M)
 @map_errors
 def create_meeting(title: str, starts_at: str, ends_at: str, participants: Any = None, agenda: Any = None, room: str = "") -> dict[str, Any]:  # fmt: skip
-    return svc.create_meeting(title, starts_at, ends_at, _json(participants, {}), _json(agenda, []), room)
+    return svc.create_meeting(
+        title, starts_at, ends_at, _json(participants, {}), _json(agenda, []), room
+    )
 
 
 @frappe.whitelist()
@@ -110,7 +112,9 @@ def list_events(start: str, end: str) -> list[dict[str, Any]]:
 @frappe.whitelist()
 @module_guard(M)
 @map_errors
-def check_conflicts(starts_at: str, ends_at: str, attendees: Any = None, room: str = "") -> list[dict[str, str]]:
+def check_conflicts(
+    starts_at: str, ends_at: str, attendees: Any = None, room: str = ""
+) -> list[dict[str, str]]:
     return svc.check_conflicts(starts_at, ends_at, _json(attendees, []), room)
 
 

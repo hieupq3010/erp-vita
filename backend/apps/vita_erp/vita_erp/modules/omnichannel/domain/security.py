@@ -1,4 +1,3 @@
-# ruff: noqa: E501
 """Verify chữ ký webhook (Zalo, Meta, Bearer tổng đài) và `redact()` log.
 
 Mọi so sánh dùng `hmac.compare_digest`. Chữ ký thiếu/sai luôn bị từ chối (fail-closed), kể cả khi
@@ -32,7 +31,9 @@ def _to_bytes(raw: bytes | str) -> bytes:
     return raw if isinstance(raw, bytes) else raw.encode("utf-8")
 
 
-def zalo_expected_signature(app_id: str, raw_body: bytes | str, timestamp: str, oa_secret: str) -> str:
+def zalo_expected_signature(
+    app_id: str, raw_body: bytes | str, timestamp: str, oa_secret: str
+) -> str:
     body = _to_bytes(raw_body).decode("utf-8")
     digest = hashlib.sha256(f"{app_id}{body}{timestamp}{oa_secret}".encode()).hexdigest()
     return "mac=" + digest

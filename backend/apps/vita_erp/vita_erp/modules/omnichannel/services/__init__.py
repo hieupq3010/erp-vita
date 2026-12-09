@@ -56,18 +56,31 @@ def _persist(m: ad.InboundMessage) -> bool:
         if conv.status in ("WAITING_CUSTOMER", "DONE"):
             conv.status = "OPEN"
     else:
-        conv = frappe.get_doc({
-            "doctype": CONV, "name": conv_id, "channel": m.channel, "account_id": m.account_id,
-            "external_user_id": m.external_user_id, "status": "OPEN", "unread": 1,
-        })
+        conv = frappe.get_doc(
+            {
+                "doctype": CONV,
+                "name": conv_id,
+                "channel": m.channel,
+                "account_id": m.account_id,
+                "external_user_id": m.external_user_id,
+                "status": "OPEN",
+                "unread": 1,
+            }
+        )
     phone = normalize_phone(m.phone)
     if phone:
         conv.phone = phone
     conv.save(ignore_permissions=True)
-    frappe.get_doc({
-        "doctype": MSG, "conversation": conv_id, "direction": "IN", "channel": m.channel,
-        "external_id": m.message_id, "text": m.text,
-    }).insert(ignore_permissions=True)
+    frappe.get_doc(
+        {
+            "doctype": MSG,
+            "conversation": conv_id,
+            "direction": "IN",
+            "channel": m.channel,
+            "external_id": m.message_id,
+            "text": m.text,
+        }
+    ).insert(ignore_permissions=True)
     return True
 
 
@@ -98,7 +111,10 @@ def list_conversations(status: str | None = None, limit: int = 50) -> list[dict[
             raise InvalidArgumentError("status không hợp lệ")
         filters["status"] = status
     return frappe.get_all(
-        CONV, filters=filters, limit_page_length=min(int(limit), 200), order_by="modified desc",
+        CONV,
+        filters=filters,
+        limit_page_length=min(int(limit), 200),
+        order_by="modified desc",
         fields=["name", "channel", "contact_name", "status", "assigned_to", "unread", "phone"],
     )
 

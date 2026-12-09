@@ -43,9 +43,24 @@ def kb_list(q: str = "", page: int = 1, page_size: int = 20) -> dict[str, Any]:
         fields=["name", "title", "answer", "status", "is_public", "audience", "tags", "category"],
         limit_page_length=2000,
     )
-    arts = [kb.KbArticle(r.name, r.title, r.answer or "", r.status, bool(r.is_public), r.audience or kb.INTERNAL, r.tags or "", r.category or "") for r in rows]
+    arts = [
+        kb.KbArticle(
+            r.name,
+            r.title,
+            r.answer or "",
+            r.status,
+            bool(r.is_public),
+            r.audience or kb.INTERNAL,
+            r.tags or "",
+            r.category or "",
+        )
+        for r in rows
+    ]
     res = kb.search_public(arts, q, page, page_size)
-    items = [{"name": a.name, "title": a.title, "answer": a.answer, "category": a.category} for a in res["items"]]  # type: ignore[attr-defined]
+    items = [
+        {"name": a.name, "title": a.title, "answer": a.answer, "category": a.category}
+        for a in res["items"]
+    ]  # type: ignore[attr-defined]
     return {**res, "items": items}
 
 
@@ -58,7 +73,10 @@ def issue_miniapp_token(zalo_id: str, access_token: str, proof: str | None) -> d
     if not zalo_id:
         raise InvalidArgumentError("Thiếu zalo_id")
     ttl = 3600
-    return {"token": gw.sign_token(signing, f"zalo:{zalo_id}", (gw.SCOPE_CUSTOMER,), _now(), ttl), "expires_in": ttl}
+    return {
+        "token": gw.sign_token(signing, f"zalo:{zalo_id}", (gw.SCOPE_CUSTOMER,), _now(), ttl),
+        "expires_in": ttl,
+    }
 
 
 def authorize(token: str, doctype: str, action: str) -> gw.TokenClaims:

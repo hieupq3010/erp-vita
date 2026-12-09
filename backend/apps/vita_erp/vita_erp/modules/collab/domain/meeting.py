@@ -84,7 +84,9 @@ def plan_work_items(
 ) -> tuple[WorkPlan, ...]:
     """Chỉ action item CHƯA có việc (`created`: action id -> mã việc không rỗng). Gọi lại = rỗng."""
     ok = validate_action_items(items)
-    return tuple(WorkPlan(idempotency_key(meeting_id, a.id), a) for a in ok if not created.get(a.id))
+    return tuple(
+        WorkPlan(idempotency_key(meeting_id, a.id), a) for a in ok if not created.get(a.id)
+    )
 
 
 def merge_created(created: Mapping[str, str], results: Mapping[str, str]) -> dict[str, str]:
@@ -100,4 +102,6 @@ def overdue_conclusions(
     items: Sequence[ActionItem], done_ids: frozenset[str], today: date
 ) -> tuple[str, ...]:
     """Kết luận quá hạn (tô đỏ) chưa xong."""
-    return tuple(a.id for a in items if a.due is not None and a.due < today and a.id not in done_ids)
+    return tuple(
+        a.id for a in items if a.due is not None and a.due < today and a.id not in done_ids
+    )

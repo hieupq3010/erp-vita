@@ -1,4 +1,4 @@
-# ruff: noqa: S105, S106, E501
+# ruff: noqa: S105
 from __future__ import annotations
 
 import pytest
@@ -42,7 +42,9 @@ def test_portal_token_never_internal() -> None:
 
 @given(
     st.lists(st.text(max_size=20), max_size=4),
-    st.text(max_size=30).filter(lambda d: d not in {"Vita KB Article", "Vita Portal Catalog Item", "Vita Portal Order"}),
+    st.text(max_size=30).filter(
+        lambda d: d not in {"Vita KB Article", "Vita Portal Catalog Item", "Vita Portal Order"}
+    ),
     st.text(max_size=10),
 )
 def test_non_whitelisted_doctype_never_allowed(scope: list[str], doctype: str, action: str) -> None:
@@ -61,7 +63,9 @@ def test_rate_limit_sliding_window() -> None:
         rl.enforce("a", 11)
 
 
-@given(st.lists(st.integers(min_value=0, max_value=100), min_size=1, max_size=40), st.integers(1, 5))
+@given(
+    st.lists(st.integers(min_value=0, max_value=100), min_size=1, max_size=40), st.integers(1, 5)
+)
 def test_sliding_never_exceeds_limit(times: list[int], limit: int) -> None:
     ts: tuple[int, ...] = ()
     for now in sorted(times):
@@ -79,13 +83,24 @@ def test_appsecret_proof() -> None:
 
 
 def _a(name: str, **kw: object) -> kb.KbArticle:
-    base: dict[str, object] = {"title": name, "answer": "nội dung " + name, "status": "published", "is_public": True, "audience": "customer"}
+    base: dict[str, object] = {
+        "title": name,
+        "answer": "nội dung " + name,
+        "status": "published",
+        "is_public": True,
+        "audience": "customer",
+    }
     base.update(kw)
     return kb.KbArticle(name, **base)  # type: ignore[arg-type]
 
 
 def test_kb_only_published_public() -> None:
-    arts = [_a("ok"), _a("draft", status="draft"), _a("priv", is_public=False), _a("int", audience="internal")]
+    arts = [
+        _a("ok"),
+        _a("draft", status="draft"),
+        _a("priv", is_public=False),
+        _a("int", audience="internal"),
+    ]
     res = kb.search_public(arts)
     assert [a.name for a in res["items"]] == ["ok"]  # type: ignore[attr-defined]
     assert res["disclaimer"] == kb.DISCLAIMER
@@ -99,7 +114,17 @@ def test_kb_search_accent_folding_and_limits() -> None:
     assert kb.clamp_page(0, 0) == (1, 1)
 
 
-@given(st.lists(st.tuples(st.sampled_from(["published", "draft"]), st.booleans(), st.sampled_from(["internal", "customer"])), max_size=15), st.text(max_size=30))
+@given(
+    st.lists(
+        st.tuples(
+            st.sampled_from(["published", "draft"]),
+            st.booleans(),
+            st.sampled_from(["internal", "customer"]),
+        ),
+        max_size=15,
+    ),
+    st.text(max_size=30),
+)
 def test_kb_never_leaks_nonpublic(specs: list[tuple[str, bool, str]], q: str) -> None:
     arts = [_a(f"a{i}", status=s, is_public=p, audience=a) for i, (s, p, a) in enumerate(specs)]
     for it in kb.search_public(arts, q)["items"]:  # type: ignore[attr-defined]

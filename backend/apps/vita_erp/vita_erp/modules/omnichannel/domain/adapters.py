@@ -126,7 +126,12 @@ class ZaloAdapter:
             text = "[Khách gửi thông tin]"
         return (
             InboundMessage(
-                ZALO, _s(d.get("app_id")), uid, mid, text[:TEXT_MAX], _int(d.get("timestamp")),
+                ZALO,
+                _s(d.get("app_id")),
+                uid,
+                mid,
+                text[:TEXT_MAX],
+                _int(d.get("timestamp")),
                 phone=phone,
             ),
         )
@@ -169,8 +174,12 @@ class MetaAdapter:
                 ref = _obj(msg.get("referral") or ev.get("referral"))
                 out.append(
                     InboundMessage(
-                        FACEBOOK, _s(entry.get("id")), uid, mid,
-                        _s(msg.get("text"))[:TEXT_MAX], _int(ev.get("timestamp")),
+                        FACEBOOK,
+                        _s(entry.get("id")),
+                        uid,
+                        mid,
+                        _s(msg.get("text"))[:TEXT_MAX],
+                        _int(ev.get("timestamp")),
                         ad_id=_s(ref.get("ad_id")),
                     )
                 )
@@ -198,7 +207,12 @@ class WebchatAdapter:
             return ()
         return (
             InboundMessage(
-                WEBCHAT, "web", "w:" + tok, mid, _s(d.get("text"))[:TEXT_MAX], _int(d.get("timestamp"))
+                WEBCHAT,
+                "web",
+                "w:" + tok,
+                mid,
+                _s(d.get("text"))[:TEXT_MAX],
+                _int(d.get("timestamp")),
             ),
         )
 
@@ -230,7 +244,9 @@ class TelephonyAdapter:
         label = "vào" if inbound else "ra"
         text = f"[Cuộc gọi {label}] {_int(d.get('duration'))}s"
         return (
-            InboundMessage(TELEPHONY, "hotline", peer, cid, text, _int(d.get("started_at")), phone=peer),
+            InboundMessage(
+                TELEPHONY, "hotline", peer, cid, text, _int(d.get("started_at")), phone=peer
+            ),
         )
 
     def poll(self, since: int) -> Sequence[InboundMessage]:
@@ -243,7 +259,9 @@ class TelephonyAdapter:
 class MockAdapter:
     """Chạy offline cho test: xác thực Bearer nếu `signed`; ghi lại tin gửi ra."""
 
-    def __init__(self, channel: str = ZALO, *, signed: bool = True, token: str = "mock-token") -> None:
+    def __init__(
+        self, channel: str = ZALO, *, signed: bool = True, token: str = "mock-token"
+    ) -> None:
         self.channel = channel
         self._signed = signed
         self._token = token
@@ -262,7 +280,12 @@ class MockAdapter:
             return ()
         return (
             InboundMessage(
-                self.channel, "mock", uid, mid, _s(d.get("text"))[:TEXT_MAX], _int(d.get("ts")),
+                self.channel,
+                "mock",
+                uid,
+                mid,
+                _s(d.get("text"))[:TEXT_MAX],
+                _int(d.get("ts")),
                 phone=_s(d.get("phone")),
             ),
         )

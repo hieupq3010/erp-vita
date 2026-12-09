@@ -87,7 +87,10 @@ class Inbox:
             return IngestResult(DUPLICATE, conv_id)
         self._seen.add(key)
         cur = self._convs.get(conv_id) or Conversation(
-            conv_id, msg.channel, msg.account_id, msg.external_user_id,
+            conv_id,
+            msg.channel,
+            msg.account_id,
+            msg.external_user_id,
             assigned_to=self.default_assignee,
         )
         phone = normalize_phone(msg.phone) or cur.phone

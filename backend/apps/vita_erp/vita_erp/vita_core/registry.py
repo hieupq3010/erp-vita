@@ -5,7 +5,6 @@ from __future__ import annotations
 from collections.abc import Mapping
 
 from .errors import CoreModuleLockedError, ModuleDisabledError, UnknownModuleError, VitaError
-
 from .parity_registry import PARITY_HARD_DEPS, PARITY_KEYS
 
 CORE_MODULES: tuple[str, ...] = (
