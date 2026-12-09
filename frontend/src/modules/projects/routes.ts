@@ -27,6 +27,16 @@ export const projectsRoutes: RouteRecordRaw[] = [
     meta: { module: 'mod_projects', requires: 'create', title: 'Tạo dự án' },
   },
   {
+    path: '/vita/projects/task/new',
+    component: () => import('./TaskCreateView.vue'),
+    meta: { module: 'mod_projects', requires: 'create', title: 'Tạo việc' },
+  },
+  {
+    path: '/vita/projects/task/:name',
+    component: () => import('./TaskDetailView.vue'),
+    meta: { module: 'mod_projects', requires: 'read', title: 'Chi tiết việc' },
+  },
+  {
     path: '/vita/projects/:name',
     component: () => import('./ProjectDetailView.vue'),
     meta: { module: 'mod_projects', requires: 'read', title: 'Chi tiết dự án' },

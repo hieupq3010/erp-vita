@@ -74,5 +74,10 @@ permission_query_conditions = dict.fromkeys(DOCTYPE_MODULE, HOOK_QUERY)
 scheduler_events = {
     "hourly": ["vita_erp.modules.approvals.services.approval_service.send_sla_reminders"],
     "monthly": ["vita_erp.modules.hrm.services.accrual_service.recompute_leave_balances"],
-    "daily": ["vita_erp.modules.contracts.services.contract_service.expire_due_contracts"],
+    "daily": [
+        "vita_erp.modules.contracts.services.contract_service.expire_due_contracts",
+        "vita_erp.modules.projects.services.task_service.spawn_recurring",
+    ],
+    # 07:00 mỗi ngày: nhắc việc hạn hôm nay / quá hạn (chỉ nhắc)
+    "cron": {"0 7 * * *": ["vita_erp.modules.projects.services.task_service.send_morning_reminders"]},
 }

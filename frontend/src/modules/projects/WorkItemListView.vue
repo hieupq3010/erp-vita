@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
+import { can } from '../../core/access'
 import { describeError, isForbidden } from '../../core/apiError'
 import ForbiddenView from '../../core/ForbiddenView.vue'
 import { fold } from '../../core/format'
@@ -16,6 +17,7 @@ import {
 import type { Counters, WorkItem } from './types'
 
 const PREF = 'vita.work.prefs'
+const canCreate = computed(() => session.data !== null && can(session.data, 'mod_projects', 'create'))
 const items = ref<WorkItem[]>([])
 const counts = ref<Counters | null>(null)
 const loading = ref(true)
@@ -74,6 +76,7 @@ const statusLabel = (i: WorkItem): string => (i.column ? COLUMN_LABEL[i.column] 
   <div v-else class="bpage" data-testid="work-page">
     <BasePageHeader eyebrow="Công việc" title="Việc của tôi" subtitle="Việc bạn làm, bạn giao và đang chờ bạn duyệt">
       <template #actions>
+        <router-link v-if="canCreate" class="bbtn primary" to="/vita/projects/task/new">Tạo việc</router-link>
         <router-link class="bbtn" to="/vita/projects/board">Bảng Kanban</router-link>
         <router-link class="bbtn" to="/vita/projects/portfolio">Danh mục dự án</router-link>
       </template>
@@ -103,7 +106,7 @@ const statusLabel = (i: WorkItem): string => (i.column ? COLUMN_LABEL[i.column] 
       <ul v-if="view === 'list'" class="wk-list" data-testid="work-list">
         <li v-for="i in rows" :key="i.name" class="wk-row">
           <div class="wk-main">
-            <strong>{{ i.title }}</strong>
+            <router-link class="wk-title" :to="`/vita/projects/task/${i.name}`"><strong>{{ i.title }}</strong></router-link>
             <span class="sub">{{ i.assignee ?? 'Chưa gán' }}<template v-if="i.due_date"> · hạn {{ i.due_date }}</template></span>
           </div>
           <BaseStatusPill :label="i.overdue ? 'Quá hạn' : statusLabel(i)" :tone="tone(i)" />
@@ -115,7 +118,7 @@ const statusLabel = (i: WorkItem): string => (i.column ? COLUMN_LABEL[i.column] 
           <h2 :class="{ late: g.id === 'overdue' }">{{ g.label }} <span>{{ g.items.length }}</span></h2>
           <ul class="wk-list">
             <li v-for="i in g.items" :key="i.name" class="wk-row">
-              <div class="wk-main"><strong>{{ i.title }}</strong><span class="sub">{{ i.assignee ?? 'Chưa gán' }}<template v-if="i.due_date"> · hạn {{ i.due_date }}</template></span></div>
+              <div class="wk-main"><router-link class="wk-title" :to="`/vita/projects/task/${i.name}`"><strong>{{ i.title }}</strong></router-link><span class="sub">{{ i.assignee ?? 'Chưa gán' }}<template v-if="i.due_date"> · hạn {{ i.due_date }}</template></span></div>
               <BaseStatusPill :label="statusLabel(i)" :tone="tone(i)" />
               <span class="wk-bar" :data-tone="progressTone(i.progress)" role="progressbar" :aria-valuenow="i.progress" aria-valuemin="0" aria-valuemax="100" :aria-label="`Tiến độ ${i.progress}%`"><i :style="{ width: `${i.progress}%` }" /></span>
             </li>
@@ -131,6 +134,8 @@ const statusLabel = (i: WorkItem): string => (i.column ? COLUMN_LABEL[i.column] 
 .sub { color: var(--color-text-subtle); font-size: var(--font-size-13); }
 .wk-list { list-style: none; margin: 0; padding: 0; }
 .wk-row { display: grid; grid-template-columns: minmax(0, 1fr) auto 120px; align-items: center; gap: var(--space-12); padding: var(--space-10) var(--space-8); border-bottom: 1px solid var(--color-border-subtle); }
+.wk-title { color: inherit; text-decoration: none; }
+.wk-title:hover strong { text-decoration: underline; }
 .wk-main { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; overflow-wrap: anywhere; }
 .wk-bar { display: block; height: var(--space-6); background: var(--color-border-subtle); border-radius: var(--radius-card); overflow: hidden; }
 .wk-bar i { display: block; height: 100%; background: var(--color-brand-primary-strong); }
