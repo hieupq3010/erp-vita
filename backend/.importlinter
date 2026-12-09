@@ -1,0 +1,27 @@
+[importlinter]
+root_packages =
+    vita_erp
+include_external_packages = True
+
+[importlinter:contract:core-not-import-modules]
+name = vita_core must not import modules
+type = forbidden
+source_modules = vita_erp.vita_core
+forbidden_modules = vita_erp.modules
+
+[importlinter:contract:domain-pure]
+name = domain layers must not import frappe or services
+type = forbidden
+source_modules =
+    vita_erp.modules.approvals.domain
+    vita_erp.modules.inventory.domain
+forbidden_modules =
+    frappe
+allow_indirect_imports = True
+
+[importlinter:contract:module-independence]
+name = modules are independent
+type = independence
+modules =
+    vita_erp.modules.approvals
+    vita_erp.modules.inventory

@@ -35,3 +35,4 @@ reports/*.json
 !reports/.gitkeep
 backend/apps/vita_erp/vita_erp/public/vita/
 *.log
+.playwright-cli/

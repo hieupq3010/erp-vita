@@ -1,0 +1,341 @@
+/* Hoạt ảnh trích từ account.base.vn (2026-12-08). Nhãn: [VERIFIED_LIVE].
+   Phần 1: @keyframes (đã bỏ tiền tố -webkit-/-moz-, giữ bản định nghĩa sau cùng của mỗi tên).
+   Phần 2: các tổ hợp animation đang được rule CSS dùng.
+   Phần 3: các tổ hợp transition đang được rule CSS dùng.
+   Phần 4: hoạt ảnh làm bằng jQuery, viết lại tương đương bằng CSS để tham khảo.
+   Class .ref-* là class minh họa do người trích đặt; comment ghi selector gốc. */
+
+/* ===== Phần 1: @keyframes ===== */
+
+/* Dùng tại: .__ajaxshow .__icon | .base-search.-ac::before | .anim-spin-inf */
+@keyframes spin {
+  100% { transform: rotate(360deg); }
+}
+
+/* Không có rule CSS tham chiếu trong bundle (có thể gán bằng JS hoặc mã thừa) */
+@keyframes leftright {
+  0% { left: 0px; right: auto; }
+  50% { left: auto; right: 0px; }
+  100% { left: 0px; right: auto; }
+}
+
+/* Dùng tại: .ficon-spin, .fa-spin | .ficon-pulse, .fa-pulse */
+@keyframes ficon-spin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(359deg); }
+}
+
+/* Dùng tại: .skeleton-entity */
+@keyframes skeleton-loading {
+  0% { background: rgba(136, 136, 136, 0.2); }
+  100% { background: rgba(136, 136, 136, 0.4); }
+}
+
+/* Dùng tại: .base-spinner .-bs-inner */
+@keyframes load8 {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+/* Dùng tại: .candy | .candy.-small */
+@keyframes move {
+  0% { background-position: 0px 0px; }
+  100% { background-position: 50px 50px; }
+}
+
+/* Dùng tại: #mass-import-progress | #socket-error | #reminder-items .tab .ritems */
+@keyframes fadeIn {
+  0% { opacity: 0; }
+  100% { opacity: 1; }
+}
+
+/* Dùng tại: .anim-showhide-inf | #reminder-items .item.state--1 .dot | #reminder-calendar .body .ditems .item.state--1 .c | .anim-showhide */
+@keyframes showhide {
+  0% { opacity: 1; }
+  50% { opacity: 0.3; }
+  100% { opacity: 1; }
+}
+
+/* Dùng tại: .anim-showhide-typing */
+@keyframes typing {
+  0% { opacity: 1; }
+  5% { opacity: 1; }
+  40% { opacity: 0; }
+  60% { opacity: 0; }
+  95% { opacity: 1; }
+  100% { opacity: 1; }
+}
+
+/* Dùng tại: .anim-pending-inf | .need-attention */
+@keyframes showpending {
+  0% { opacity: 1; }
+  50% { opacity: 0.6; }
+  100% { opacity: 1; }
+}
+
+/* Không có rule CSS tham chiếu trong bundle (có thể gán bằng JS hoặc mã thừa) */
+@keyframes kf-buzz-out {
+  10% { transform: translateX(3px) rotate(2deg); }
+  20% { transform: translateX(-3px) rotate(-2deg); }
+  30% { transform: translateX(3px) rotate(2deg); }
+  40% { transform: translateX(-3px) rotate(-2deg); }
+  50% { transform: translateX(2px) rotate(1deg); }
+  60% { transform: translateX(-2px) rotate(-1deg); }
+  70% { transform: translateX(2px) rotate(1deg); }
+  80% { transform: translateX(-2px) rotate(-1deg); }
+  90% { transform: translateX(1px) rotate(0deg); }
+  100% { transform: translateX(-1px) rotate(0deg); }
+}
+
+/* Dùng tại: #reminder-button .count.hl */
+@keyframes noticable {
+  0% { transform: scale(1); }
+  50% { transform: scale(1.5); }
+  90% { transform: scale(1); }
+}
+
+/* Không có rule CSS tham chiếu trong bundle (có thể gán bằng JS hoặc mã thừa) */
+@keyframes kf-push {
+  50% { transform: scale(0.8); }
+  100% { transform: scale(1); }
+}
+
+/* Dùng tại: #ajax-load-2 .spinner > div */
+@keyframes sk-stretchdelay {
+  0%, 40%, 100% { transform: scaleY(0.4); }
+  20% { transform: scaleY(1); }
+}
+
+/* Dùng tại: .base-video-polling .bvp-spinner */
+@keyframes bvp-spin {
+  100% { transform: rotate(360deg); }
+}
+
+/* Dùng tại: .channel-typing .bubbles .b */
+@keyframes msgtyping {
+  0% { transform: translateY(0px); }
+  28% { transform: translateY(-6px); }
+  44% { transform: translateY(0px); }
+}
+
+/* Dùng tại: .channel-typing .text .dots::before */
+@keyframes dotsh {
+  0% { opacity: 0; }
+  50% { opacity: 1; }
+}
+
+/* Dùng tại: .channel-typing .text .dots::after */
+@keyframes dotsh2 {
+  0% { opacity: 0; }
+  50% { opacity: 0; }
+  100% { opacity: 1; }
+}
+
+/* Dùng tại: .ring-animation div */
+@keyframes ringing {
+  0% { transform: rotate(0deg); }
+  4% { transform: rotate(-45deg); }
+  8% { transform: rotate(0deg); }
+  12% { transform: rotate(-45deg); }
+  16% { transform: rotate(0deg); }
+  20% { transform: rotate(-45deg); }
+  24% { transform: rotate(0deg); }
+  100% { transform: rotate(0deg); }
+}
+
+/* Dùng tại: #talk-modal .talk-avatar-anim | #talk-modal .talk-avatar-anim */
+@keyframes talk-avatar-ring {
+  0% { box-shadow: rgba(206, 229, 207, 0.7) 0px 0px 0px 0px; }
+  70% { box-shadow: rgba(115, 132, 116, 0) 0px 0px 0px 15px; }
+  100% { box-shadow: rgba(76, 175, 80, 0) 0px 0px 0px 0px; }
+}
+
+/* Dùng tại: .lds-dual-ring::after */
+@keyframes lds-dual-ring {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+/* Dùng tại: #waiting-message */
+@keyframes waitingFadeIn {
+  0% { opacity: 0; }
+  100% { opacity: 1; }
+}
+
+/* ===== Phần 2: tổ hợp animation ===== */
+
+/* Nguồn: .anim-showhide-inf | #reminder-items .item.state--1 .dot | #reminder-calendar .body .ditems .item.state--1 .c */
+.ref-anim-1 { animation: showhide 1s linear 0s infinite normal none; }
+
+/* Nguồn: #mass-import-progress | #socket-error */
+.ref-anim-2 { animation: fadeIn 0.5s ease-in 0s 1 normal none; }
+
+/* Nguồn: #talk-modal .talk-avatar-anim | #talk-modal .talk-avatar-anim */
+.ref-anim-3 { animation: talk-avatar-ring 1.2s ease 0s infinite normal none; }
+
+/* Nguồn: .__ajaxshow .__icon */
+.ref-anim-4 { animation: spin 2s linear 0s infinite normal none; }
+
+/* Nguồn: .ficon-spin, .fa-spin */
+.ref-anim-5 { animation: ficon-spin 2s linear 0s infinite normal none; }
+
+/* Nguồn: .ficon-pulse, .fa-pulse */
+.ref-anim-6 { animation: ficon-spin 1s steps(8) 0s infinite normal none; }
+
+/* Nguồn: .skeleton-entity */
+.ref-anim-7 { animation: skeleton-loading 1s linear 0s infinite normal none; }
+
+/* Nguồn: .base-search.-ac::before */
+.ref-anim-8 { animation: spin 2s linear 0s infinite normal none; }
+
+/* Nguồn: .base-spinner .-bs-inner */
+.ref-anim-9 { animation: load8 1.1s linear 0s infinite normal none; }
+
+/* Nguồn: .candy */
+.ref-anim-10 { animation: move 4s linear 0s infinite normal none; }
+
+/* Nguồn: .candy.-small */
+.ref-anim-11 { animation: move 8s linear 0s infinite normal none; }
+
+/* Nguồn: .anim-showhide */
+.ref-anim-12 { animation: showhide 1s linear 0s 1 normal none; }
+
+/* Nguồn: .anim-showhide-typing */
+.ref-anim-13 { animation: typing 1.3s ease-in 0s infinite normal none; }
+
+/* Nguồn: .anim-pending-inf */
+.ref-anim-14 { animation: showpending 1s linear 0s infinite normal none; }
+
+/* Nguồn: .anim-highlight */
+.ref-anim-15 { animation: showhide 2s linear 0s 1 normal none; }
+
+/* Nguồn: .anim-spin-inf */
+.ref-anim-16 { animation: spin 1s linear 0s infinite normal none; }
+
+/* Nguồn: #ajax-load-2 .spinner > div */
+.ref-anim-17 { animation: sk-stretchdelay 1.2s ease-in-out 0s infinite normal none; }
+
+/* Nguồn: #reminder-button .count.hl */
+.ref-anim-18 { animation: noticable 2s ease-in 0s infinite normal none; }
+
+/* Nguồn: #reminder-items .tab .ritems */
+.ref-anim-19 { animation: fadeIn 0.2s ease-in-out 0s 1 normal none; }
+
+/* Nguồn: .base-video-polling .bvp-spinner */
+.ref-anim-20 { animation: bvp-spin 0.8s linear 0s infinite normal none; }
+
+/* Nguồn: .need-attention */
+.ref-anim-21 { animation: showpending 1.5s linear 0s infinite normal none; }
+
+/* Nguồn: .channel-typing .bubbles .b */
+.ref-anim-22 { animation: msgtyping 1.5s ease-in-out 0s infinite normal none; }
+
+/* Nguồn: .channel-typing .text .dots::before */
+.ref-anim-23 { animation: dotsh 1.2s linear 0s infinite normal none; }
+
+/* Nguồn: .channel-typing .text .dots::after */
+.ref-anim-24 { animation: dotsh2 1.2s linear 0s infinite normal none; }
+
+/* Nguồn: .ring-animation div */
+.ref-anim-25 { animation: ringing 3000ms linear 0s infinite normal none; }
+
+/* Nguồn: .lds-dual-ring::after */
+.ref-anim-26 { animation: lds-dual-ring 1.2s linear 0s infinite normal none; }
+
+/* Nguồn: #waiting-message */
+.ref-anim-27 { animation: waitingFadeIn 3s ease 20s 1 normal forwards; }
+
+/* ===== Phần 3: tổ hợp transition ===== */
+
+/* 24 rule. Nguồn: .text-dd .tdd-inner::after | .base-photo .-mask | .base-filter-list.-dd .bf-header::after | .base-section .section-header .triangle */
+.ref-transition-1 { transition: all 0.2s ease 0s; }
+
+/* 21 rule. Nguồn: .base-collapsable_header .title::after | #tagmanager .body .tag-add | #tagmanager .body .tag-add .square | #tagmanager .body .tag-add .submit */
+.ref-transition-2 { transition: all 0.3s ease 0s; }
+
+/* 12 rule. Nguồn: .fi-colorbox .fc-presets .fc-val | .__wtdialog .__dialogbuttons .button.er | .__wtdialog .__dialogbuttons .button.ss | .__fdialog .__dialogclose */
+.ref-transition-3 { transition: all 0.5s ease 0s; }
+
+/* 7 rule. Nguồn: .__tagcloud-selector-v2 .__tc2-options .__tc2-option | #counter-request-form .file-upload-btn | #counter-request-form .form-buttons .button | #reminder-items .item:hover */
+.ref-transition-4 { transition: background-color 0.2s ease 0s; }
+
+/* 2 rule. Nguồn: .list.notis-canvas .datesep:hover .d | .list.notis-canvas .li.unread:hover */
+.ref-transition-5 { transition: background-color 0.1s ease 0s; }
+
+/* 2 rule. Nguồn: .base-video-player .vjs-dl-btn | .base-video-player .vjs-q-btn */
+.ref-transition-6 { transition: color 0.15s ease 0s; }
+
+/* 2 rule. Nguồn: #search-entries-container .entry | #grant-app-picker #group-tags-container .grant-group-item */
+.ref-transition-7 { transition: background-color 0.3s ease 0s; }
+
+/* 1 rule. Nguồn: .__autohide .__apscrollbar */
+.ref-transition-8 { transition: opacity 0.5s ease 0s; }
+
+/* 1 rule. Nguồn: .__tagcloud-selector-v2 .__tc2-tags .__tc2-tag .__tc2-remove */
+.ref-transition-9 { transition: color 0.2s ease 0s; }
+
+/* 1 rule. Nguồn: .__tagcloud-selector-v2 .__tc2-input-wrapper .__tc2-arrow */
+.ref-transition-10 { transition: transform 0.2s ease 0s; }
+
+/* 1 rule. Nguồn: .__customdialog .__dialogwrapper */
+.ref-transition-11 { transition: top 0.25s ease 0s; }
+
+/* 1 rule. Nguồn: #__apdialog_dialog-happy-birthday .__close_button */
+.ref-transition-12 { transition: all 0.25s ease-in-out 0s; }
+
+/* 1 rule. Nguồn: #dialog-happy-birthday .base-button */
+.ref-transition-13 { transition: all 0.2s ease-in-out 0s; }
+
+/* 1 rule. Nguồn: .reaction-wrapper .reaction-area .reaction-box .reaction-icon */
+.ref-transition-14 { transition: all 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275) 0s; }
+
+/* 1 rule. Nguồn: .list.notis-canvas .li .na-wrapper .actions .action:hover .ap-icon .-ap */
+.ref-transition-15 { transition: all 100ms ease-out 0s; }
+
+/* 1 rule. Nguồn: .base-video-player .vjs-q-opt */
+.ref-transition-16 { transition: background 0.1s ease 0s; }
+
+/* 1 rule. Nguồn: .base-video-player .video-cover .video-play-btn */
+.ref-transition-17 { transition: background 0.2s ease 0s, transform 0.15s ease 0s; }
+
+/* 1 rule. Nguồn: .base-video-player .video-dl-cover-btn */
+.ref-transition-18 { transition: opacity 0.2s ease 0s, background 0.2s ease 0s; }
+
+/* 1 rule. Nguồn: .base-video-polling .bvp-progress .bvp-progress-bar */
+.ref-transition-19 { transition: width 0.3s ease 0s; }
+
+/* 1 rule. Nguồn: .landingpage .faq-item .faq-header .icon */
+.ref-transition-20 { transition: transform 0.3s ease-out 0s; }
+
+/* 1 rule. Nguồn: .forward-search-input */
+.ref-transition-21 { transition: border-color 0.2s ease 0s; }
+
+/* Transition đo được trên phần tử thật của màn hình account (computed style) */
+.ref-live-sidebar { transition: all 0.3s ease; } /* #base-panel (đổi bề rộng 48/80/90px theo class) */
+.ref-live-chat-panel { transition: all 0.3s ease; } /* #msg-panel.msg-channel */
+.ref-live-dialog-close { transition: all 0.5s ease; } /* .__fdialog .__dialogclose: nền chuyển sang #D96C6C khi hover */
+.ref-live-confirm-button { transition: all 0.5s ease; } /* .__wtdialog .__dialogbuttons .button */
+.ref-live-notice-button { transition: all 0.5s ease; } /* #notification-request .ok */
+.ref-live-scrollbar { transition: opacity 0.5s ease; } /* .__autohide .__apscrollbar: opacity 0 -> 1 khi hover vùng cuộn */
+.ref-live-sso-button-state { transition: opacity 0.218s ease; } /* /a/login .gg-button .gg-button-state */
+
+/* ===== Phần 4: hoạt ảnh jQuery viết lại bằng CSS (tham khảo) ===== */
+/* Gốc: UI.flash -> $("#flash-msg").show().css({top:-80}).animate({top:90},300).delay(1300).animate({top:-80},300, hide)
+   Đo theo frame: tổng ≈1910ms, easing "swing" của jQuery. */
+@keyframes ref-toast-flash {
+  0% { top: -80px; }
+  15.8% { top: 90px; }
+  84.2% { top: 90px; }
+  100% { top: -80px; }
+}
+.ref-toast-flash { animation: ref-toast-flash 1900ms cubic-bezier(0.37, 0, 0.63, 1) 0s 1 normal both; } /* #flash-msg: 300px, nền #FCFCCA, bo 4px */
+
+/* Gốc: jQuery .slideDown(300)/.slideUp(300) (height + padding + margin theo "swing"); 21 lời gọi dùng 300ms */
+.ref-slide { transition: height 300ms cubic-bezier(0.37, 0, 0.63, 1), padding 300ms cubic-bezier(0.37, 0, 0.63, 1), margin 300ms cubic-bezier(0.37, 0, 0.63, 1); overflow: hidden; }
+
+/* Gốc: jQuery .fadeIn(200)/.fadeOut(200) và .fadeOut(300) */
+.ref-fade-fast { transition: opacity 200ms cubic-bezier(0.37, 0, 0.63, 1); }
+.ref-fade { transition: opacity 300ms cubic-bezier(0.37, 0, 0.63, 1); }
+
+/* Mở/đóng tức thời (jQuery .show()/.hide(), không hoạt ảnh): #base-apps, #base-notis, #apdialogs .__dialog, #ajax-load-2, .-cmenu (CSS :hover) */
+.ref-instant { transition: none; }

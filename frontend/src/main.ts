@@ -1,0 +1,12 @@
+import { createApp } from 'vue'
+import App from './App.vue'
+import './design-system/tokens.css'
+import './design-system/animations.css'
+import './design-system/vita.css'
+import { loadSession } from './core/session'
+import { router } from './router'
+
+// Không dùng top-level await: target build cũ (es2020) không hỗ trợ.
+void loadSession().then(() => {
+  createApp(App).use(router).mount('#app')
+})

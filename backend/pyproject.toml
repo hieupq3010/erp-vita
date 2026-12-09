@@ -1,0 +1,27 @@
+[tool.pytest.ini_options]
+pythonpath = ["apps/vita_erp"]
+testpaths = ["tests"]
+addopts = "-q --tb=short"
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+extend-exclude = ["apps/vita_erp/vita_erp/public"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S", "C90", "RUF"]
+ignore = ["S101", "UP042"]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 12
+
+[tool.ruff.lint.per-file-ignores]
+"**/frappe_api.py" = ["E501"]
+"tests/**" = ["S101", "S311", "E501"]
+
+[tool.pyright]
+include = ["apps/vita_erp/vita_erp/vita_core", "apps/vita_erp/vita_erp/modules"]
+exclude = ["**/services", "**/api", "**/frappe_api.py", "**/doctype"]
+pythonVersion = "3.11"
+typeCheckingMode = "strict"
+extraPaths = ["apps/vita_erp"]

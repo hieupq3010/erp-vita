@@ -1,0 +1,73 @@
+/* Lớp ngữ nghĩa của Vita trên token của base-account-to-vita.
+   Gộp bậc xám (base có 6 nền + 8 chữ) còn 3 nền + 4 chữ theo khuyến nghị trong style-and-aesthetic.md. */
+:root {
+  --v-bg-app: var(--color-surface-app);
+  --v-bg-page: var(--color-surface-page);
+  --v-bg-subtle: var(--color-surface-side-menu);
+  --v-text-1: var(--color-text-strong);
+  --v-text-2: var(--color-text-secondary);
+  --v-text-3: var(--color-text-muted);
+  --v-text-4: var(--color-text-faint);
+  --v-line: var(--color-border-default);
+  --v-accent: var(--color-brand-primary);
+  --v-rail: var(--color-surface-sidebar);
+  --v-rail-w: 90px;
+  --v-menu-w: 270px;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body {
+  font-family: var(--font-family-base);
+  font-size: var(--font-size-14);
+  color: var(--v-text-2);
+  background: var(--v-bg-app);
+}
+a { color: var(--v-accent); text-decoration: none; }
+
+.shell { display: grid; grid-template-columns: var(--v-rail-w) minmax(0, 1fr); min-height: 100vh; }
+.rail { background: var(--v-rail); color: var(--color-text-inverse); padding: var(--space-8) 0; overflow-y: auto; }
+.rail a {
+  display: block; padding: var(--space-10) var(--space-6); color: var(--color-text-inverse50);
+  font-size: var(--font-size-12); text-align: center; line-height: 1.25;
+  transition: background var(--duration-fast, 120ms) ease, color var(--duration-fast, 120ms) ease;
+}
+.rail a:hover { color: var(--color-text-inverse); }
+.rail a.router-link-exact-active { background: var(--color-surface-sidebar-active); color: var(--color-text-inverse); }
+.main { display: flex; flex-direction: column; min-width: 0; }
+.topbar {
+  height: var(--size-header-height, 56px); display: flex; align-items: center; gap: var(--space-10);
+  padding: 0 var(--space-16); background: var(--v-bg-page); border-bottom: 1px solid var(--v-line);
+}
+.topbar .menu-btn { display: none; }
+.topbar .spacer { flex: 1; }
+.content { padding: var(--space-16); min-width: 0; }
+.card { background: var(--v-bg-page); border: 1px solid var(--v-line); border-radius: 3px; padding: var(--space-16); }
+h1 { font-size: var(--font-size-20); color: var(--v-text-1); margin: 0 0 var(--space-12); font-weight: var(--font-weight-medium); }
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: var(--space-8) var(--space-10); border-bottom: 1px solid var(--color-border-subtle); }
+th { color: var(--v-text-3); font-weight: var(--font-weight-medium); font-size: var(--font-size-12); }
+.badge { font-size: var(--font-size-11); padding: 2px 6px; border-radius: 3px; background: var(--color-surface-chip); }
+.badge.on { background: var(--color-semantic-success-bg); color: var(--color-semantic-success-text); }
+button { font: inherit; cursor: pointer; }
+.switch { min-width: 44px; min-height: 28px; border: 1px solid var(--color-border-medium); border-radius: 14px;
+  background: var(--color-surface-chip); }
+.switch[aria-checked='true'] { background: var(--v-accent); color: var(--color-text-inverse); border-color: var(--v-accent); }
+.switch:focus-visible, .menu-btn:focus-visible, .rail a:focus-visible { outline: 2px solid var(--v-accent); outline-offset: 2px; }
+.alert { background: var(--color-semantic-danger-bg, #fdecea); color: var(--color-semantic-danger); padding: var(--space-10); border-radius: 3px; }
+
+/* ---- Responsive: 1440 / 1280 (mặc định) | 768 | 390 ---- */
+@media (max-width: 1279px) { :root { --v-rail-w: 72px; } .content { padding: var(--space-12); } }
+@media (max-width: 768px) {
+  .shell { grid-template-columns: minmax(0, 1fr); }
+  .rail { position: fixed; inset: 0 auto 0 0; width: 240px; z-index: 20; transform: translateX(-100%);
+    transition: transform 200ms ease; }
+  .shell.drawer-open .rail { transform: none; }
+  .topbar .menu-btn { display: inline-flex; min-width: 44px; min-height: 44px; align-items: center; justify-content: center; }
+  .scrim { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.4); z-index: 10; }
+}
+@media (max-width: 390px) {
+  .content { padding: var(--space-8); }
+  th, td { padding: var(--space-6); }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }

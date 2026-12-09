@@ -1,0 +1,416 @@
+/* Biến CSS trích từ account.base.vn (2026-12-08). Nhãn: [VERIFIED_LIVE].
+   Site gốc KHÔNG dùng CSS custom properties; tên biến dưới đây đặt trung lập theo vai trò.
+   Comment sau mỗi dòng là selector/nguồn thực tế nơi đo được giá trị. */
+:root {
+
+  /* ---- Màu: brand ---- */
+  --color-brand-primary: #267CDE; /* a, .a; .button.-main; #menu .li.active; #msg-panel .channel-header (theme var=1) */
+  --color-brand-primary-hover: #1C70CE; /* .button.-main:hover; .fill-alt1 svg */
+  --color-brand-primary-strong: #1663BA; /* .text-alt1-more; #base-apps .top .user .info a:hover */
+  --color-brand-primary-tint10: rgba(38, 124, 222, 0.1); /* .tag-alt1-edge; .-cmenu .-item:hover (biến thể nhạt) */
+  --color-brand-primary-tint80: rgba(38, 124, 222, 0.8); /* .-cmenu.-padding .-item:hover */
+  --color-brand-link-hover: #1E8FCF; /* a:hover */
+  --color-brand-cta: #17C286; /* .button.-cta; #mngheader .cta */
+  --color-brand-cta-hover: #13B27B; /* .button.-cta:hover */
+  --color-brand-cta-text: #0FA06E; /* .applist .appinfo .info .url.link */
+  --color-brand-login-backdrop-from: #0C4A90; /* body trên /a/login: linear-gradient(-45deg, …) */
+  --color-brand-login-backdrop-to: #1663BA; /* body trên /a/login: linear-gradient(-45deg, …) */
+  --color-brand-floating-button-to: #448AD9; /* #reminder-button: linear-gradient(-45deg, #267CDE, #448AD9) */
+
+  /* ---- Màu: surface ---- */
+  --color-surface-app: #E8E8E8; /* html, body */
+  --color-surface-page: #FFFFFF; /* #msg-panel; .appwrapper; .__dialogmain; #auth */
+  --color-surface-page-gray: #F9F9F9; /* #page-main.-gray (/baseapps, /tokensv2) */
+  --color-surface-side-menu: #F6F6F6; /* #menu; #base-apps .footer */
+  --color-surface-field: #F4F4F4; /* .apptitle .people-search; .apptitle .search */
+  --color-surface-hover: #F3F3F3; /* .objtab .li:hover; .-cmenu .-item:hover; #base-apps .item:hover; .button.-default:hover */
+  --color-surface-muted: #F8F8F8; /* #profile .list .item-none */
+  --color-surface-chip: #EEEEEE; /* .objlist .icon .count; .__dialogtitlewrap; .input-fake */
+  --color-surface-passive: #DDDDDD; /* .button.-passive-2 */
+  --color-surface-sidebar: #21272D; /* #base-panel.ext */
+  --color-surface-sidebar-compact: #161A1E; /* #base-panel (bản 48px) */
+  --color-surface-sidebar-active: rgba(0, 0, 0, 0.2); /* #base-panel .item.active */
+  --color-surface-toast: #FCFCCA; /* #flash-msg */
+  --color-surface-notice: #FFF59D; /* #notification-request .main */
+  --color-surface-tooltip: rgba(0, 0, 0, 0.9); /* .base-tooltip > .-bt-inner */
+
+  /* ---- Màu: border ---- */
+  --color-border-subtle: #EEEEEE; /* .objtab td (border-top); .objlist .li (border-bottom); #mngheader (2px bottom) */
+  --color-border-default: rgba(0, 0, 0, 0.1); /* #menu (border-left); th (border-bottom); .appwrapper */
+  --color-border-medium: rgba(0, 0, 0, 0.15); /* .base-button; .nc-filter */
+  --color-border-strong: #DDDDDD; /* #profile .list .title; .form-buttons (dashed); .people-search-mode */
+  --color-border-input: #CCCCCC; /* input.std (cạnh phải/dưới) */
+  --color-border-input-light: #D3D3D3; /* input.std (cạnh trên/trái) */
+  --color-border-dialog-buttons: #E7E7E7; /* .__wtdialog .__dialogbuttons (2px top) */
+  --color-border-focus: rgba(66, 184, 20, 0.7); /* .form .input input:focus; input.std:focus */
+
+  /* ---- Màu: text ---- */
+  --color-text-strong: #111111; /* b.url.std; .tab.active; #menu .top .name */
+  --color-text-black: #000000; /* .form .row .label; input; #profile .info */
+  --color-text-body: #333333; /* .objtab .sub; .applist .info .url */
+  --color-text-secondary: #555555; /* #menu .li .text; .__dialogtitle; .-cmenu .-item */
+  --color-text-tertiary: #666666; /* .minfo .li; #profile .info b; .button.-passive-2 */
+  --color-text-muted: #888888; /* #base-panel .item .info; .item-none; .auth-sub-title */
+  --color-text-subtle: #999999; /* .tab (chưa chọn); #menu .title; .sublabel */
+  --color-text-faint: #AAAAAA; /* #profile .list .title; #menu .icon; .subtitle */
+  --color-text-disabled: #CCCCCC; /* .apptitle .back .label; icon mờ */
+  --color-text-inverse: #FFFFFF; /* .button.-success; #base-panel .item.active */
+  --color-text-inverse50: rgba(255, 255, 255, 0.5); /* #msg-panel .tabs .tab */
+  --color-text-inverse30: rgba(255, 255, 255, 0.3); /* #base-panel .item .icon .-ap */
+
+  /* ---- Màu: semantic ---- */
+  --color-semantic-success: #42B814; /* .button.-success; th (màu chữ tiêu đề cột); chấm online */
+  --color-semantic-success-hover: #3BA710; /* .button.-success:hover */
+  --color-semantic-success-text: #34960D; /* .text-success-more */
+  --color-semantic-success-heading: #2D850A; /* #m_2factor .header h1 */
+  --color-semantic-success-bg: rgba(66, 184, 20, 0.1); /* #m_2factor .box */
+  --color-semantic-success-border: rgba(66, 184, 20, 0.5); /* #m_2factor .box (2px) */
+  --color-semantic-focus-glow: rgba(66, 184, 20, 0.3); /* input:focus (box-shadow 0 0 8px) */
+  --color-semantic-danger: #C34343; /* .button.-error; .text-error */
+  --color-semantic-danger-hover: #B93333; /* .button.-error:hover */
+  --color-semantic-danger-text: #CC1111; /* b.red */
+  --color-semantic-danger-soft: #D96C6C; /* .__fdialog .__dialogclose:hover */
+  --color-semantic-danger-confirm: #C65144; /* .__wtdialog .button.er; icon cảnh báo trong confirm */
+  --color-semantic-warning: #FFD000; /* .box-yellow; .base-flag-message icon */
+  --color-semantic-warning-bg: rgba(255, 208, 0, 0.1); /* .base-flag-message.-colorful */
+  --color-semantic-warning-border: rgba(255, 208, 0, 0.3); /* .base-flag-message.-edge */
+  --color-semantic-highlight: #FCD32D; /* .button.-hl */
+  --color-semantic-key: #F56433; /* .button.-key */
+  --color-semantic-accent-orange: #FF6F22; /* b.text-alt7 */
+
+  /* ---- Màu: overlay ---- */
+  --color-overlay-modal-backdrop: rgba(0, 0, 0, 0.6); /* #apdialogs > .__dialog */
+  --color-overlay-panel-mask: rgba(0, 0, 0, 0.1); /* #base-apps .full-mask; #base-notis .full-mask */
+  --color-overlay-notice-backdrop: rgba(0, 0, 0, 0.5); /* #notification-request */
+  --color-overlay-loader-box: rgba(0, 0, 0, 0.7); /* #ajax-load-2 > div */
+  --color-overlay-scrollbar-track: rgba(0, 0, 0, 0.1); /* .__apscrollbar */
+  --color-overlay-scrollbar-thumb: rgba(0, 0, 0, 0.15); /* .__apscrollbar .sinner */
+
+  /* ---- Màu theme người dùng (1..9): màu nhấn chính / nền thanh trái ---- */
+  --theme-1-primary: #267cde; /* bundle ?var=1 */
+  --theme-1-primary-strong: #1663ba; /* bundle ?var=1 */
+  --theme-1-sidebar: #21272d; /* #base-panel.ext, bundle ?var=1 */
+  --theme-1-swatch: #267cde; /* .color.-bg-alt1 */
+  --theme-2-primary: #7c32a1; /* bundle ?var=2 */
+  --theme-2-primary-strong: #662089; /* bundle ?var=2 */
+  --theme-2-sidebar: #211c23; /* #base-panel.ext, bundle ?var=2 */
+  --theme-2-swatch: #7c32a1; /* .color.-bg-alt2 */
+  --theme-3-primary: #0bba88; /* bundle ?var=3 */
+  --theme-3-primary-strong: #07966c; /* bundle ?var=3 */
+  --theme-3-sidebar: #182320; /* #base-panel.ext, bundle ?var=3 */
+  --theme-3-swatch: #0bba88; /* .color.-bg-alt3 */
+  --theme-4-primary: #4caf50; /* bundle ?var=4 */
+  --theme-4-primary-strong: #319936; /* bundle ?var=4 */
+  --theme-4-sidebar: #232923; /* #base-panel.ext, bundle ?var=4 */
+  --theme-4-swatch: #4CAF50; /* .color.-bg-alt4 */
+  --theme-5-primary: #473db8; /* bundle ?var=5 */
+  --theme-5-primary-strong: #30279e; /* bundle ?var=5 */
+  --theme-5-sidebar: #222129; /* #base-panel.ext, bundle ?var=5 */
+  --theme-5-swatch: #473db8; /* .color.-bg-alt5 */
+  --theme-6-primary: #dbaa07; /* bundle ?var=6 */
+  --theme-6-primary-strong: #b08a05; /* bundle ?var=6 */
+  --theme-6-sidebar: #28251c; /* #base-panel.ext, bundle ?var=6 */
+  --theme-6-swatch: #dbaa07; /* .color.-bg-alt6 */
+  --theme-7-primary: #e66419; /* bundle ?var=7 */
+  --theme-7-primary-strong: #bd5110; /* bundle ?var=7 */
+  --theme-7-sidebar: #2d2520; /* #base-panel.ext, bundle ?var=7 */
+  --theme-7-swatch: #FF6F22; /* .color.-bg-alt7 */
+  --theme-8-primary: #d85743; /* bundle ?var=8 */
+  --theme-8-primary-strong: #c4371f; /* bundle ?var=8 */
+  --theme-8-sidebar: #302725; /* #base-panel.ext, bundle ?var=8 */
+  --theme-8-swatch: #CF5555; /* .color.-bg-alt8 */
+  --theme-9-primary: #ee5997; /* bundle ?var=9 */
+  --theme-9-primary-strong: #ed1872; /* bundle ?var=9 */
+  --theme-9-sidebar: #392930; /* #base-panel.ext, bundle ?var=9 */
+  --theme-9-swatch: #ee5997; /* .color.-bg-alt9 */
+
+  /* ---- Họ màu tiện ích: nền / nền nhạt / nền đậm / chữ tag ---- */
+  --palette-cta: #17C286; /* .box-cta */
+  --palette-cta-less: #e0f2ec; /* .box-cta-less */
+  --palette-cta-more: #065137; /* .box-cta-more */
+  --palette-cta-tag-bg: #d5eee6; /* .tag-cta */
+  --palette-cta-tag-text: #0b8d61; /* .tag-cta */
+  --palette-success: #42b814; /* .box-success */
+  --palette-success-less: #e4f1df; /* .box-success-less */
+  --palette-success-more: #194c06; /* .box-success-more */
+  --palette-success-tag-bg: #dbeed3; /* .tag-success */
+  --palette-success-tag-text: #2d850a; /* .tag-success */
+  --palette-error: #c34343; /* .box-error */
+  --palette-error-less: #f1e8e8; /* .box-error-less */
+  --palette-error-more: #571212; /* .box-error-more */
+  --palette-error-tag-bg: #eddfdf; /* .tag-error */
+  --palette-error-tag-text: #981f1f; /* .tag-error */
+  --palette-main: #267cde; /* .box-main */
+  --palette-main-less: #e5ecf3; /* .box-main-less */
+  --palette-main-more: #0a325e; /* .box-main-more */
+  --palette-main-tag-bg: #dce5f0; /* .tag-main */
+  --palette-main-tag-text: #1157a5; /* .tag-main */
+  --palette-orange: #ED6334; /* .box-orange */
+  --palette-orange-less: #f5ebe8; /* .box-orange-less */
+  --palette-orange-more: #6d2107; /* .box-orange-more */
+  --palette-orange-tag-bg: #f3e4df; /* .tag-orange */
+  --palette-orange-tag-text: #bf3a0c; /* .tag-orange */
+  --palette-key: #F56433; /* .box-key */
+  --palette-key-less: #f6ebe8; /* .box-key-less */
+  --palette-key-more: #722104; /* .box-key-more */
+  --palette-key-tag-bg: #f4e4df; /* .tag-key */
+  --palette-key-tag-text: #c83907; /* .tag-key */
+  --palette-hl: #FCD32D; /* .box-hl */
+  --palette-hl-less: #f7f4e7; /* .box-hl-less */
+  --palette-hl-more: #765f01; /* .box-hl-more */
+  --palette-hl-tag-bg: #f5f1de; /* .tag-hl */
+  --palette-hl-tag-text: #cfa602; /* .tag-hl */
+  --palette-gray: #eee; /* .box-gray */
+  --palette-xgray: #aaa; /* .box-xgray */
+  --palette-dark: #444; /* .box-dark */
+  --palette-yellow: #FFD000; /* .box-yellow */
+  --palette-yellow-less: #f5f2e2; /* .box-yellow-less */
+  --palette-yellow-more: #665400; /* .box-yellow-more */
+  --palette-yellow-tag-bg: #f4efd8; /* .tag-yellow */
+  --palette-yellow-tag-text: #b39400; /* .tag-yellow */
+  --palette-alt1: #267cde; /* .box-alt1 */
+  --palette-alt1-less: #e5ecf3; /* .box-alt1-less */
+  --palette-alt1-more: #0a325e; /* .box-alt1-more */
+  --palette-alt1-tag-bg: #dce5f0; /* .tag-alt1 */
+  --palette-alt1-tag-text: #1157a5; /* .tag-alt1 */
+  --palette-alt2: #7c32a1; /* .box-alt2 */
+  --palette-alt2-less: #ebe3ef; /* .box-alt2-less */
+  --palette-alt2-more: #330e47; /* .box-alt2-more */
+  --palette-alt2-tag-bg: #e4d9ea; /* .tag-alt2 */
+  --palette-alt2-tag-text: #5a197c; /* .tag-alt2 */
+  --palette-alt3: #0bba88; /* .box-alt3 */
+  --palette-alt3-less: #ddf2ec; /* .box-alt3-less */
+  --palette-alt3-more: #034b36; /* .box-alt3-more */
+  --palette-alt3-tag-bg: #d0efe6; /* .tag-alt3 */
+  --palette-alt3-tag-text: #05845f; /* .tag-alt3 */
+  --palette-alt4: #4CAF50; /* .box-alt4 */
+  --palette-alt4-less: #e8efe8; /* .box-alt4-less */
+  --palette-alt4-more: #154f18; /* .box-alt4-more */
+  --palette-alt4-tag-bg: #e0ebe0; /* .tag-alt4 */
+  --palette-alt4-tag-text: #258b2a; /* .tag-alt4 */
+  --palette-alt5: #473db8; /* .box-alt5 */
+  --palette-alt5-less: #e7e6f0; /* .box-alt5-less */
+  --palette-alt5-more: #161151; /* .box-alt5-more */
+  --palette-alt5-tag-bg: #deddec; /* .tag-alt5 */
+  --palette-alt5-tag-text: #261e8e; /* .tag-alt5 */
+  --palette-alt6: #dbaa07; /* .box-alt6 */
+  --palette-alt6-less: #f4efe0; /* .box-alt6-less */
+  --palette-alt6-more: #584502; /* .box-alt6-more */
+  --palette-alt6-tag-bg: #f1ebd4; /* .tag-alt6 */
+  --palette-alt6-tag-text: #9b7903; /* .tag-alt6 */
+  --palette-alt7: #FF6F22; /* .box-alt7 */
+  --palette-alt7-less: #f7ece6; /* .box-alt7-less */
+  --palette-alt7-more: #742900; /* .box-alt7-more */
+  --palette-alt7-tag-bg: #f5e5dd; /* .tag-alt7 */
+  --palette-alt7-tag-text: #cb4800; /* .tag-alt7 */
+  --palette-alt8: #CF5555; /* .box-alt8 */
+  --palette-alt8-less: #f3eaea; /* .box-alt8-less */
+  --palette-alt8-more: #631212; /* .box-alt8-more */
+  --palette-alt8-tag-bg: #f0e2e2; /* .tag-alt8 */
+  --palette-alt8-tag-text: #ad1f1f; /* .tag-alt8 */
+  --palette-alt9: #ee5997; /* .box-alt9 */
+  --palette-alt9-less: #f7ecf0; /* .box-alt9-less */
+  --palette-alt9-more: #7a0839; /* .box-alt9-more */
+  --palette-alt9-tag-bg: #f5e4eb; /* .tag-alt9 */
+  --palette-alt9-tag-text: #d50f63; /* .tag-alt9 */
+
+  /* ---- Chữ ---- */
+  --font-family-base: Roboto, "Segoe UI", sans-serif; /* body, html (font-family); computed trên toàn bộ phần tử có chữ của 10 route */
+  --font-family-icon: "ap"; /* icon font nội bộ, class .-ap.icon-* */
+  --font-family-icon-fa: "FontAwesome"; /* class .ficon-* */
+  --font-size-13: 13px; /* 291 rule, 510 phần tử */
+  --font-size-14: 14px; /* 274 rule, 217 phần tử */
+  --font-size-16: 16px; /* 216 rule, 125 phần tử */
+  --font-size-12: 12px; /* 196 rule, 493 phần tử */
+  --font-size-15: 15px; /* 122 rule, 12 phần tử */
+  --font-size-11: 11px; /* 121 rule, 48 phần tử */
+  --font-size-20: 20px; /* 77 rule, 0 phần tử */
+  --font-size-24: 24px; /* 49 rule, 1 phần tử */
+  --font-size-18: 18px; /* 46 rule, 44 phần tử */
+  --font-size-10: 10px; /* 25 rule, 43 phần tử */
+  --font-size-17: 17px; /* 20 rule, 0 phần tử */
+  --font-size-22: 22px; /* 10 rule, 10 phần tử */
+  --font-size-32: 32px; /* 9 rule, 0 phần tử */
+  --font-size-28: 28px; /* 7 rule, 0 phần tử */
+  --font-size-30: 30px; /* 7 rule, 0 phần tử */
+  --font-size-9: 9px; /* 5 rule, 0 phần tử */
+  --font-size-26: 26px; /* 5 rule, 1 phần tử */
+  --font-weight-light: 300; /* tên người ở menu phải, tiêu đề trang, subtitle */
+  --font-weight-regular: 400; /* chữ nội dung */
+  --font-weight-medium: 500; /* nhãn form, tiêu đề cột, tab chat */
+  --font-weight-bold: 700; /* tên dòng, tab đang chọn, nút chính */
+  --line-height-base: normal; /* computed trên hầu hết phần tử có chữ */
+  --line-height-tight: 18px; /* chú thích nhiều dòng (#m_2factor .subtitle) */
+  --line-height-relaxed: 20px; /* đoạn văn trong hộp thông báo */
+  --line-height-alert: 24px; /* #alert td.text */
+  --text-display: 400 26px/normal var(--font-family-base); /* #profile .main .text .title */
+  --text-display-color: #111111; /* #profile .main .text .title */
+  --text-heading1: 500 24px/normal var(--font-family-base); /* #authform h1; #m_2factor .header h1 (màu #2D850A) */
+  --text-heading1-color: #000000; /* #authform h1; #m_2factor .header h1 (màu #2D850A) */
+  --text-side-user-name: 300 22px/normal var(--font-family-base); /* #menu .top .userinfo .name */
+  --text-side-user-name-color: #111111; /* #menu .top .userinfo .name */
+  --text-panel-title: 700 20px/normal var(--font-family-base); /* #base-notis .base-title.-size-df */
+  --text-panel-title-color: #333333; /* #base-notis .base-title.-size-df */
+  --text-page-title: 300 18px/normal var(--font-family-base); /* .apptitle .back .title */
+  --text-page-title-color: #222222; /* .apptitle .back .title */
+  --text-group-title: 500 18px/normal var(--font-family-base); /* #base-apps .g-title em */
+  --text-group-title-color: #000000; /* #base-apps .g-title em */
+  --text-row-title: 700 16px/normal var(--font-family-base); /* .objtab b.url.std; .objlist b.url.std */
+  --text-row-title-color: #111111; /* .objtab b.url.std; .objlist b.url.std */
+  --text-card-title-link: 500 16px/normal var(--font-family-base); /* .applist .appinfo .name .url */
+  --text-card-title-link-color: #267CDE; /* .applist .appinfo .name .url */
+  --text-dialog-title: 700 16px/normal var(--font-family-base); /* .__dialogtitle */
+  --text-dialog-title-color: #555555; /* .__dialogtitle */
+  --text-subtitle: 300 16px/normal var(--font-family-base); /* #profile .main .subtitle */
+  --text-subtitle-color: #AAAAAA; /* #profile .main .subtitle */
+  --text-input: 400 15px/normal var(--font-family-base); /* input.std; .form select; textarea (trang đăng nhập: 16px) */
+  --text-input-color: #000000; /* input.std; .form select; textarea (trang đăng nhập: 16px) */
+  --text-cta: 400 15px/normal var(--font-family-base); /* #mngheader .cta */
+  --text-cta-color: #FFFFFF; /* #mngheader .cta */
+  --text-body: 400 14px/normal var(--font-family-base); /* #profile .info; td (/tokensv2); .bm-inner */
+  --text-body-color: #000000; /* #profile .info; td (/tokensv2); .bm-inner */
+  --text-menu-item: 400 14px/normal var(--font-family-base); /* #menu .li .text (đang chọn: 700, màu primary) */
+  --text-menu-item-color: #555555; /* #menu .li .text (đang chọn: 700, màu primary) */
+  --text-form-label: 500 14px/normal var(--font-family-base); /* .form .row > .label */
+  --text-form-label-color: #000000; /* .form .row > .label */
+  --text-button: 700 14px/normal var(--font-family-base); /* .button.ok.-success.bold (nút phụ: 400, #666666) */
+  --text-button-color: #FFFFFF; /* .button.ok.-success.bold (nút phụ: 400, #666666) */
+  --text-secondary: 400 13px/normal var(--font-family-base); /* .objtab .sub; .minfo .li (#666666) */
+  --text-secondary-color: #333333; /* .objtab .sub; .minfo .li (#666666) */
+  --text-tab: 400 13px/normal var(--font-family-base); /* .apptitle .menu .tab (đang chọn: 700, #111111) */
+  --text-tab-color: #999999; /* .apptitle .menu .tab (đang chọn: 700, #111111) */
+  --text-section-title: 500 13px/normal var(--font-family-base); /* #profile .list > .title */
+  --text-section-title-color: #AAAAAA; /* #profile .list > .title */
+  --text-menu-group-title: 300 14px/normal var(--font-family-base); /* #menu .list > .title */
+  --text-menu-group-title-color: #999999; /* #menu .list > .title */
+  --text-table-header: 500 12px/normal var(--font-family-base); /* .objtab th */
+  --text-table-header-color: #42B814; /* .objtab th */
+  --text-caption: 400 12px/normal var(--font-family-base); /* .applist .appinfo .info; .sublabel */
+  --text-caption-color: #999999; /* .applist .appinfo .info; .sublabel */
+  --text-sidebar-label: 400 12px/normal var(--font-family-base); /* #base-panel .item .info (đang chọn: 700, #FFFFFF) */
+  --text-sidebar-label-color: #888888; /* #base-panel .item .info (đang chọn: 700, #FFFFFF) */
+  --text-overline: 400 11px/normal var(--font-family-base); /* .apptitle .back .label */
+  --text-overline-color: #CCCCCC; /* .apptitle .back .label */
+  --text-list-header: 500 11px/normal var(--font-family-base); /* .applist .appheader .td */
+  --text-list-header-color: #42B814; /* .applist .appheader .td */
+  --text-micro: 400 10px/normal var(--font-family-base); /* .objtab td > .ms */
+  --text-micro-color: #666666; /* .objtab td > .ms */
+  --text-badge-count: 500 18px/normal var(--font-family-base); /* .objlist .icon .count (ô 48×48) */
+  --text-badge-count-color: #999999; /* .objlist .icon .count (ô 48×48) */
+
+  /* ---- Khoảng cách (thang theo tần suất) ---- */
+  --space-1: 1px; /* 50 rule */
+  --space-2: 2px; /* 151 rule */
+  --space-3: 3px; /* 145 rule */
+  --space-4: 4px; /* 293 rule */
+  --space-5: 5px; /* 233 rule */
+  --space-6: 6px; /* 229 rule */
+  --space-7: 7px; /* 90 rule */
+  --space-8: 8px; /* 384 rule */
+  --space-9: 9px; /* 63 rule */
+  --space-10: 10px; /* 522 rule */
+  --space-11: 11px; /* 27 rule */
+  --space-12: 12px; /* 83 rule */
+  --space-13: 13px; /* 121 rule */
+  --space-15: 15px; /* 273 rule */
+  --space-16: 16px; /* 54 rule */
+  --space-18: 18px; /* 34 rule */
+  --space-20: 20px; /* 323 rule */
+  --space-24: 24px; /* 30 rule */
+  --space-25: 25px; /* 29 rule */
+  --space-30: 30px; /* 77 rule */
+  --space-32: 32px; /* 35 rule */
+  --space-40: 40px; /* 52 rule */
+  --space-50: 50px; /* 49 rule */
+  --space-60: 60px; /* 22 rule */
+  --size-page-gutter: 20px; /* #mngheader (margin 0 20px); .objtab (padding 0 20px 200px) */
+  --size-header-height: 76px; /* #mngheader.apptitle (74px + viền dưới 2px) */
+  --size-sidebar-width: 90px; /* #base-panel.ext.-more (bản .ext: 80px, bản gốc: 48px) */
+  --size-sidebar-item-height: 83px; /* #base-panel .item (padding 4px 0; icon 46px + nhãn 29px) */
+  --size-side-menu-width: 270px; /* #menu (270px + viền trái 1px) */
+  --size-side-menu-item: 10px 10px 10px 48px; /* #menu .li (cao 37px) */
+  --size-table-cell: 16px 15px; /* .objtab td (dòng thành viên cao 100px) */
+  --size-table-header-cell: 13px 15px; /* .objtab th (cao 41px) */
+  --size-list-row: 0 0 25px 72px; /* .objlist .li (margin-top 20px, cao 89px) */
+  --size-card: 15px; /* .applist .appinfo (trái 80px cho icon); .subinfo */
+  --size-card-gap: 20px; /* .appwrapper (margin-bottom) */
+  --size-modal-content: 30px 20px; /* .__fdialog .__dialogcontent */
+  --size-modal-title: 15px 18px; /* .__dialogtitlewrap (cao 49px) */
+  --size-form-row-gap: 18px; /* .form-rows .row (padding-bottom) */
+  --size-form-label-column: 200px; /* .form-inline .row .input (margin-left 200px; nhãn rộng 180px) */
+  --size-input-padding: 6px 8px; /* input.std (cao 32px); trang đăng nhập: 10px (cao 41px) */
+  --size-button-padding: 11px 0; /* .form-buttons .button (cao 39px, chia đôi bề ngang) */
+  --size-cta-padding: 9px 15px; /* #mngheader .cta (cao 36px) */
+  --size-dropdown-item: 7px 15px; /* .-cmenu .-item (cao 29px, margin-top 3px) */
+  --size-profile-section-gap: 40px; /* #profile .list (padding-top 40px, bottom 20px) */
+  --size-profile-column: 640px; /* #profile (600px nội dung + padding 20px, canh giữa) */
+
+  /* ---- Bo góc ---- */
+  --radius-button: 3px; /* .button.-rounded; #auth .submit */
+  --radius-button-cta: 4px; /* #mngheader .cta; #notification-request .ok */
+  --radius-button-pill: 16px; /* .button.-circled; .base-button.-special */
+  --radius-input: 3px; /* input.std; .form select; textarea */
+  --radius-search: 6px; /* .apptitle .people-search (ô lọc nhóm: 4px) */
+  --radius-card: 3px; /* .appwrapper; .base-flag-message */
+  --radius-modal: 3px; /* .__dialogmain */
+  --radius-dropdown: 4px; /* .-cmenu; #base-apps .box; #flash-msg */
+  --radius-tile: 4px; /* #base-apps .g-body .item; .objlist .icon .count */
+  --radius-avatar: 50%; /* avatar: 24px trên ảnh 48px, 16px trên ảnh 32px, 50px trên ảnh 100px, 30px trên ảnh 36px */
+  --radius-tag: 13px; /* .base-tag */
+  --radius-pagination: 22px; /* .apppages .icons > div */
+  --radius-swatch: 50%; /* #base-apps .footer .colors .color */
+  --radius-floating-button: 30px; /* #reminder-button */
+
+  /* ---- Đổ bóng ---- */
+  --shadow-level1-card: rgba(0, 0, 0, 0.05) 0px 2px 3px 0px; /* .appwrapper */
+  --shadow-level2-popover: rgba(0, 0, 0, 0.1) 0px 2px 4px 0px; /* #base-apps .box */
+  --shadow-level2-panel: rgba(0, 0, 0, 0.1) 0px 2px 5px 0px; /* #base-notis .notis-canvas */
+  --shadow-level2-chat: rgba(0, 0, 0, 0.1) 0px 0px 6px 0px; /* #msg-panel */
+  --shadow-level3-dropdown: rgba(0, 0, 0, 0.2) 0px 2px 10px 0px; /* .-cmenu */
+  --shadow-level3-toast: rgba(0, 0, 0, 0.1) 0px 2px 13px 0px; /* #flash-msg */
+  --shadow-level4-alert: rgba(0, 0, 0, 0.5) 0px 0px 20px 0px; /* .__wtdialog .__dialogwrapper */
+  --shadow-modal: none; /* .__fdialog .__dialogmain (không có box-shadow, chỉ dựa vào lớp phủ 60%) */
+  --shadow-notice: rgba(0, 0, 0, 0.2) 0px 2px 3px 0px; /* #notification-request .main */
+  --shadow-focus-ring: rgba(66, 184, 20, 0.3) 0px 0px 8px; /* input.std:focus; .form .input input:focus */
+  --shadow-inset-stroke: rgba(0, 0, 0, 0.1) 0px 0px 0px 1px inset; /* .button.-stroked */
+
+  /* ---- Tầng z-index ---- */
+  --z-content: 100; /* #document */
+  --z-dropdown: 888; /* .-cmenu; #msg-panel .tabs */
+  --z-master: 999; /* #master; #base-notis */
+  --z-header: 1000; /* #mngheader; #base-panel .items */
+  --z-scrollbar: 4999; /* .__apscrollbar */
+  --z-notis-canvas: 6000; /* #base-notis .notis-canvas */
+  --z-overlay: 7000; /* #overlay */
+  --z-app-switcher: 7999; /* #base-apps */
+  --z-sidebar: 8999; /* #base-panel */
+  --z-floating-button: 9000; /* #reminder-canvas-wrapper */
+  --z-dialog-layer: 9999; /* #apdialogs */
+  --z-chat: 19990; /* #msg-root */
+  --z-loader: 29999; /* #ajax-load-2 */
+  --z-dialog: 99999; /* #apdialogs > .__dialog; #notification-request */
+  --z-toast: 100001; /* #flash-msg */
+  --z-context-menu: 1000001; /* #context-menu */
+
+  /* ---- Chuyển động ---- */
+  --duration-instant: 0s; /* hover của dòng bảng, item menu, tab, icon, nút phân trang; mở/đóng app switcher, panel thô */
+  --duration-fast: 0.2s; /* .base-photo .-mask; tag cloud; nút trong hộp thoại */
+  --duration-base: 0.3s; /* #base-panel; #msg-panel; .input-switch .slider */
+  --duration-slow: 0.5s; /* .__dialogclose; .__wtdialog .button; #notification-request .ok; .__autohide .__apscrollbar (opacity) */
+  --duration-toast-enter: 300ms; /* UI.flash (jQuery .animate) */
+  --duration-toast-hold: 1300ms; /* UI.flash (.delay) */
+  --duration-toast-exit: 300ms; /* UI.flash (jQuery .animate) */
+  --duration-slide: 300ms; /* jQuery .slideDown/.slideUp (giá trị dùng nhiều nhất) */
+  --duration-fade: 200ms; /* jQuery .fadeIn/.fadeOut (giá trị dùng nhiều nhất) */
+  --easing-default: ease; /* transition không ghi timing */
+  --easing-in-out: ease-in-out; /* #dialog-happy-birthday .base-button; spinner sk-stretchdelay */
+  --easing-out: ease-out; /* .landingpage .faq-header .icon; .notis-canvas .action */
+  --easing-overshoot: cubic-bezier(0.175, 0.885, 0.32, 1.275); /* .reaction-wrapper .reaction-icon (không thuộc màn hình account) */
+  --easing-jquery-swing: cubic-bezier(0.37, 0, 0.63, 1); /* xấp xỉ CSS của jQuery "swing" (0.5 − cos(p·π)/2); giá trị gốc là hàm JS, không phải cubic-bezier */
+
+  /* ---- Mốc bề rộng (do JavaScript gán class, CSS gốc không có media query cho bố cục) ---- */
+  --breakpoint-ld-max: 1099px; /* #document.screen-ld */
+  --breakpoint-md-min: 1100px; /* #document.screen-md */
+  --breakpoint-sd-min: 1280px; /* #document.screen-sd */
+  --breakpoint-hd-min: 1500px; /* #document.screen-hd */
+}

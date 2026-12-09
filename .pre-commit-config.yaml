@@ -1,0 +1,26 @@
+repos:
+  - repo: local
+    hooks:
+      - id: ruff
+        name: ruff check + format
+        entry: bash -c 'cd backend && ../.venv/Scripts/ruff check . && ../.venv/Scripts/ruff format --check .'
+        language: system
+        pass_filenames: false
+        files: \.py$
+      - id: import-linter
+        name: import boundaries
+        entry: bash -c 'cd backend && PYTHONPATH=apps/vita_erp ../.venv/Scripts/lint-imports'
+        language: system
+        pass_filenames: false
+        files: \.py$
+      - id: frontend-lint
+        name: tsc + eslint + depcruise
+        entry: bash -c 'cd frontend && npx vue-tsc --noEmit && npx eslint . --max-warnings 0 && npx depcruise src --config .dependency-cruiser.cjs'
+        language: system
+        pass_filenames: false
+        files: \.(ts|vue)$
+      - id: no-secrets
+        name: block secret files
+        entry: bash -c 'git diff --cached --name-only | grep -Ei "(storageState|\.env$|\.pem$|mat-khau)" && exit 1 || exit 0'
+        language: system
+        pass_filenames: false

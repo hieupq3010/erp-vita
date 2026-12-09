@@ -1,0 +1,32 @@
+"""Mã lỗi chuẩn của Vita. Mọi lỗi nghiệp vụ mang `code` để FE/log xử lý đồng nhất."""
+
+from __future__ import annotations
+
+
+class VitaError(Exception):
+    code = "ERR_VITA"
+    http_status = 400
+
+    def __init__(self, message: str = "", *, correlation_id: str | None = None) -> None:
+        super().__init__(message or self.code)
+        self.correlation_id = correlation_id
+
+
+class ModuleDisabledError(VitaError):
+    code = "ERR_MODULE_DISABLED"
+    http_status = 403
+
+
+class PermissionDeniedError(VitaError):
+    code = "ERR_PERMISSION_DENIED"
+    http_status = 403
+
+
+class InvariantViolation(VitaError):
+    code = "ERR_INVARIANT"
+    http_status = 500
+
+
+class ApprovalError(VitaError):
+    code = "ERR_APPROVAL"
+    http_status = 409

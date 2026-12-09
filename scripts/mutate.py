@@ -1,0 +1,168 @@
+"""Mutation testing có chọn lọc cho domain trọng yếu (thay mutmut: mutmut 3 không chạy trên Windows).
+
+Chạy: python scripts/mutate.py [--threshold 80] [--limit N]
+Mỗi mutant = đổi 1 toán tử/hằng trong file đích rồi chạy bộ test nhanh; mutant "sống" = test không bắt được.
+"""
+
+from __future__ import annotations
+
+import argparse
+import ast
+import copy
+import json
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+BACKEND = ROOT / "backend"
+APP = BACKEND / "apps" / "vita_erp"
+TARGETS = [
+    "vita_erp/vita_core/money.py",
+    "vita_erp/vita_core/registry.py",
+    "vita_erp/vita_core/rbac.py",
+    "vita_erp/modules/approvals/domain/engine.py",
+    "vita_erp/modules/inventory/domain/fefo.py",
+]
+TESTS = [
+    "tests/unit/test_core_domain.py",
+    "tests/unit/test_review_fixes.py",
+    "tests/property",
+]
+
+CMP = {
+    ast.Lt: ast.LtE, ast.LtE: ast.Lt, ast.Gt: ast.GtE, ast.GtE: ast.Gt, ast.Eq: ast.NotEq,
+    ast.NotEq: ast.Eq, ast.In: ast.NotIn, ast.NotIn: ast.In, ast.Is: ast.IsNot, ast.IsNot: ast.Is,
+}  # fmt: skip
+BIN = {ast.Add: ast.Sub, ast.Sub: ast.Add, ast.Mult: ast.Div}
+
+
+class _Mutator(ast.NodeTransformer):
+    def __init__(self, target: int | None) -> None:
+        self.target, self.count = target, 0
+
+    where = 0
+
+    def _hit(self, node: ast.AST) -> bool:
+        self.count += 1
+        if self.target == self.count - 1:
+            self.where = getattr(node, "lineno", 0)
+            return True
+        return False
+
+    def visit_Compare(self, node: ast.Compare) -> ast.AST:
+        self.generic_visit(node)
+        for i, op in enumerate(node.ops):
+            if type(op) in CMP and self._hit(node):
+                node.ops[i] = CMP[type(op)]()
+        return node
+
+    def visit_BinOp(self, node: ast.BinOp) -> ast.AST:
+        self.generic_visit(node)
+        if type(node.op) in BIN and self._hit(node):
+            node.op = BIN[type(node.op)]()
+        return node
+
+    def visit_BoolOp(self, node: ast.BoolOp) -> ast.AST:
+        self.generic_visit(node)
+        if self._hit(node):
+            node.op = ast.Or() if isinstance(node.op, ast.And) else ast.And()
+        return node
+
+    def visit_UnaryOp(self, node: ast.UnaryOp) -> ast.AST:
+        self.generic_visit(node)
+        if isinstance(node.op, ast.Not) and self._hit(node):
+            return node.operand
+        return node
+
+    def visit_Constant(self, node: ast.Constant) -> ast.AST:
+        if isinstance(node.value, bool):
+            if self._hit(node):
+                return ast.copy_location(ast.Constant(not node.value), node)
+        elif isinstance(node.value, int) and self._hit(node):
+            return ast.copy_location(ast.Constant(node.value + 1), node)
+        return node
+
+
+def count_sites(tree: ast.AST) -> int:
+    m = _Mutator(None)
+    m.visit(copy.deepcopy(tree))
+    return m.count
+
+
+def mutate(tree: ast.AST, idx: int) -> tuple[str, int]:
+    m = _Mutator(idx)
+    new = m.visit(copy.deepcopy(tree))
+    ast.fix_missing_locations(new)
+    return ast.unparse(new), m.where
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--threshold", type=float, default=80.0)
+    ap.add_argument(
+        "--limit", type=int, default=0, help="giới hạn mutant mỗi file (0 = hết)"
+    )
+    args = ap.parse_args()
+    tmp = Path(tempfile.mkdtemp(prefix="vita_mut_"))
+    shutil.copytree(APP, tmp / "apps", ignore=shutil.ignore_patterns("__pycache__"))
+    # ini riêng: pythonpath trỏ vào bản sao đã đột biến, KHÔNG dùng pyproject (sẽ che bản đột biến)
+    ini = "[pytest]" + chr(10) + f"pythonpath = {(tmp / 'apps').as_posix()}" + chr(10)
+    (tmp / "pytest.ini").write_text(ini, encoding="utf-8")
+    base = subprocess.run(  # noqa: S603  kiểm soát: bản gốc PHẢI xanh, nếu không điểm số vô nghĩa
+        [sys.executable, "-m", "pytest", "-x", "-q", "-p", "no:cacheprovider",
+         "-c", str(tmp / "pytest.ini"), "--rootdir", str(BACKEND), *TESTS],
+        cwd=BACKEND, capture_output=True, text=True, timeout=300,
+    )  # fmt: skip
+    if base.returncode != 0:
+        print("BASELINE FAILED - mutation score invalid\n" + base.stdout[-800:])
+        shutil.rmtree(tmp, ignore_errors=True)
+        return 2
+    report: dict[str, dict[str, int]] = {}
+    survivors: list[str] = []
+    try:
+        for rel in TARGETS:
+            path = tmp / "apps" / rel
+            original = path.read_text(encoding="utf-8")
+            tree = ast.parse(original)
+            n = count_sites(tree)
+            sites = range(n if not args.limit else min(n, args.limit))
+            killed = 0
+            for i in sites:
+                src, line = mutate(tree, i)
+                path.write_text(src, encoding="utf-8")
+                r = subprocess.run(  # noqa: S603
+                    [sys.executable, "-m", "pytest", "-x", "-q", "-p", "no:cacheprovider",
+                     "-c", str(tmp / "pytest.ini"), "--rootdir", str(BACKEND), *TESTS],
+                    cwd=BACKEND, capture_output=True, text=True, timeout=300,
+                )  # fmt: skip
+                if r.returncode != 0:
+                    killed += 1
+                else:
+                    survivors.append(f"{rel}:{line}")
+            path.write_text(original, encoding="utf-8")
+            total = len(sites)
+            report[rel] = {"mutants": total, "killed": killed}
+            print(f"{rel}: {killed}/{total} killed", flush=True)
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    tot = sum(v["mutants"] for v in report.values())
+    kil = sum(v["killed"] for v in report.values())
+    score = 100.0 * kil / tot if tot else 0.0
+    out = {
+        "score": round(score, 1),
+        "mutants": tot,
+        "killed": kil,
+        "survivors": survivors,
+        "files": report,
+    }
+    (ROOT / "reports").mkdir(exist_ok=True)
+    (ROOT / "reports" / "mutation.json").write_text(json.dumps(out, indent=2))
+    print(f"mutation score {score:.1f}% ({kil}/{tot}); threshold {args.threshold}%")
+    return 0 if score >= args.threshold else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

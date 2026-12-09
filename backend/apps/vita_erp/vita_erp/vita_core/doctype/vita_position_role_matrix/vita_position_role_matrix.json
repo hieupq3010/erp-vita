@@ -1,0 +1,16 @@
+{
+ "doctype": "DocType",
+ "name": "Vita Position Role Matrix",
+ "module": "Vita Core",
+ "autoname": "hash",
+ "engine": "InnoDB",
+ "track_changes": 1,
+ "fields": [
+  {"fieldname": "position", "fieldtype": "Link", "options": "Designation", "label": "Vị trí", "reqd": 1, "in_list_view": 1},
+  {"fieldname": "module_id", "fieldtype": "Data", "label": "Module", "reqd": 1, "in_list_view": 1},
+  {"fieldname": "action", "fieldtype": "Select", "label": "Hành động", "reqd": 1, "in_list_view": 1,
+   "options": "read\ncreate\nwrite\ndelete\nsubmit\ncancel\napprove\nexport\nprint\nview_cost_margin\noverride_price\nlock_unlock"},
+  {"fieldname": "scopes", "fieldtype": "Small Text", "label": "Phạm vi (OWN_ONLY,DEPARTMENT,APPROVER_QUEUE,BRANCH_WAREHOUSE,COMPANY_ALL)", "reqd": 1}
+ ],
+ "permissions": [{"role": "System Manager", "read": 1, "write": 1, "create": 1, "delete": 1}]
+}

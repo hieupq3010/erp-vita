@@ -1,0 +1,54 @@
+name: ci-cd
+on:
+  push:
+    branches: [main, "feat/**"]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: actions/setup-node@v4
+        with: { node-version: "22", cache: npm, cache-dependency-path: frontend/package-lock.json }
+      - uses: astral-sh/setup-uv@v5
+      - name: Install
+        run: |
+          uv venv .venv
+          uv pip install --python .venv/bin/python -r backend/requirements-dev.txt
+          cd frontend && npm ci && npx playwright install --with-deps chromium
+      - name: Verification gate (6 cổng)
+        env: { PW_CHANNEL: chromium }
+        run: .venv/bin/python scripts/verify_all.py --keep-going
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: eval-summary, path: reports/ }
+
+  tla:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - name: TLC
+        run: |
+          curl -sL -o tla2tools.jar https://github.com/tlaplus/tlaplus/releases/download/v1.8.0/tla2tools.jar
+          cd formal && java -cp ../tla2tools.jar tlc2.TLC -config VitaCoreInvariants.cfg VitaCoreInvariants.tla
+
+  frappe-integration:
+    # FrappeTestCase cần bench + MariaDB + Redis: dựng bằng container. Cổng 5 chỉ tính PASS khi job này xanh.
+    runs-on: ubuntu-latest
+    if: false  # TODO(Phase 2): bật khi có test FrappeTestCase đầu tiên
+    steps:
+      - run: echo "pending"
+
+  canary-deploy:
+    needs: [verify, tla]
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    environment: production   # yêu cầu duyệt thủ công trước cutover
+    steps:
+      - uses: actions/checkout@v4
+      - run: echo "Canary deploy cần DEPLOY_SSH_* secrets; xem deploy/canary/ (Phase 5)"
