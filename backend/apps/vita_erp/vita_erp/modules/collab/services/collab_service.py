@@ -133,8 +133,12 @@ def mark_read(channel: str, seq: int) -> dict[str, Any]:
 
 # ------------------------------------------------------------ Họp
 def _meeting_record(doc: Any) -> rbac.Record:
+    """Người được mời coi như chủ bản ghi khi đọc: dữ liệu họp là của người tham dự, không theo phòng ban."""
+    me = frappe.session.user
+    invited = me in _jload(doc.participants_json, {})
     return rbac.Record(
-        owner=doc.organizer or doc.owner, department=getattr(doc, "department", None)
+        owner=me if invited else (doc.organizer or doc.owner),
+        department=getattr(doc, "department", None),
     )
 
 
