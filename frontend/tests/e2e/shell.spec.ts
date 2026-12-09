@@ -11,7 +11,7 @@ test.beforeEach(async ({ page }) => {
 test('1. mặc định chỉ thấy Tổng quan + mục quản trị (mọi module nghiệp vụ tắt)', async ({ page }) => {
   await expect(page.getByTestId('shell')).toBeVisible()
   await expect(nav(page, 'home')).toBeVisible()
-  await expect(nav(page, 'admin-modules')).toBeVisible()
+  await expect(nav(page, 'admin')).toBeVisible()
   for (const id of ['sales', 'purchase', 'retail', 'tender', 'hrm']) await expect(nav(page, id)).toHaveCount(0)
 })
 
