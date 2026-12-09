@@ -12,6 +12,7 @@
   --v-accent: var(--color-brand-primary);
   --v-rail: var(--color-surface-sidebar);
   --v-rail-w: 90px;
+  --v-focus: var(--color-brand-primary-strong);
   --v-menu-w: 270px;
 }
 

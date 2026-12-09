@@ -7,7 +7,7 @@ import RbacMatrix from './modules/admin/RbacMatrix.vue'
 import { accountingConfig } from './modules/accounting/config'
 import { approvalsConfig } from './modules/approvals/config'
 import { contractsConfig } from './modules/contracts/config'
-import { leaveConfig } from './modules/hrm/config'
+import { hrmRoutes } from './router/hrm_routes'
 import { batchConfig, inventoryConfig } from './modules/inventory/config'
 import { purchaseConfig } from './modules/purchase/config'
 import { priceRuleConfig, promotionConfig } from './modules/retail/config'
@@ -26,7 +26,6 @@ const CONFIGS: readonly DocConfig[] = [
   accountingConfig,
   priceRuleConfig,
   promotionConfig,
-  leaveConfig,
   tenderConfig,
   callOffConfig,
 ]
@@ -64,8 +63,8 @@ export const routes: RouteRecordRaw[] = [
   page('/vita/approvals/delegation', 'mod_approvals', 'Ủy quyền duyệt', () => import('./modules/approvals/DelegationView.vue'), 'create'),
   page('/vita/accounting/payments', 'mod_accounting', 'Phân bổ thanh toán', () => import('./modules/accounting/PaymentAllocationView.vue')),
   page('/vita/retail/pricing', 'mod_retail', 'Tính giá đơn hàng', () => import('./modules/retail/PricingView.vue')),
-  page('/vita/hrm', 'mod_hrm', 'Ngày làm việc của tôi', () => import('./modules/hrm/MyDayView.vue')),
-  page('/vita/hrm/trip', 'mod_approvals', 'Xin đi công tác', () => import('./modules/hrm/TripRequestView.vue'), 'create'),
+  ...hrmRoutes,
+  { path: '/vita/hrm/trip', redirect: '/vita/hrm/requests?new=1' },
   page('/vita/tender/fefo', 'mod_tender_moq', 'Giữ hàng FEFO', () => import('./modules/tender/FefoSimView.vue')),
   { path: '/vita/admin/modules', component: ModuleAdmin, meta: { module: 'mod_core', requires: 'lock_unlock', title: 'Bật/Tắt module' } },
   { path: '/vita/admin/rbac', component: RbacMatrix, meta: { module: 'mod_core', requires: 'lock_unlock', title: 'Phân quyền vị trí' } },

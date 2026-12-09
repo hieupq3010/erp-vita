@@ -12,5 +12,16 @@ export default defineConfig(({ command }) => ({
     emptyOutDir: true,
     manifest: true,
   },
+  // Dev: SPA ở 127.0.0.1:5200, API/asset do Frappe ở 127.0.0.1:8000 (proxy giữ cookie phiên, cùng origin).
+  server: {
+    host: '127.0.0.1',
+    port: 5200,
+    strictPort: true,
+    proxy: {
+      '/api': { target: 'http://127.0.0.1:8000', changeOrigin: true },
+      '/assets': { target: 'http://127.0.0.1:8000', changeOrigin: true },
+      '/files': { target: 'http://127.0.0.1:8000', changeOrigin: true },
+    },
+  },
   test: { include: ['tests/unit/**/*.test.ts', 'src/__tests__/**/*.test.ts'] },
 })) as import('vite').UserConfigFn

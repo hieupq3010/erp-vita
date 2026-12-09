@@ -2,6 +2,7 @@ import { callMethod } from '../../core/api'
 import { methodPath } from '../../core/docConfig'
 import type {
   ExportSheet,
+  IncomeSheet,
   MonthSheet,
   PendingPolicy,
   PeriodState,
@@ -31,6 +32,8 @@ export const simulateRun = (period: string, rows: readonly Record<string, unknow
 export const runPeriod = (period: string, rows: readonly Record<string, unknown>[], companyMetrics: Record<string, string>): Promise<RunResult> =>
   callMethod(p('comp_run'), { period, rows: JSON.stringify(rows), company_metrics: JSON.stringify(companyMetrics) })
 export const closeRun = (period: string): Promise<{ closed: number }> => callMethod(p('comp_close'), { period })
+
+export const fetchMyIncome = (period: string): Promise<IncomeSheet> => callMethod(p('comp_my_income'), { period })
 
 // Chính sách
 export const fetchPolicies = (): Promise<PolicyRow[]> => callMethod(p('policy_list'), {})

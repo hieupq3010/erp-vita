@@ -3,9 +3,9 @@ import { ApiError, extractCode } from './apiError'
 import { USER_KEY } from './mock/keys'
 import { csrfFrom, newRequestId } from './requestId'
 
-/** Mock chỉ dùng khi dev/E2E (VITE_MOCK=1). Quyết định thật luôn ở server. */
-const MOCK = import.meta.env.VITE_MOCK === '1'
-if (MOCK && import.meta.env.PROD) throw new Error('VITE_MOCK must be off in production')
+/** Mock chỉ bật khi chủ động đặt VITE_E2E_MOCK=1 (test cũ). Mặc định luôn gọi API thật; quyết định thật ở server. */
+const MOCK = import.meta.env['VITE_E2E_MOCK'] === '1'
+if (MOCK && import.meta.env.PROD) throw new Error('VITE_E2E_MOCK must be off in production')
 
 type Filters = Readonly<Record<string, string>>
 
@@ -31,7 +31,7 @@ export async function fetchBootstrap(): Promise<Bootstrap> {
   if (MOCK) return (await mock()).mockBootstrap()
   const res = await fetch('/api/method/vita_erp.vita_core.frappe_api.bootstrap', {
     headers: baseHeaders(),
-    credentials: 'same-origin',
+    credentials: 'include',
   })
   if (!res.ok) return failFrom(res)
   const body = (await res.json()) as { message: Bootstrap }
@@ -44,7 +44,7 @@ export async function callMethod<T>(path: string, args: Record<string, unknown> 
   const res = await fetch(`/api/method/${path}`, {
     method: 'POST',
     headers: baseHeaders({ 'Content-Type': 'application/json', 'X-Frappe-CSRF-Token': csrf() }),
-    credentials: 'same-origin',
+    credentials: 'include',
     body: JSON.stringify(args),
   })
   if (!res.ok) return failFrom(res)
@@ -52,20 +52,46 @@ export async function callMethod<T>(path: string, args: Record<string, unknown> 
 }
 
 /** Danh sách qua REST chuẩn Frappe (/api/resource); permission_query_conditions của server lọc theo scope. */
-export async function listDocs<T>(doctype: string, filters: Filters = {}): Promise<T[]> {
+export async function listDocs<T>(doctype: string, filters: Filters = {}, opts: { fields?: readonly string[]; limit?: number; orderBy?: string } = {}): Promise<T[]> {
   if (MOCK) return (await mock()).mockList(doctype, filters) as T[]
   const f = Object.entries(filters).map(([k, v]) => [k, '=', v])
-  const qs = new URLSearchParams({ fields: '["*"]', limit_page_length: '200', filters: JSON.stringify(f) })
-  const res = await fetch(`/api/resource/${encodeURIComponent(doctype)}?${qs.toString()}`, { headers: baseHeaders(), credentials: 'same-origin' })
+  const qs = new URLSearchParams({ fields: JSON.stringify(opts.fields ?? ['*']), limit_page_length: String(opts.limit ?? 200), filters: JSON.stringify(f) })
+  if (opts.orderBy !== undefined) qs.set('order_by', opts.orderBy)
+  const res = await fetch(`/api/resource/${encodeURIComponent(doctype)}?${qs.toString()}`, { headers: baseHeaders(), credentials: 'include' })
   if (!res.ok) return failFrom(res)
   return ((await res.json()) as { data: T[] }).data
 }
 
 export async function getDoc<T>(doctype: string, name: string): Promise<T> {
   if (MOCK) return (await mock()).mockGet(doctype, name) as T
-  const res = await fetch(`/api/resource/${encodeURIComponent(doctype)}/${encodeURIComponent(name)}`, { headers: baseHeaders(), credentials: 'same-origin' })
+  const res = await fetch(`/api/resource/${encodeURIComponent(doctype)}/${encodeURIComponent(name)}`, { headers: baseHeaders(), credentials: 'include' })
   if (!res.ok) return failFrom(res)
   return ((await res.json()) as { data: T }).data
+}
+
+/** Đọc (GET) phương thức whitelisted: không cần CSRF. */
+export async function callRead<T>(path: string, args: Record<string, unknown> = {}): Promise<T> {
+  if (MOCK) return (await mock()).mockMethod(path, args) as T
+  const qs = new URLSearchParams()
+  for (const [k, v] of Object.entries(args)) if (v !== undefined && v !== null) qs.set(k, typeof v === 'string' ? v : JSON.stringify(v))
+  const res = await fetch(`/api/method/${path}?${qs.toString()}`, { headers: baseHeaders(), credentials: 'include' })
+  if (!res.ok) return failFrom(res)
+  return ((await res.json()) as { message: T }).message
+}
+
+/** Đăng nhập Frappe: thông tin do người dùng gõ, không lưu ở FE. */
+export async function login(usr: string, pwd: string): Promise<void> {
+  const res = await fetch('/api/method/login', {
+    method: 'POST',
+    headers: baseHeaders({ 'Content-Type': 'application/json' }),
+    credentials: 'include',
+    body: JSON.stringify({ usr, pwd }),
+  })
+  if (!res.ok) return failFrom(res)
+}
+
+export async function logout(): Promise<void> {
+  await fetch('/api/method/logout', { method: 'POST', headers: baseHeaders(), credentials: 'include' })
 }
 
 export function mockSetUser(user: string): void {

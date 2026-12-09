@@ -21,7 +21,7 @@ export default defineConfig({
           command: 'npx vite --port 5199 --host 127.0.0.1 --strictPort',
           url: 'http://127.0.0.1:5199',
           reuseExistingServer: false,
-          env: { VITE_MOCK: '1' },
+          env: { VITE_E2E_MOCK: '1' },
           timeout: 60000,
         },
       }),

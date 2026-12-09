@@ -4,6 +4,8 @@ import './design-system/tokens.css'
 import './design-system/animations.css'
 import './design-system/vita.css'
 import './design-system/components.css'
+import './design-system/shell.css'
+import './design-system/ui.css'
 import { loadSession } from './core/session'
 import { router } from './router'
 

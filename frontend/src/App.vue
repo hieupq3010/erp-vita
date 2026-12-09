@@ -1,51 +1,82 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
-import { visibleNav } from './core/access'
-import { isMock, mockSetUser } from './core/api'
-import { NAV } from './core/nav'
+import { can } from './core/access'
+import { APPS, appForPath, visibleApps, visibleMenu } from './core/apps'
+import { logout } from './core/api'
+import { notices, refreshNotices } from './core/notifications'
 import { session } from './core/session'
+import BaseAppShell from './design-system/BaseAppShell.vue'
+import type { ShellCreate, ShellSearchItem } from './design-system/shellTypes'
+import LoginView from './core/views/LoginView.vue'
 
-const MOCK_USERS = ['demo@vita', 'manager@vita', 'director@vita', 'staff@vita', 'viewer@vita']
+// Lối tạo nhanh: chỉ hiện khi có quyền create ở module tương ứng (server vẫn kiểm lại).
+const CREATE_LINKS: ReadonlyArray<ShellCreate & { module: string; app: string }> = [
+  { app: 'hrm', module: 'mod_hrm', label: 'Đơn nghỉ phép', route: '/vita/hrm/leave?new=1' },
+  { app: 'hrm', module: 'mod_approvals', label: 'Xin đi công tác', route: '/vita/hrm/requests?new=1' },
+  { app: 'sales', module: 'mod_sales', label: 'Báo giá / đơn bán', route: '/vita/sales/new' },
+  { app: 'purchase', module: 'mod_purchase', label: 'Yêu cầu mua hàng', route: '/vita/purchase/new' },
+  { app: 'contracts', module: 'mod_contracts', label: 'Hợp đồng', route: '/vita/contracts/new' },
+  { app: 'accounting', module: 'mod_accounting', label: 'Hoá đơn nháp', route: '/vita/accounting/new' },
+  { app: 'tender', module: 'mod_tender_moq', label: 'Đơn gọi hàng', route: '/vita/tender/call-offs/new' },
+]
 
-const drawer = ref(false)
 const route = useRoute()
-const items = computed(() => (session.data ? visibleNav(NAV, session.data) : []))
-const title = computed(() => String(route.meta['title'] ?? 'Vita ERP'))
+const apps = computed(() => visibleApps(session.data))
+const active = computed(() => appForPath(route.path) ?? APPS[0])
+const menu = computed(() => (session.data && active.value ? visibleMenu(active.value, session.data) : []))
+const title = computed(() => String(route.meta['title'] ?? active.value?.label ?? 'Vita ERP'))
+const crumb = computed(() => (active.value && active.value.id !== 'home' ? active.value.label : undefined))
+const creates = computed(() => {
+  const b = session.data
+  if (b === null) return []
+  return CREATE_LINKS.filter((c) => c.app === active.value?.id && can(b, c.module, 'create'))
+})
+const searchItems = computed<ShellSearchItem[]>(() => {
+  const b = session.data
+  if (b === null) return []
+  return APPS.flatMap((a) => visibleMenu(a, b).flatMap((g) => g.items.map((i) => ({ label: i.label, route: i.route, group: a.label }))))
+})
+const settings = computed(() => (apps.value.some((a) => a.id === 'admin') ? '/vita/admin/modules' : undefined))
 
-function switchUser(e: Event): void {
-  mockSetUser((e.target as HTMLSelectElement).value)
-  window.location.reload()
+async function doLogout(): Promise<void> {
+  await logout()
+  window.location.assign('/vita/home')
 }
+
+let timer: ReturnType<typeof setInterval> | undefined
+onMounted(() => {
+  void refreshNotices()
+  timer = setInterval(() => void refreshNotices(), 60000)
+})
+onBeforeUnmount(() => clearInterval(timer))
 </script>
 
 <template>
-  <div class="shell" :class="{ 'drawer-open': drawer }" data-testid="shell">
-    <a class="skip-link" href="#main">Bỏ qua điều hướng</a>
-    <nav id="rail" class="rail" aria-label="Điều hướng chính" data-testid="rail">
-      <router-link v-for="i in items" :key="i.id" :to="i.route" :data-nav="i.id" @click="drawer = false">
-        {{ i.label }}
-      </router-link>
-    </nav>
-    <div v-if="drawer" class="scrim" @click="drawer = false" />
-    <div class="main">
-      <header class="topbar">
-        <button class="menu-btn" aria-label="Mở menu" aria-controls="rail" :aria-expanded="drawer" data-testid="menu-btn" @click="drawer = !drawer">☰</button>
-        <strong>{{ title }}</strong>
-        <span class="spacer" />
-        <label v-if="isMock" class="mock-user">
-          <span class="visually-hidden">Người dùng giả lập</span>
-          <select :value="session.data?.user" data-testid="mock-user" @change="switchUser">
-            <option v-for="u in MOCK_USERS" :key="u" :value="u">{{ u }}</option>
-          </select>
-        </label>
-        <span v-else-if="session.data">{{ session.data.user }}</span>
-        <span v-if="isMock && session.data?.position" class="hint" data-testid="position">{{ session.data.position.join(', ') }}</span>
-      </header>
-      <main id="main" class="content" tabindex="-1">
-        <p v-if="session.error" class="alert" role="alert">Không tải được cấu hình: {{ session.error }}</p>
-        <router-view />
-      </main>
-    </div>
-  </div>
+  <LoginView v-if="session.needsLogin" />
+  <div v-else-if="!session.ready" class="bboot" aria-busy="true">Đang tải…</div>
+  <p v-else-if="session.error" class="bnote error" role="alert" style="margin: var(--space-24)">Không tải được cấu hình: {{ session.error }}</p>
+  <BaseAppShell
+    v-else
+    :apps="apps"
+    :active-id="active?.id ?? 'home'"
+    :menu="menu"
+    :menu-title="active?.label ?? 'Vita'"
+    :user="session.data?.user ?? ''"
+    :user-sub="session.data?.position?.join(', ') ?? ''"
+    :title="title"
+    :crumb="crumb ?? ''"
+    
+    :notices="notices.items"
+    :creates="creates"
+    :search-items="searchItems"
+    :settings-route="settings"
+    @logout="doLogout"
+  >
+    <router-view />
+  </BaseAppShell>
 </template>
+
+<style>
+.bboot { display: flex; align-items: center; justify-content: center; min-height: 100vh; color: var(--color-text-muted); }
+</style>

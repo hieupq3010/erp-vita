@@ -30,3 +30,8 @@ export function toCsv(rows: readonly Record<string, unknown>[], columns: readonl
   const body = rows.map((r) => columns.map((c) => csvCell(r[c.key] === null || r[c.key] === undefined ? '' : String(r[c.key]))).join(','))
   return [head, ...body].join('\r\n')
 }
+
+/** Bỏ dấu tiếng Việt và hạ chữ thường để tìm kiếm không cần gõ dấu. */
+export function fold(t: string): string {
+  return t.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').toLowerCase()
+}
