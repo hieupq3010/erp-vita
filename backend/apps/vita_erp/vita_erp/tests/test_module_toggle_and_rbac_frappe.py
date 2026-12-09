@@ -245,9 +245,16 @@ class TestModuleToggle(tu.VitaTestCase):
         frappe.db.savepoint("vt_core_lock")  # hook ném sau khi dòng đã chèn: hoàn tác phần chèn
         try:
             with self.assertRaises(CoreModuleLockedError):
-                frappe.get_doc(
-                    {"doctype": "Vita Module Config", "module_id": "mod_core", "enabled": 0}
-                ).insert(ignore_permissions=True)
+                if frappe.db.exists(
+                    "Vita Module Config", "mod_core"
+                ):  # after_install đã seed hàng này
+                    row = frappe.get_doc("Vita Module Config", "mod_core")
+                    row.enabled = 0
+                    row.save(ignore_permissions=True)
+                else:
+                    frappe.get_doc(
+                        {"doctype": "Vita Module Config", "module_id": "mod_core", "enabled": 0}
+                    ).insert(ignore_permissions=True)
         finally:
             frappe.db.rollback(save_point="vt_core_lock")
 
@@ -538,8 +545,8 @@ class TestScopeSemantics(tu.VitaTestCase):
     def test_approver_queue_scope_sees_nothing_from_list_hook(self) -> None:
         user = self.users["APPROVER_QUEUE"].user
         for dt in LISTABLE:
-            if dt == "Vita Approval Request":
-                continue  # phiếu duyệt lọc theo pending_approvers, được kiểm ở test hàng đợi riêng
+            if dt in ("Vita Approval Request", "Vita Approval Delegation"):
+                continue  # hai DocType duyệt có điều kiện riêng (pending_approvers / delegate), kiểm ở test khác
             with tu.as_user(user):
                 self.assertEqual(frappe_api.permission_query_conditions(user, dt), "1=0")
             self.assertEqual(self._sql_visible(dt, user), set(), dt)
@@ -586,9 +593,7 @@ class TestScopeSemantics(tu.VitaTestCase):
 
     @staticmethod
     def _frappe_perm(doc: Any, ptype: str, user: str) -> bool:
-        return bool(
-            frappe.has_permission(doc.doctype, ptype, doc=doc, user=user, raise_exception=False)
-        )
+        return bool(frappe.has_permission(doc.doctype, ptype, doc=doc, user=user))
 
     def test_frappe_has_permission_honours_ptype_through_the_real_hook_dispatch(self) -> None:
         """frappe.has_permission gọi hook qua frappe.call(doc=, ptype=, user=): tham số tên `ptype`.
@@ -727,11 +732,11 @@ class TestEmployeeRoleAndApproverQueue(tu.VitaTestCase):
             self.assertEqual(doc.owner, allowed.user)
             self.assertTrue(frappe.has_permission("Vita Contract", "read", doc=doc))
             self.assertFalse(  # DocPerm không có write dù ma trận cấp write
-                frappe.has_permission("Vita Contract", "write", doc=doc, raise_exception=False)
+                frappe.has_permission("Vita Contract", "write", doc=doc)
             )
         with tu.as_user(denied.user):
             self.assertFalse(  # DocPerm cho đọc, ma trận (deny by default) chặn
-                frappe.has_permission("Vita Contract", "read", doc=doc, raise_exception=False)
+                frappe.has_permission("Vita Contract", "read", doc=doc)
             )
 
     def test_has_permission_reads_owner_from_db_not_from_the_in_memory_object(self) -> None:
@@ -754,7 +759,7 @@ class TestEmployeeRoleAndApproverQueue(tu.VitaTestCase):
         user = tu.make_actor("er-settings", designation="VT Emp Settings", roles=("Employee",))
         with tu.as_user(user.user):
             for dt in ("Vita Module Config", "Vita Position Role Matrix", "Vita HRM Settings"):
-                self.assertFalse(frappe.has_permission(dt, "read", raise_exception=False), dt)
+                self.assertFalse(frappe.has_permission(dt, "read"), dt)
 
     def test_approver_queue_scope_lists_and_reads_only_requests_waiting_for_the_user(self) -> None:
         position = "VT AQ Approver"

@@ -297,7 +297,16 @@ class TestApprovalFlows(FlowBase):
 
     def test_expired_or_future_delegation_gives_no_authority(self) -> None:
         name = self.submit_request([self.ceo.user])
-        self._delegate(self.ceo.user, self.other.user, -3, -1)  # hết hạn
+        now = frappe.utils.now_datetime()
+        frappe.get_doc(  # API từ chối cửa sổ đã qua: dựng thẳng bằng ORM để kiểm đúng việc hết hạn
+            {
+                "doctype": "Vita Approval Delegation",
+                "delegator": self.ceo.user,
+                "delegate": self.other.user,
+                "valid_from": frappe.utils.add_to_date(now, hours=-3),
+                "valid_to": frappe.utils.add_to_date(now, hours=-1),
+            }
+        ).insert(ignore_permissions=True)
         self._delegate(self.ceo.user, self.other.user, 1, 3)  # chưa tới
         with self.assertRaises(ApprovalError):
             self.act(self.other.user, name)

@@ -166,6 +166,8 @@ def _error_class(status: int, origin: type[VitaError] | None = None) -> type[Vit
     cls = _ERROR_CLASSES.get(key)
     if cls is None:
         bases: tuple[type, ...] = (VitaApiError,) if origin is None else (VitaApiError, origin)
+        if status == 403:  # Frappe và test chờ PermissionError cho mọi lỗi 403
+            bases = (*bases[:1], frappe.PermissionError, *bases[1:])
         name = f"VitaApiError{status}" + (f"_{origin.__name__}" if origin else "")
         cls = type(name, bases, {"http_status_code": status})
         _ERROR_CLASSES[key] = cls
