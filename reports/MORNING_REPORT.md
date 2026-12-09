@@ -9,7 +9,7 @@
 ## 2. Ma trận `reports/GAP_NOVAMED_100_MATRIX.md`
 - **93/95 `VERIFIED_LIVE`**; 2 dòng **không** đạt: G002, G011 (Web Push) chỉ `COMPLETE` mức hạ tầng: DocType đăng ký, API `push_config/push_subscribe/push_unsubscribe`, `sw.js`, nút bật/tắt, hàng đợi `notify_push`. `push_config.enabled=false` vì chưa có khoá VAPID; chưa gửi thử qua dịch vụ push thật.
 - `VERIFIED_LIVE` = triển khai + crawl route 0 lỗi + CRUD/RBAC live cấp phân hệ. Đó KHÔNG phải kiểm từng hành vi nhỏ của từng dòng; chi tiết ở `reports/gap_status_A|B|C.md`.
-- Chưa có số liệu ban đầu "37 MISSING + 36 PARTIAL + 5 STUB" còn lại: không còn dòng nào ở các trạng thái đó.
+- Không còn dòng nào ở MISSING / PARTIAL / STUB_GENERIC (ban đầu 37 + 36 + 5).
 
 ## 3. Giao diện: ảnh đối chiếu 1440 / 768 / 390
 30 ảnh trong `reports/live_visual_proof/` (`<màn>_<1440|768|390>.png`): home, hrm_timesheet, hrm_directory, tender_kanban, inventory_ops, approvals, crm_deals, projects_board, settings_modules, settings_rbac. Kiểm tự động: tràn ngang = 0. Em chỉ xem tay vài ảnh (bảng công 390, kanban Thầu 768); bảng công 390 xuống dòng hơi lộn xộn nhưng đọc được, chưa chỉnh. Chưa so ảnh trực tiếp với `account.base.vn` trong phiên này.
