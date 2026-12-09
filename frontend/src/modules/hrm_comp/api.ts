@@ -4,6 +4,7 @@ import type {
   ExportSheet,
   IncomeSheet,
   MonthSheet,
+  MonthSummary,
   PendingPolicy,
   PeriodState,
   PolicyRow,
@@ -19,6 +20,8 @@ const p = (fn: string): string => methodPath(M, `hrm_comp.${fn}`)
 
 // Bảng công
 export const fetchTimesheet = (employee: string, period: string): Promise<MonthSheet> => callMethod(p('timesheet_month'), { employee, period })
+export const fetchTimesheetList = (period: string): Promise<MonthSummary[]> => callMethod(p('timesheet_list'), { period })
+export const fetchPeriodState = (period: string): Promise<{ period: string; state: PeriodState }> => callMethod(p('timesheet_state'), { period })
 export const closePeriod = (period: string): Promise<{ state: PeriodState }> => callMethod(p('timesheet_close'), { period })
 export const lockPeriod = (period: string): Promise<{ state: PeriodState }> => callMethod(p('timesheet_lock'), { period })
 export const unlockPeriod = (period: string, reason: string): Promise<{ state: PeriodState }> => callMethod(p('timesheet_unlock'), { period, reason })
@@ -27,6 +30,7 @@ export const exportTimesheet = (period: string): Promise<ExportSheet> => callMet
 
 // Lương thưởng
 export const fetchRules = (on?: string): Promise<RuleRow[]> => callMethod(p('comp_rule_list'), on === undefined ? {} : { on })
+export const saveRule = (definition: Record<string, unknown>): Promise<{ rule_key: string }> => callMethod(p('comp_rule_save'), { definition: JSON.stringify(definition) })
 export const simulateRun = (period: string, rows: readonly Record<string, unknown>[], companyMetrics: Record<string, string>): Promise<SimulateResult> =>
   callMethod(p('comp_simulate_run'), { period, rows: JSON.stringify(rows), company_metrics: JSON.stringify(companyMetrics) })
 export const runPeriod = (period: string, rows: readonly Record<string, unknown>[], companyMetrics: Record<string, string>): Promise<RunResult> =>
