@@ -83,7 +83,7 @@ export const APPS: readonly AppDef[] = [
   },
   {
     id: 'tender', label: 'Thầu & MOQ', desc: 'Gói thầu, rổ mua chung', category: 'Kinh doanh', icon: 'doc', color: '--theme-1-primary', home: '/vita/tender', prefixes: ['/vita/tender'],
-    menu: [{ title: 'Thầu', items: [m('Gói thầu', '/vita/tender', 'doc', 'mod_tender_moq'), m('Rổ mua chung', '/vita/tender/pools', 'box', 'mod_tender_moq'), m('Đơn gọi hàng', '/vita/tender/call-offs', 'list', 'mod_tender_moq'), m('Giữ hàng FEFO', '/vita/tender/fefo', 'box', 'mod_tender_moq'), m('Kanban gói thầu', '/vita/tender/kanban', 'list', 'mod_tender_kanban')] }],
+    menu: [{ title: 'Thầu', items: [m('Tháp điều khiển', '/vita/tender/control-tower', 'doc', 'mod_tender_moq'), m('Gói thầu', '/vita/tender', 'doc', 'mod_tender_moq'), m('Rổ gom MOQ', '/vita/tender/baskets', 'box', 'mod_tender_moq'), m('Đơn gọi hàng', '/vita/tender/workspace', 'list', 'mod_tender_moq'), m('Nối kho Min/Max', '/vita/tender/minmax', 'box', 'mod_tender_moq'), m('Giữ hàng FEFO', '/vita/tender/fefo', 'box', 'mod_tender_moq'), m('Kanban gói thầu', '/vita/tender/kanban', 'list', 'mod_tender_kanban')] }],
   },
   {
     id: 'approvals', label: 'Phê duyệt', desc: 'Hàng đợi và ủy quyền', category: 'Nền tảng', icon: 'check', color: '--theme-3-primary', home: '/vita/approvals', prefixes: ['/vita/approvals'],
@@ -91,7 +91,7 @@ export const APPS: readonly AppDef[] = [
   },
   {
     id: 'work', label: 'Công việc', desc: 'Dự án, chat, lịch', category: 'Công việc', icon: 'list', color: '--theme-5-primary', home: '/vita/projects', prefixes: ['/vita/projects', '/vita/chat', '/vita/meetings', '/vita/calendar', '/vita/ai'],
-    menu: [{ title: 'Công việc', items: [m('Dự án', '/vita/projects', 'list', 'mod_projects'), m('Danh sách việc', '/vita/projects/list', 'list', 'mod_projects'), m('Chat', '/vita/chat', 'chat', 'mod_collab'), m('Cuộc họp', '/vita/meetings', 'people', 'mod_collab'), m('Lịch', '/vita/calendar', 'calendar', 'mod_collab'), m('Trợ lý AI', '/vita/ai', 'sun', 'mod_ai_copilot')] }],
+    menu: [{ title: 'Công việc', items: [m('Việc của tôi', '/vita/projects/my', 'check', 'mod_projects'), m('Việc lặp lại', '/vita/projects/recurring', 'calendar', 'mod_projects'), m('Dự án', '/vita/projects', 'list', 'mod_projects'), m('Danh sách việc', '/vita/projects/list', 'list', 'mod_projects'), m('Chat', '/vita/chat', 'chat', 'mod_collab'), m('Cuộc họp', '/vita/meetings', 'people', 'mod_collab'), m('Lịch', '/vita/calendar', 'calendar', 'mod_collab'), m('Trợ lý AI', '/vita/ai', 'sun', 'mod_ai_copilot')] }],
   },
   {
     id: 'admin', label: 'Quản trị', desc: 'Module và phân quyền', category: 'Nền tảng', icon: 'shield', color: '--theme-8-sidebar', home: '/vita/admin/modules', prefixes: ['/vita/admin'],

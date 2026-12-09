@@ -7,12 +7,6 @@ const REJECT_REASONS: Readonly<Record<string, string>> = {
   MISSING_REG_NO: 'Thiếu số đăng ký',
 }
 
-export const POOL_REASONS: Readonly<Record<string, string>> = {
-  MISSING_IMPORTER_ENTITY: 'Chưa có pháp nhân nhập khẩu',
-  PARTNER_NOT_CONFIRMED: 'Có đối tác ngoài chưa xác nhận hoặc chưa đặt cọc',
-  MOQ_NOT_MET: 'Chưa đạt MOQ hoặc MOV (và chưa có ngoại lệ được duyệt)',
-}
-
 interface RejectedLot {
   readonly batch: string
   readonly warehouse: string
