@@ -1,0 +1,56 @@
+{
+	"doctype": "DocType",
+	"name": "Vita Cashbook",
+	"module": "Vita Treasury",
+	"modified": "2026-12-09 00:00:00.000000",
+	"autoname": "field:code",
+	"engine": "InnoDB",
+	"track_changes": 1,
+	"issingle": 0,
+	"is_submittable": 0,
+	"fields": [
+		{
+			"fieldname": "code",
+			"fieldtype": "Data",
+			"label": "Code",
+			"reqd": 1,
+			"unique": 1
+		},
+		{
+			"fieldname": "kind",
+			"fieldtype": "Select",
+			"label": "Kind",
+			"options": "CASH\nBANK"
+		},
+		{
+			"fieldname": "opening_balance",
+			"fieldtype": "Currency",
+			"label": "Opening Balance",
+			"reqd": 1
+		},
+		{
+			"fieldname": "allow_negative",
+			"fieldtype": "Check",
+			"label": "Allow Negative"
+		},
+		{
+			"fieldname": "receiving_account",
+			"fieldtype": "Data",
+			"label": "Receiving Account"
+		}
+	],
+	"permissions": [
+		{
+			"role": "System Manager",
+			"read": 1,
+			"write": 1,
+			"create": 1
+		},
+		{
+			"role": "Accounts Manager",
+			"read": 1,
+			"write": 1,
+			"create": 1
+		}
+	]
+}

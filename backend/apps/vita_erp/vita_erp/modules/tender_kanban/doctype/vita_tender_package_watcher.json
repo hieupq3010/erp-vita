@@ -1,0 +1,16 @@
+{
+ "doctype": "DocType",
+ "name": "Vita Tender Package Watcher",
+ "module": "Vita ERP",
+ "istable": 1,
+ "custom": 0,
+ "permissions": [],
+ "fields": [
+  {
+   "fieldname": "user",
+   "fieldtype": "Link",
+   "label": "User",
+   "options": "User"
+  }
+ ]
+}

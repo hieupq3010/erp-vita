@@ -1,0 +1,196 @@
+"""Endpoint mod_hrm_comp: guard module -> map_errors -> service (service tự `check` quyền)."""
+
+from __future__ import annotations
+
+from typing import Any
+
+import frappe  # type: ignore[import-not-found]
+
+from vita_erp.vita_core.frappe_api import map_errors, module_guard
+
+from ..services import comp_service as comp
+from ..services import policy_service as pol
+from ..services import timesheet_service as ts
+
+M = "mod_hrm_comp"
+
+
+def _json(v: Any) -> Any:
+    return frappe.parse_json(v) if isinstance(v, str) else v
+
+
+# ---- Bảng công ----
+
+
+@frappe.whitelist()
+@module_guard(M)
+@map_errors
+def timesheet_month(employee: str, period: str) -> dict[str, Any]:
+    return ts.month_sheet(employee, period)
+
+
+@frappe.whitelist()
+@module_guard(M)
+@map_errors
+def timesheet_list(period: str) -> list[dict[str, Any]]:
+    return ts.month_list(period)
+
+
+@frappe.whitelist()
+@module_guard(M)
+@map_errors
+def timesheet_state(period: str) -> dict[str, Any]:
+    return ts.get_state(period)
+
+
+@frappe.whitelist(methods=["POST"])
+@module_guard(M)
+@map_errors
+def timesheet_close(period: str) -> dict[str, Any]:
+    return ts.close_month(period)
+
+
+@frappe.whitelist(methods=["POST"])
+@module_guard(M)
+@map_errors
+def timesheet_lock(period: str) -> dict[str, Any]:
+    return ts.lock_month(period)
+
+
+@frappe.whitelist(methods=["POST"])
+@module_guard(M)
+@map_errors
+def timesheet_unlock(period: str, reason: str) -> dict[str, Any]:
+    return ts.unlock_month(period, reason)
+
+
+@frappe.whitelist(methods=["POST"])
+@module_guard(M)
+@map_errors
+def timesheet_supplement(employee: str, at: str, reason: str = "") -> dict[str, Any]:
+    return ts.add_supplement(employee, at, reason)
+
+
+@frappe.whitelist()
+@module_guard(M)
+@map_errors
+def timesheet_export(period: str) -> dict[str, Any]:
+    return ts.export_month(period)
+
+
+# ---- Lương thưởng ----
+
+
+@frappe.whitelist(methods=["POST"])
+@module_guard(M)
+@map_errors
+def comp_rule_save(definition: Any) -> dict[str, Any]:
+    return comp.save_rule(_json(definition))
+
+
+@frappe.whitelist()
+@module_guard(M)
+@map_errors
+def comp_rule_list(on: str | None = None) -> list[dict[str, Any]]:
+    return comp.list_rules(on)
+
+
+@frappe.whitelist()
+@module_guard(M)
+@map_errors
+def comp_simulate_run(period: str, rows: Any, company_metrics: Any = None) -> dict[str, Any]:
+    """Không ghi DB."""
+    return comp.simulate_run(period, _json(rows), _json(company_metrics))
+
+
+@frappe.whitelist(methods=["POST"])
+@module_guard(M)
+@map_errors
+def comp_run(period: str, rows: Any, company_metrics: Any = None) -> dict[str, Any]:
+    return comp.run_period(period, _json(rows), _json(company_metrics))
+
+
+@frappe.whitelist(methods=["POST"])
+@module_guard(M)
+@map_errors
+def comp_close(period: str) -> dict[str, Any]:
+    return comp.close_run(period)
+
+
+@frappe.whitelist()
+@module_guard(M)
+@map_errors
+def comp_get_run(period: str) -> dict[str, Any]:
+    return comp.get_run(period)
+
+
+@frappe.whitelist()
+@module_guard(M)
+@map_errors
+def comp_my_income(period: str) -> dict[str, Any]:
+    return comp.my_income(period)
+
+
+# ---- Chính sách nội bộ ----
+
+
+@frappe.whitelist(methods=["POST"])
+@module_guard(M)
+@map_errors
+def policy_create_draft(
+    policy_code: str, title: str, body: str, required_positions: Any
+) -> dict[str, Any]:
+    return pol.create_draft(policy_code, title, body, _json(required_positions))
+
+
+@frappe.whitelist(methods=["POST"])
+@module_guard(M)
+@map_errors
+def policy_edit_draft(
+    policy_code: str, version: int, title: str, body: str, required_positions: Any
+) -> dict[str, Any]:
+    return pol.edit_draft(policy_code, int(version), title, body, _json(required_positions))
+
+
+@frappe.whitelist(methods=["POST"])
+@module_guard(M)
+@map_errors
+def policy_publish(
+    policy_code: str, version: int, effective_from: str | None = None
+) -> dict[str, Any]:
+    return pol.publish(policy_code, int(version), effective_from)
+
+
+@frappe.whitelist()
+@module_guard(M)
+@map_errors
+def policy_list() -> list[dict[str, Any]]:
+    return pol.list_policies()
+
+
+@frappe.whitelist()
+@module_guard(M)
+@map_errors
+def policy_get(policy_code: str, version: int) -> dict[str, Any]:
+    return pol.get_version(policy_code, int(version))
+
+
+@frappe.whitelist(methods=["POST"])
+@module_guard(M)
+@map_errors
+def policy_acknowledge(policy_code: str, version: int) -> dict[str, Any]:
+    return pol.acknowledge(policy_code, int(version))
+
+
+@frappe.whitelist()
+@module_guard(M)
+@map_errors
+def policy_my_pending() -> list[dict[str, Any]]:
+    return pol.my_pending()
+
+
+@frappe.whitelist()
+@module_guard(M)
+@map_errors
+def policy_unread_report(policy_code: str, version: int) -> dict[str, Any]:
+    return pol.unread_report(policy_code, int(version))

@@ -1,0 +1,96 @@
+{
+ "doctype": "DocType",
+ "name": "Vita Tender Package",
+ "module": "Vita ERP",
+ "custom": 0,
+ "istable": 0,
+ "permissions": [],
+ "fields": [
+  {
+   "fieldname": "tender_name",
+   "fieldtype": "Data",
+   "label": "Tender Name",
+   "reqd": 1
+  },
+  {
+   "fieldname": "customer",
+   "fieldtype": "Data",
+   "label": "Customer"
+  },
+  {
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "label": "Status",
+   "options": "Theo dõi kế hoạch\nMời thầu\nChuẩn bị hồ sơ\nĐã nộp\nMở thầu & Đánh giá\nTrúng toàn bộ\nTrúng một phần\nTrượt\nHủy thầu\nĐã ký hợp đồng"
+  },
+  {
+   "fieldname": "giai_doan",
+   "fieldtype": "Data",
+   "label": "Giai Doan"
+  },
+  {
+   "fieldname": "bid_close",
+   "fieldtype": "Date",
+   "label": "Bid Close"
+  },
+  {
+   "fieldname": "handler",
+   "fieldtype": "Link",
+   "label": "Handler",
+   "options": "User"
+  },
+  {
+   "fieldname": "phu_trach",
+   "fieldtype": "Link",
+   "label": "Phu Trach",
+   "options": "User"
+  },
+  {
+   "fieldname": "sales_person",
+   "fieldtype": "Link",
+   "label": "Sales Person",
+   "options": "User"
+  },
+  {
+   "fieldname": "notice_no",
+   "fieldtype": "Data",
+   "label": "Notice No"
+  },
+  {
+   "fieldname": "bid_value",
+   "fieldtype": "Currency",
+   "label": "Bid Value"
+  },
+  {
+   "fieldname": "guarantee_amount",
+   "fieldtype": "Currency",
+   "label": "Guarantee Amount"
+  },
+  {
+   "fieldname": "guarantee_bank",
+   "fieldtype": "Data",
+   "label": "Guarantee Bank"
+  },
+  {
+   "fieldname": "guarantee_expiry",
+   "fieldtype": "Date",
+   "label": "Guarantee Expiry"
+  },
+  {
+   "fieldname": "competitor_prices",
+   "fieldtype": "Small Text",
+   "label": "Competitor Prices"
+  },
+  {
+   "fieldname": "result_note",
+   "fieldtype": "Small Text",
+   "label": "Result Note"
+  },
+  {
+   "fieldname": "watchers",
+   "fieldtype": "Table",
+   "label": "Watchers",
+   "options": "Vita Tender Package Watcher"
+  }
+ ]
+}

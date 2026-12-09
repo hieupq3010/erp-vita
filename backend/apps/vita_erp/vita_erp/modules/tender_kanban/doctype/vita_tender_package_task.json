@@ -1,0 +1,32 @@
+{
+ "doctype": "DocType",
+ "name": "Vita Tender Package Task",
+ "module": "Vita ERP",
+ "custom": 0,
+ "istable": 0,
+ "permissions": [],
+ "fields": [
+  {
+   "fieldname": "package",
+   "fieldtype": "Data",
+   "label": "Package",
+   "reqd": 1
+  },
+  {
+   "fieldname": "title",
+   "fieldtype": "Data",
+   "label": "Title"
+  },
+  {
+   "fieldname": "assignee",
+   "fieldtype": "Link",
+   "label": "Assignee",
+   "options": "User"
+  },
+  {
+   "fieldname": "due_date",
+   "fieldtype": "Date",
+   "label": "Due Date"
+  }
+ ]
+}
