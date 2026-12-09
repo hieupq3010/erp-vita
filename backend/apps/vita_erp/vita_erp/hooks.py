@@ -1,3 +1,5 @@
+from vita_erp.vita_core.doctype_map import DOCTYPE_MODULE, HOOK_PERMISSION, HOOK_QUERY
+
 app_name = "vita_erp"
 app_title = "Vita ERP"
 app_publisher = "Novamed IT"
@@ -17,3 +19,14 @@ doc_events = {
 }
 
 after_migrate = ["vita_erp.vita_core.frappe_api.warm_module_cache"]
+
+# Phan quyen theo vi tri + bat/tat module cho moi DocType Vita (deny by default)
+has_permission = dict.fromkeys(DOCTYPE_MODULE, HOOK_PERMISSION)
+permission_query_conditions = dict.fromkeys(DOCTYPE_MODULE, HOOK_QUERY)
+
+# Tac vu nen: nhac SLA T5 (khong bao gio tu duyet), het han hop dong
+scheduler_events = {
+    "hourly": ["vita_erp.modules.approvals.services.approval_service.send_sla_reminders"],
+    "monthly": ["vita_erp.modules.hrm.services.accrual_service.recompute_leave_balances"],
+    "daily": ["vita_erp.modules.contracts.services.contract_service.expire_due_contracts"],
+}

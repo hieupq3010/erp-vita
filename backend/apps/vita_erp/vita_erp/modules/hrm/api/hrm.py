@@ -1,0 +1,68 @@
+"""Endpoint HRM: guard module -> dịch vụ (service tự `check` quyền). Trả dict thuần."""
+
+from __future__ import annotations
+
+from typing import Any
+
+import frappe  # type: ignore[import-not-found]
+
+from vita_erp.vita_core.frappe_api import module_guard
+
+from ..services import attendance_service, leave_service
+from ..services.errors import map_errors
+
+M = "mod_hrm"
+
+
+@frappe.whitelist(methods=["POST"])
+@module_guard(M)
+@map_errors
+def checkin(lat: Any, lng: Any, accuracy: Any = None) -> dict[str, Any]:
+    return attendance_service.checkin(lat, lng, accuracy)
+
+
+@frappe.whitelist()
+@module_guard(M)
+@map_errors
+def my_day(date: str | None = None) -> dict[str, Any]:
+    return attendance_service.my_day(date)
+
+
+@frappe.whitelist(methods=["POST"])
+@module_guard(M)
+@map_errors
+def request_leave(
+    leave_type: str, from_date: str, to_date: str, from_half: Any = 0, to_half: Any = 0
+) -> dict[str, Any]:
+    return leave_service.request_leave(leave_type, from_date, to_date, from_half, to_half)
+
+
+@frappe.whitelist(methods=["POST"])
+@module_guard(M)
+@map_errors
+def cancel_leave(name: str) -> dict[str, Any]:
+    return leave_service.cancel_leave(name)
+
+
+@frappe.whitelist(methods=["POST"])
+@module_guard(M)
+@map_errors
+def decide_leave(name: str, approve: Any) -> dict[str, Any]:
+    return leave_service.decide_leave(name, approve)
+
+
+@frappe.whitelist()
+@module_guard(M)
+@map_errors
+def my_balance(year: Any = None) -> dict[str, Any]:
+    return leave_service.my_balance(year)
+
+
+@frappe.whitelist()
+@module_guard(M)
+@map_errors
+def simulate_leave_request(
+    leave_type: str, from_date: str, to_date: str, from_half: Any = 0, to_half: Any = 0
+) -> dict[str, Any]:
+    """Không ghi DB: trả số ngày, quỹ còn lại sau khi giữ chỗ và chuỗi duyệt."""
+    return leave_service.simulate_leave_request(leave_type, from_date, to_date, from_half, to_half)

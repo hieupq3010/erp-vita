@@ -1,0 +1,259 @@
+"""Nghỉ phép: giữ chỗ quỹ khi gửi, chuyển sang đã dùng khi duyệt, hoàn khi từ chối/huỷ."""
+
+from __future__ import annotations
+
+from datetime import date
+from decimal import Decimal
+from typing import Any
+
+import frappe  # type: ignore[import-not-found]
+
+from vita_erp.vita_core import rbac
+from vita_erp.vita_core.errors import PermissionDeniedError
+from vita_erp.vita_core.frappe_api import check
+from vita_erp.vita_core.invariants import assert_invariant
+from vita_erp.vita_core.ports_registry import get_ports
+
+from ..domain.leave import ChainConfig, leave_days, resolve_chain
+from ..domain.leave_balance import (
+    LeaveSettings,
+    carry_over_effective,
+    check_request,
+    remaining,
+)
+from .common import MODULE, current_employee, own_record, parse_date, to_flag
+from .logic import (
+    cancel_action,
+    carry_used_proxy,
+    chain_config_from,
+    draws_balance,
+    leave_settings_from,
+    leave_year,
+    to_dec,
+    transition_balance,
+)
+
+REQUEST_DT = "Vita Leave Request"
+BALANCE_DT = "Vita Leave Balance"
+
+
+def load_settings() -> LeaveSettings:
+    return leave_settings_from(frappe.get_cached_doc("Vita HRM Settings").as_dict())
+
+
+def load_chain_config() -> ChainConfig:
+    """Chuỗi duyệt đọc từ site_config `vita_leave_chain` (JSON), không hard-code email."""
+    return chain_config_from(frappe.conf.get("vita_leave_chain"))
+
+
+def balance_row(employee: str, year: int, *, lock: bool, create: bool) -> Any:
+    """Lấy (và khoá) dòng quỹ phép; tạo mới rỗng nếu `create`."""
+    name = frappe.db.get_value(BALANCE_DT, {"employee": employee, "year": year})
+    if not name:
+        if not create:
+            return None
+        doc = frappe.get_doc({"doctype": BALANCE_DT, "employee": employee, "year": year})
+        doc.insert(ignore_permissions=True)
+        name = doc.name
+    if lock:
+        frappe.db.sql(f"select name from `tab{BALANCE_DT}` where name=%s for update", (name,))  # noqa: S608
+    return frappe.get_doc(BALANCE_DT, name)
+
+
+def balance_numbers(row: Any, s: LeaveSettings, today: date, year: int) -> dict[str, Decimal]:
+    if row is None:
+        zero = Decimal(0)
+        return {
+            "carryover": zero,
+            "accrued_ytd": zero,
+            "approved_used": zero,
+            "pending_reserved": zero,
+            "remaining": zero,
+        }
+    raw_carry = to_dec(row.carryover)
+    used = to_dec(row.approved_used)
+    carry = carry_over_effective(s, raw_carry, carry_used_proxy(raw_carry, used), today, year)
+    accrued = to_dec(row.accrued_ytd)
+    pend = to_dec(row.pending_reserved)
+    return {
+        "carryover": carry,
+        "accrued_ytd": accrued,
+        "approved_used": used,
+        "pending_reserved": pend,
+        "remaining": remaining(carry, accrued, used, pend),
+    }
+
+
+def plan_leave(
+    emp: Any,
+    leave_type: str,
+    from_date: Any,
+    to_date: Any,
+    from_half: Any,
+    to_half: Any,
+    *,
+    lock: bool,
+) -> dict[str, Any]:
+    """Tính ngày, kiểm quỹ (LeaveBalanceError nếu vượt) và chuỗi duyệt. Không ghi gì."""
+    fd, td = parse_date(from_date), parse_date(to_date)
+    fh, th = to_flag(from_half), to_flag(to_half)
+    days = leave_days(fd, td, fh, th)
+    if days <= 0:
+        raise ValueError("no working days in range")
+    year = leave_year(fd, td)
+    row = balance_row(emp.name, year, lock=lock, create=False)
+    nums = balance_numbers(row, load_settings(), frappe.utils.getdate(), year)
+    left = nums["remaining"]
+    if draws_balance(leave_type):
+        left = check_request(
+            nums["carryover"],
+            nums["accrued_ytd"],
+            nums["approved_used"],
+            nums["pending_reserved"],
+            days,
+        )
+    chain = resolve_chain(
+        emp.name, emp.designation or "", emp.department or "", load_chain_config()
+    )
+    return {
+        "days": days,
+        "year": year,
+        "remaining_after": left,
+        "chain": chain,
+        "from_date": fd,
+        "to_date": td,
+        "from_half": fh,
+        "to_half": th,
+    }
+
+
+def _plan_dict(plan: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "days": str(plan["days"]),
+        "year": plan["year"],
+        "remaining_after": str(plan["remaining_after"]),
+        "chain": list(plan["chain"]),
+    }
+
+
+def simulate_leave_request(
+    leave_type: str, from_date: Any, to_date: Any, from_half: Any = 0, to_half: Any = 0
+) -> dict[str, Any]:
+    emp = current_employee()
+    check(MODULE, "read", own_record(emp))
+    plan = plan_leave(emp, leave_type, from_date, to_date, from_half, to_half, lock=False)
+    return _plan_dict(plan)
+
+
+def _apply(row: Any, days: Decimal, action: str) -> None:
+    used, pend = transition_balance(
+        to_dec(row.approved_used), to_dec(row.pending_reserved), days, action
+    )
+    row.approved_used, row.pending_reserved = float(used), float(pend)
+    row.save(ignore_permissions=True)
+
+
+def _assert_balance(row: Any, s: LeaveSettings, year: int) -> None:
+    n = balance_numbers(row, s, frappe.utils.getdate(), year)
+    assert_invariant(n["remaining"] >= 0, "leave_balance.remaining_non_negative")
+
+
+def request_leave(
+    leave_type: str, from_date: Any, to_date: Any, from_half: Any = 0, to_half: Any = 0
+) -> dict[str, Any]:
+    emp = current_employee()
+    check(MODULE, "create", own_record(emp))
+    fd, td = parse_date(from_date), parse_date(to_date)
+    year = leave_year(fd, td)
+    overlap = frappe.get_all(
+        REQUEST_DT,
+        filters={
+            "employee": emp.name,
+            "status": ["in", ["Pending Approval", "Approved"]],
+            "from_date": ["<=", td],
+            "to_date": [">=", fd],
+        },
+        limit=1,
+        pluck="name",
+    )
+    if overlap:
+        raise ValueError(f"overlaps existing request {overlap[0]}")
+    s = load_settings()
+    paid = draws_balance(leave_type)
+    if paid:  # tạo + khoá dòng quỹ trước khi đọc số dư
+        balance_row(emp.name, year, lock=True, create=True)
+    plan = plan_leave(emp, leave_type, from_date, to_date, from_half, to_half, lock=False)
+    row = balance_row(emp.name, year, lock=False, create=False) if paid else None
+    if row is not None:
+        _assert_balance(row, s, year)  # bất biến TRƯỚC khi ghi
+        _apply(row, plan["days"], "reserve")
+    req = frappe.get_doc(
+        {
+            "doctype": REQUEST_DT,
+            "employee": emp.name,
+            "leave_type": leave_type,
+            "from_date": plan["from_date"],
+            "to_date": plan["to_date"],
+            "from_half": int(plan["from_half"]),
+            "to_half": int(plan["to_half"]),
+            "days": float(plan["days"]),
+            "status": "Pending Approval",
+            "department": emp.department,
+            "branch": emp.branch,
+        }
+    )
+    req.insert(ignore_permissions=True)
+    outcome = get_ports().approval.request(REQUEST_DT, req.name, plan["days"], frappe.session.user)
+    status = req.status
+    if outcome.approved and not outcome.pending:
+        status = _finalize(req, row, "approve")
+    elif not outcome.pending:
+        status = _finalize(req, row, "reject")
+    if paid:
+        _assert_balance(balance_row(emp.name, year, lock=False, create=False), s, year)
+    return {"name": req.name, "status": status, **_plan_dict(plan)}
+
+
+def _finalize(req: Any, row: Any, action: str) -> str:
+    """action: approve | reject. Chuyển quỹ (nếu nghỉ trừ quỹ) rồi đổi trạng thái."""
+    if row is not None and draws_balance(req.leave_type):
+        _apply(row, to_dec(req.days), action)
+    status = "Approved" if action == "approve" else "Rejected"
+    req.db_set("status", status)
+    return status
+
+
+def decide_leave(name: str, approve: Any) -> dict[str, Any]:
+    req = frappe.get_doc(REQUEST_DT, name)
+    rec = rbac.Record(owner=req.owner, department=req.department, branch=req.branch)
+    check(MODULE, "approve", rec)
+    if req.owner == frappe.session.user:
+        frappe.local.response["http_status_code"] = 403
+        raise PermissionDeniedError("self-approval forbidden")
+    if req.status != "Pending Approval":
+        raise ValueError(f"request is {req.status}")
+    row = balance_row(req.employee, leave_year(req.from_date, req.to_date), lock=True, create=False)
+    status = _finalize(req, row, "approve" if to_flag(approve) else "reject")
+    return {"name": req.name, "status": status}
+
+
+def cancel_leave(name: str) -> dict[str, Any]:
+    req = frappe.get_doc(REQUEST_DT, name)
+    rec = rbac.Record(owner=req.owner, department=req.department, branch=req.branch)
+    check(MODULE, "cancel", rec)
+    action = cancel_action(req.status)  # ValueError nếu trạng thái không huỷ được
+    row = balance_row(req.employee, leave_year(req.from_date, req.to_date), lock=True, create=False)
+    if row is not None and draws_balance(req.leave_type):
+        _apply(row, to_dec(req.days), action)
+    req.db_set("status", "Rejected")  # DocType chưa có trạng thái Cancelled
+    req.add_comment("Info", "Cancelled")
+    return {"name": req.name, "status": "Rejected"}
+
+
+def my_balance(year: Any = None) -> dict[str, Any]:
+    emp = current_employee()
+    check(MODULE, "read", own_record(emp))
+    y = int(year) if year else frappe.utils.getdate().year
+    row = balance_row(emp.name, y, lock=False, create=False)
+    nums = balance_numbers(row, load_settings(), frappe.utils.getdate(), y)
+    return {"year": y, **{k: str(v) for k, v in nums.items()}}

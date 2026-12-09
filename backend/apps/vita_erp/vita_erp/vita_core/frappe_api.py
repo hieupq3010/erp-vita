@@ -12,6 +12,7 @@ from typing import Any
 import frappe  # type: ignore[import-not-found]
 
 from . import rbac, registry
+from .doctype_map import DOCTYPE_MODULE
 from .errors import ModuleDisabledError, PermissionDeniedError
 from .observability import aggregate_health, new_request_id
 
@@ -26,6 +27,11 @@ def _requested_modules() -> dict[str, bool]:
     flags = {r.module_id: bool(r.enabled) for r in rows}
     frappe.cache().set_value(_CACHE_KEY, flags)
     return flags
+
+
+def requested_modules() -> dict[str, bool]:
+    """Cờ module người dùng yêu cầu (đã cache), dùng cho composition/ports."""
+    return _requested_modules()
 
 
 def warm_module_cache() -> None:
@@ -145,8 +151,6 @@ def health() -> dict[str, Any]:
 
 
 # ---- Hook quyền cho DocType của module (chặn /api/resource, frappe.get_doc, doc_events) ----
-# DOCTYPE_MODULE do từng module đăng ký (xem modules/*/doctypes.py ở Phase 2+).
-DOCTYPE_MODULE: dict[str, str] = {}
 
 
 def has_permission(doc: Any, user: str | None = None, permission_type: str | None = None) -> bool:

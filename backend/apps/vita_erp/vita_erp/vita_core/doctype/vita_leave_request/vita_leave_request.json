@@ -1,0 +1,82 @@
+{
+ "doctype": "DocType",
+ "name": "Vita Leave Request",
+ "module": "Vita Core",
+ "autoname": "hash",
+ "engine": "InnoDB",
+ "track_changes": 1,
+ "issingle": 0,
+ "is_submittable": 1,
+ "fields": [
+  {
+   "fieldname": "employee",
+   "fieldtype": "Data",
+   "label": "Employee",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "leave_type",
+   "fieldtype": "Select",
+   "label": "Leave Type",
+   "reqd": 1,
+   "options": "Phép năm\nViệc riêng có lương\nKhông hưởng lương\nỐm đau\nThai sản\nKhác"
+  },
+  {
+   "fieldname": "from_date",
+   "fieldtype": "Date",
+   "label": "From Date",
+   "reqd": 1
+  },
+  {
+   "fieldname": "to_date",
+   "fieldtype": "Date",
+   "label": "To Date",
+   "reqd": 1
+  },
+  {
+   "fieldname": "from_half",
+   "fieldtype": "Check",
+   "label": "From Half"
+  },
+  {
+   "fieldname": "to_half",
+   "fieldtype": "Check",
+   "label": "To Half"
+  },
+  {
+   "fieldname": "days",
+   "fieldtype": "Float",
+   "label": "Days"
+  },
+  {
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "label": "Status",
+   "options": "Draft\nPending Approval\nApproved\nRejected",
+   "in_list_view": 1,
+   "default": "Draft"
+  },
+  {
+   "fieldname": "department",
+   "fieldtype": "Link",
+   "label": "Phòng ban",
+   "options": "Department"
+  },
+  {
+   "fieldname": "branch",
+   "fieldtype": "Link",
+   "label": "Chi nhánh",
+   "options": "Branch"
+  }
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1
+  }
+ ]
+}

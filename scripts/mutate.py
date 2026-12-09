@@ -32,6 +32,10 @@ TARGETS = [
     "vita_erp/modules/tender_moq/domain/moq_copurchase.py",
     "vita_erp/modules/retail/domain/commission.py",
     "vita_erp/modules/accounting/domain/invoicing.py",
+    "vita_erp/modules/approvals/domain/delegation.py",
+    "vita_erp/modules/retail/domain/promo_stack.py",
+    "vita_erp/modules/retail/domain/accumulation.py",
+    "vita_erp/modules/hrm/domain/leave_balance.py",
 ]
 TESTS = [
     "tests/unit/test_core_domain.py",
@@ -39,6 +43,7 @@ TESTS = [
     "tests/unit/test_tender_moq.py",
     "tests/unit/test_retail_hrm.py",
     "tests/unit/test_accounting_ports.py",
+    "tests/unit/test_decisions_2026_12.py",
     "tests/property",
 ]
 

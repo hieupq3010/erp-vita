@@ -1,0 +1,71 @@
+{
+ "doctype": "DocType",
+ "name": "Vita Tender",
+ "module": "Vita Core",
+ "autoname": "hash",
+ "engine": "InnoDB",
+ "track_changes": 1,
+ "issingle": 0,
+ "is_submittable": 1,
+ "fields": [
+  {
+   "fieldname": "tender_name",
+   "fieldtype": "Data",
+   "label": "Tender Name",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "customer",
+   "fieldtype": "Data",
+   "label": "Customer"
+  },
+  {
+   "fieldname": "won_qty",
+   "fieldtype": "Float",
+   "label": "Won Qty"
+  },
+  {
+   "fieldname": "amended_delta",
+   "fieldtype": "Float",
+   "label": "Amended Delta"
+  },
+  {
+   "fieldname": "tolerance_percent",
+   "fieldtype": "Float",
+   "label": "Tolerance Percent"
+  },
+  {
+   "fieldname": "called_qty",
+   "fieldtype": "Float",
+   "label": "Called Qty"
+  },
+  {
+   "fieldname": "status",
+   "fieldtype": "Data",
+   "label": "Status",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "department",
+   "fieldtype": "Link",
+   "label": "Phòng ban",
+   "options": "Department"
+  },
+  {
+   "fieldname": "branch",
+   "fieldtype": "Link",
+   "label": "Chi nhánh",
+   "options": "Branch"
+  }
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1
+  }
+ ]
+}

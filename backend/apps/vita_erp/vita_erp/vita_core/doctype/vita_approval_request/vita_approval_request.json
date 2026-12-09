@@ -1,0 +1,88 @@
+{
+ "doctype": "DocType",
+ "name": "Vita Approval Request",
+ "module": "Vita Core",
+ "autoname": "hash",
+ "engine": "InnoDB",
+ "track_changes": 1,
+ "issingle": 0,
+ "is_submittable": 1,
+ "fields": [
+  {
+   "fieldname": "ref_doctype",
+   "fieldtype": "Data",
+   "label": "Ref Doctype",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "ref_name",
+   "fieldtype": "Data",
+   "label": "Ref Name",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "requester",
+   "fieldtype": "Link",
+   "label": "Requester",
+   "reqd": 1,
+   "options": "User"
+  },
+  {
+   "fieldname": "amount",
+   "fieldtype": "Currency",
+   "label": "Amount"
+  },
+  {
+   "fieldname": "flow_json",
+   "fieldtype": "Long Text",
+   "label": "Luồng duyệt (JSON)"
+  },
+  {
+   "fieldname": "current_level",
+   "fieldtype": "Int",
+   "label": "Current Level",
+   "default": "0"
+  },
+  {
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "label": "Status",
+   "options": "PENDING\nPENDING_CEO_T5\nAPPROVED\nREJECTED",
+   "in_list_view": 1,
+   "default": "PENDING"
+  },
+  {
+   "fieldname": "sla_deadline",
+   "fieldtype": "Datetime",
+   "label": "Sla Deadline"
+  },
+  {
+   "fieldname": "audit_json",
+   "fieldtype": "Long Text",
+   "label": "Nhật ký duyệt"
+  },
+  {
+   "fieldname": "department",
+   "fieldtype": "Link",
+   "label": "Phòng ban",
+   "options": "Department"
+  },
+  {
+   "fieldname": "branch",
+   "fieldtype": "Link",
+   "label": "Chi nhánh",
+   "options": "Branch"
+  }
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1
+  }
+ ]
+}

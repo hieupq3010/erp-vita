@@ -35,3 +35,14 @@ Git remote URL, SSH target, deploy path, `.env` production, xác nhận cutover.
 - verify_all: PARTIAL (gate 5 SKIPPED, không có bench). pytest 73 pass; mutation 81.0% (234/289, ngưỡng 80); Z3 PASS; vitest, build, Playwright PASS; lint/type 0 lỗi.
 - Chưa làm: services/api và doctype cho module mới, nối hook has_permission/permission_query_conditions, hrm/retail còn thiếu phần (xem manifest scout), TLC/FrappeTestCase chưa chạy.
 - Cần anh chốt: CEO deferral T5, cơ sở % khi chồng KM phần trăm, đơn vị túi bậc tích luỹ, Nominatim gửi GPS ra ngoài, công thức phép năm (nguồn cũ không có).
+
+## Quyết định ngày 2026-12-09
+5 điểm nghiệp vụ đã chốt, ghi trong CLAUDE.md mục "Quyết định nghiệp vụ đã chốt". Triển khai: domain + test trước, rồi services/api, hooks phân quyền.
+
+## Checkpoint 3 — backend layers
+- Domain cho 5 quyết định (delegation T5, promo_stack, accumulation túi, geofence Haversine, leave_balance) + test.
+- 17 DocType + `vita_core/doctype_map.py` + hook has_permission/permission_query_conditions + scheduler (nhắc SLA T5 theo giờ, hết hạn hợp đồng, phép năm theo tháng).
+- services/api cho approvals, purchase, sales, contracts, inventory, accounting, retail, hrm, tender_moq. Chưa chạy được local (không có bench): kiểm bằng FrappeTestCase ở CI.
+- `vita_core/ports_registry.get_ports()` nạp composition bằng importlib để module không phụ thuộc chéo.
+- Giả định agent cần xác nhận: field custom trên Sales Order (vita_commission_json, shipping_fee, voucher_amount, company_promo_addback), custom field Batch (custom_co_status, custom_cq_status, custom_registration_number), site_config (vita_default_approval_levels, vita_leave_chain, vita_commission_rates, vita_purchase_approval_threshold).
+- verify_all --skip-mutation: PARTIAL (gate 4 chạy riêng, gate 5 skipped).

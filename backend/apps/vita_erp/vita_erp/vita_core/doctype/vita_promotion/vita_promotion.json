@@ -1,0 +1,85 @@
+{
+ "doctype": "DocType",
+ "name": "Vita Promotion",
+ "module": "Vita Core",
+ "autoname": "hash",
+ "engine": "InnoDB",
+ "track_changes": 1,
+ "issingle": 0,
+ "is_submittable": 0,
+ "fields": [
+  {
+   "fieldname": "title",
+   "fieldtype": "Data",
+   "label": "Title",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "priority",
+   "fieldtype": "Int",
+   "label": "Priority",
+   "default": "10"
+  },
+  {
+   "fieldname": "percent",
+   "fieldtype": "Float",
+   "label": "Percent"
+  },
+  {
+   "fieldname": "stacking_mode",
+   "fieldtype": "Select",
+   "label": "Stacking Mode",
+   "options": "COMPOUNDING\nADDITIVE\nEXCLUSIVE_BEST_WINS",
+   "default": "COMPOUNDING"
+  },
+  {
+   "fieldname": "max_discount_cap",
+   "fieldtype": "Float",
+   "label": "Max Discount Cap",
+   "default": "50"
+  },
+  {
+   "fieldname": "valid_from",
+   "fieldtype": "Date",
+   "label": "Valid From"
+  },
+  {
+   "fieldname": "valid_to",
+   "fieldtype": "Date",
+   "label": "Valid To"
+  },
+  {
+   "fieldname": "enabled",
+   "fieldtype": "Check",
+   "label": "Enabled",
+   "default": "1"
+  },
+  {
+   "fieldname": "accumulation_tiers_json",
+   "fieldtype": "Long Text",
+   "label": "Bậc tích luỹ (túi)"
+  },
+  {
+   "fieldname": "department",
+   "fieldtype": "Link",
+   "label": "Phòng ban",
+   "options": "Department"
+  },
+  {
+   "fieldname": "branch",
+   "fieldtype": "Link",
+   "label": "Chi nhánh",
+   "options": "Branch"
+  }
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1
+  }
+ ]
+}

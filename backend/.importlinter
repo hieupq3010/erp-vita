@@ -17,6 +17,11 @@ source_modules =
     vita_erp.modules.inventory.domain
     vita_erp.modules.tender_moq.domain
     vita_erp.modules.retail.domain
+    vita_erp.modules.hrm.domain
+    vita_erp.modules.accounting.domain
+    vita_erp.modules.purchase.domain
+    vita_erp.modules.sales.domain
+    vita_erp.modules.contracts.domain
 forbidden_modules =
     frappe
 allow_indirect_imports = True
@@ -31,3 +36,6 @@ modules =
     vita_erp.modules.retail
     vita_erp.modules.hrm
     vita_erp.modules.accounting
+    vita_erp.modules.purchase
+    vita_erp.modules.sales
+    vita_erp.modules.contracts

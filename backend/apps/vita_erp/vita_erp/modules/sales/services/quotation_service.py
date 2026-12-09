@@ -1,0 +1,117 @@
+"""Dịch vụ báo giá (ORM Frappe). Quyết định nằm ở sales.domain.quotation."""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Sequence
+from decimal import Decimal
+from typing import Any
+
+import frappe  # type: ignore[import-not-found]
+
+from vita_erp.modules.sales.domain import quotation as q
+from vita_erp.vita_core.errors import VitaError
+from vita_erp.vita_core.ports_registry import get_ports
+
+DOCTYPE = "Vita Sales Quotation"
+
+
+class QuotationError(VitaError):
+    code = "ERR_QUOTATION"
+    http_status = 400
+
+
+def _parse(lines: str | Sequence[dict[str, Any]]) -> list[dict[str, Any]]:
+    data = json.loads(lines) if isinstance(lines, str) else list(lines)
+    if not data:
+        raise QuotationError("quotation needs at least one line")
+    return data
+
+
+def _quote_lines(data: Sequence[dict[str, Any]]) -> list[q.QuoteLine]:
+    return [
+        q.QuoteLine(
+            Decimal(str(d["qty"])),
+            Decimal(str(d["unit_price"])),
+            Decimal(str(d.get("tax_rate", 0))),
+        )
+        for d in data
+    ]
+
+
+def _check_below_cost(data: Sequence[dict[str, Any]], can_override_price: bool) -> None:
+    if can_override_price:
+        return
+    for d in data:
+        item = d.get("item")
+        cost = frappe.db.get_value("Item", item, "valuation_rate") if item else None
+        if cost and Decimal(str(d["unit_price"])) < Decimal(str(cost)):
+            raise QuotationError(f"price below cost for {item} needs override_price")
+
+
+def simulate_quotation(
+    lines: str | Sequence[dict[str, Any]], tax_inclusive: bool
+) -> dict[str, str]:
+    t = q.quotation_totals(_quote_lines(_parse(lines)), bool(tax_inclusive))
+    return {"net": str(t.net), "tax": str(t.tax), "total": str(t.total)}
+
+
+def create_quotation(
+    customer: str,
+    lines: str | Sequence[dict[str, Any]],
+    tax_inclusive: bool,
+    *,
+    can_override_price: bool,
+) -> dict[str, Any]:
+    data = _parse(lines)
+    _check_below_cost(data, can_override_price)
+    t = q.quotation_totals(_quote_lines(data), bool(tax_inclusive))
+    doc = frappe.get_doc(
+        {
+            "doctype": DOCTYPE,
+            "customer": customer,
+            "tax_inclusive": int(bool(tax_inclusive)),
+            "lines_json": json.dumps(data),
+            "total": t.total,
+            "status": q.DRAFT,
+        }
+    )
+    doc.insert()
+    return {"name": doc.name, "status": doc.status, "total": str(t.total)}
+
+
+def update_quotation(
+    name: str,
+    lines: str | Sequence[dict[str, Any]],
+    tax_inclusive: bool,
+    *,
+    can_override_price: bool,
+) -> dict[str, Any]:
+    doc = frappe.get_doc(DOCTYPE, name)
+    if not q.can_edit(doc.status):
+        raise q.BadTransitionError(f"cannot edit quotation in status {doc.status}")
+    data = _parse(lines)
+    _check_below_cost(data, can_override_price)
+    t = q.quotation_totals(_quote_lines(data), bool(tax_inclusive))
+    doc.lines_json = json.dumps(data)
+    doc.tax_inclusive = int(bool(tax_inclusive))
+    doc.total = t.total
+    if doc.status == q.REJECTED:
+        q.assert_transition(doc.status, q.DRAFT)
+        doc.status = q.DRAFT
+    doc.save()
+    return {"name": doc.name, "status": doc.status, "total": str(t.total)}
+
+
+def submit_for_approval(name: str) -> dict[str, Any]:
+    doc = frappe.get_doc(DOCTYPE, name)
+    q.assert_transition(doc.status, q.PENDING)
+    outcome = get_ports().approval.request(
+        DOCTYPE, doc.name, Decimal(str(doc.total)), frappe.session.user
+    )
+    doc.status = q.PENDING
+    if outcome.approved and not outcome.pending:
+        q.assert_transition(doc.status, q.APPROVED)
+        doc.status = q.APPROVED
+    doc.save()
+    return {"name": doc.name, "status": doc.status, "reason": outcome.reason}

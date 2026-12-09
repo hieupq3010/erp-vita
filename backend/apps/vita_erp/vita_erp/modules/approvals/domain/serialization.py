@@ -1,0 +1,137 @@
+"""Tuần tự hoá Flow + logic quyết định thuần cho lớp services (không import frappe)."""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Mapping, Sequence
+from datetime import datetime, timedelta
+from typing import Any
+
+from vita_erp.vita_core.errors import ApprovalError
+
+from .delegation import PENDING_CEO_T5, AuditEntry, Delegation, find_seat, t5_state
+from .engine import Flow, Level, Mode, Status
+
+PENDING = "PENDING"
+APPROVED = "APPROVED"
+REJECTED = "REJECTED"
+
+
+def flow_to_json(flow: Flow) -> str:
+    return json.dumps(
+        {
+            "requester": flow.requester,
+            "mode": flow.mode.value,
+            "current": flow.current,
+            "status": flow.status.value,
+            "levels": [
+                {"approvers": sorted(lv.approvers), "quorum": lv.quorum} for lv in flow.levels
+            ],
+            "approvals": [sorted(s) for s in flow.approvals],
+        },
+        sort_keys=True,
+    )
+
+
+def flow_from_json(text: str) -> Flow:
+    try:
+        d = json.loads(text)
+        levels = tuple(
+            Level(frozenset(str(a) for a in lv["approvers"]), int(lv["quorum"]))
+            for lv in d["levels"]
+        )
+        approvals = tuple(frozenset(str(a) for a in s) for s in d["approvals"])
+        return Flow(
+            requester=str(d["requester"]),
+            levels=levels,
+            mode=Mode(d["mode"]),
+            approvals=approvals,
+            current=int(d["current"]),
+            status=Status(d["status"]),
+        )
+    except ApprovalError:
+        raise
+    except (ValueError, KeyError, TypeError) as e:
+        raise ApprovalError(f"invalid flow_json: {e}") from e
+
+
+def levels_from_spec(spec: Sequence[Any]) -> tuple[Level, ...]:
+    """Mỗi phần tử: danh sách user (quorum=1) hoặc {"approvers": [...], "quorum": n}."""
+    out: list[Level] = []
+    for item in spec:
+        if isinstance(item, Mapping):
+            approvers = [str(a) for a in item["approvers"]]  # pyright: ignore[reportUnknownVariableType, reportUnknownArgumentType]
+            out.append(Level(frozenset(approvers), int(item.get("quorum", 1))))  # pyright: ignore[reportUnknownMemberType, reportUnknownArgumentType]
+        else:
+            out.append(Level(frozenset(str(a) for a in item), 1))
+    if not out:
+        raise ApprovalError("flow needs at least one level")
+    return tuple(out)
+
+
+def sla_deadline(now: datetime, sla_hours: int) -> datetime:
+    if sla_hours <= 0:
+        raise ApprovalError("sla_hours must be positive")
+    return now + timedelta(hours=sla_hours)
+
+
+def request_status(
+    flow: Flow,
+    now: datetime,
+    deadline: datetime,
+    allow_post_approval: bool = False,
+) -> str:
+    """Trạng thái cột `status`. CEO = cấp cuối (T5): chờ CEO thì PENDING_CEO_T5."""
+    st = t5_state(flow, len(flow.levels) - 1, now, deadline, allow_post_approval)
+    if st.state == PENDING_CEO_T5:
+        return PENDING_CEO_T5
+    if st.state in (APPROVED, REJECTED):
+        return st.state
+    return PENDING
+
+
+def audit_append(audit_json: str | None, entry: AuditEntry) -> str:
+    try:
+        loaded: Any = json.loads(audit_json) if audit_json else []
+    except ValueError as e:
+        raise ApprovalError("invalid audit_json") from e
+    if not isinstance(loaded, list):
+        raise ApprovalError("invalid audit_json")
+    rows: list[Any] = list(loaded)  # pyright: ignore[reportUnknownArgumentType]
+    rows.append(
+        {
+            "actor": entry.actor,
+            "acted_for": entry.acted_for,
+            "approve": entry.approve,
+            "at": entry.at.isoformat(),
+            "via_delegation": entry.via_delegation,
+        }
+    )
+    return json.dumps(rows)
+
+
+def prior_actors(audit_json: str | None) -> frozenset[str]:
+    if not audit_json:
+        return frozenset()
+    try:
+        rows = json.loads(audit_json)
+    except ValueError as e:
+        raise ApprovalError("invalid audit_json") from e
+    return frozenset(str(r["actor"]) for r in rows)
+
+
+def in_queue(flow: Flow, user: str, delegations: Sequence[Delegation], now: datetime) -> bool:
+    """Yêu cầu nằm trong hàng đợi của user (trực tiếp hoặc qua uỷ quyền còn hiệu lực)."""
+    if flow.status is not Status.PENDING:
+        return False
+    if any(user in s for s in flow.approvals):
+        return False
+    return find_seat(flow, user, delegations, now) is not None
+
+
+def reminder_recipients(flow: Flow) -> list[str]:
+    """Người ở cấp hiện tại chưa duyệt (nhận nhắc nhở SLA)."""
+    if flow.status is not Status.PENDING:
+        return []
+    done = flow.approvals[flow.current]
+    return sorted(flow.levels[flow.current].approvers - done - {flow.requester})
