@@ -67,3 +67,17 @@ Kết quả `scripts/verify_all.py` (đầy đủ, có mutation): VERDICT PARTIA
 
 Chưa kiểm chứng được ở máy này: toàn bộ lớp Frappe (services, api, hook, DocType JSON, migrate), bản FE chạy với backend thật (E2E dùng mock). Còn thiếu: trạng thái PO của phiếu mua, endpoint hết hạn hợp đồng thủ công, huỷ báo giá chưa đóng phiếu duyệt đang mở, danh sách/chi tiết dùng `/api/resource` chưa thử với backend thật.
 Phase 5 chưa chạy: thiếu Git URL, SSH target, đường dẫn deploy và xác nhận cutover.
+
+## Checkpoint 5 (2026-12-09): đóng audit, review phản biện, chuẩn bị rc1
+`scripts/verify_all.py` (đầy đủ, local): VERDICT PARTIAL, failed=[], skipped=[5_integration_frappe].
+- Gate 1 static/boundary: PASS. Gate 2 Z3: PASS 29/29 (TLA+ chưa chạy TLC local, có job CI `tla`). Gate 3: PASS, pytest 1147 test, vitest 87 test. Gate 4 mutation: PASS 89.9% (603/671). Gate 6: build PASS, Playwright mock 66 test PASS.
+- Gate 5 chưa chạy local; job CI `frappe-integration` đã bật (156 phương thức FrappeTestCase). Chưa có kết quả CI tại thời điểm ghi mục này.
+
+Đã đóng từ audit: SPA `www/vita` + build `/assets/vita_erp/vita/`, deploy từ monorepo (symlink app, preflight RAM), nginx canary `split_clients`, `vita_canary_percent` đọc phía Frappe, trạng thái PO, hết hạn hợp đồng thủ công, huỷ báo giá đóng phiếu duyệt, redact/X-Request-ID/health/metrics, ghi API bật/tắt module và ma trận quyền, Z3 duyệt song song + four-eyes, FE đủ 5 module + home, mutation từ 81.0% lên 89.9%.
+
+Lỗi thật tìm ra và đã sửa trong đợt này: `largest_remainder` mất chữ số với tổng trên 28 chữ số (`abs()` làm tròn); giữ chỗ lô đã hết hạn; hook `has_permission` bị Frappe gọi với tên tham số khác (`ptype`); hook `on_trash` sai chữ ký; kết quả duyệt không ghi về chứng từ; tên class controller hai DocType Settings sai quy tắc Frappe; `__init__.py` rỗng làm `pip install -e` hỏng; SPA router sai base khi chạy dưới `/vita/`; canary health luôn khiến tự rollback.
+Review phản biện (bảo mật, race, Frappe thật) và cách xử lý: ghi REST trực tiếp bị chặn (DocPerm Employee chỉ đọc, trường workflow read_only); kiểm record-level ở mọi endpoint; `submit_for_approval(ref_doctype, ref_name)` chỉ nhận 2 tham số, cấp duyệt và số tiền lấy từ server; `FOR UPDATE` đọc hiện tại cho tender/leave/approval; release/consume idempotent theo `status`.
+
+Quyết định thêm: `after_install` seed Vita Module Config (bật hết, không ghi đè); KHÔNG seed quyền ma trận (deny by default), cần cấu hình Vita Position Role Matrix trước khi dùng. Administrator qua hook sau kiểm module bật; System Manager không có vị trí bị hook từ chối.
+Chưa kiểm chứng được ở máy này: toàn bộ lớp Frappe chạy trên bench/MariaDB thật (migrate, hook, khoá hàng, scheduler), nginx `-t`, ssh thật, TLC.
+Deploy: chưa làm. Cần địa chỉ pve01 + xác thực Proxmox (hoặc SSH VM mới) và xác nhận cutover.

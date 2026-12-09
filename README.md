@@ -9,9 +9,9 @@ Một hệ ERP thống nhất cho Novamed: bán lẻ, nhân sự, đấu thầu 
 [![Frappe](https://img.shields.io/badge/Frappe%2FERPNext-v15%2B-0089ff)](https://frappeframework.com)
 [![Python](https://img.shields.io/badge/python-3.11%2B-3776ab?logo=python&logoColor=white)](backend/pyproject.toml)
 [![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178c6?logo=typescript&logoColor=white)](frontend/tsconfig.json)
-[![Z3](https://img.shields.io/badge/Z3-17%2F17%20proved-8b5cf6)](formal/z3_verify.py)
-[![Mutation](https://img.shields.io/badge/mutation-81.0%25-22c55e)](reports/mutation.json)
-[![E2E](https://img.shields.io/badge/Playwright-19%20passed-2ead33?logo=playwright&logoColor=white)](frontend/tests/e2e)
+[![Z3](https://img.shields.io/badge/Z3-29%2F29%20proved-8b5cf6)](formal/z3_verify.py)
+[![Mutation](https://img.shields.io/badge/mutation-89.9%25-22c55e)](reports/mutation.json)
+[![E2E](https://img.shields.io/badge/Playwright-66%20passed-2ead33?logo=playwright&logoColor=white)](frontend/tests/e2e)
 [![Canary](https://img.shields.io/badge/canary-dry--run%20tested-f97316)](deploy/canary)
 
 [Kiến trúc](#kiến-trúc) · [Module](#10-module-bật-tắt-độc-lập) · [Chất lượng](#7-lớp-đảm-bảo-chất-lượng) · [Cài đặt](#cài-đặt-local) · [Triển khai](#triển-khai-canary-và-rollback)
@@ -83,16 +83,16 @@ Phạm vi dữ liệu của RBAC: `OWN_ONLY`, `DEPARTMENT`, `APPROVER_QUEUE`, `B
 
 ## 7 lớp đảm bảo chất lượng
 
-Số liệu lấy từ lần chạy `scripts/verify_all.py` ngày 2026-12-09 (`reports/eval_summary.json`). Kết luận chung: **PARTIAL**, không gate nào fail, một gate bị bỏ qua vì môi trường.
+Số liệu lấy từ lần chạy `scripts/verify_all.py` ngày 2026-12-09 trên bản `v2.0.1-rc1` (`reports/eval_summary.json`). Kết luận chung: **PARTIAL**, không gate nào fail, một gate bị bỏ qua vì môi trường.
 
 | # | Lớp | Công cụ | Kết quả |
 |---|---|---|---|
 | 1 | Lint tĩnh và ranh giới | ruff, pyright, import-linter, vulture, vue-tsc, eslint, knip, dependency-cruiser | PASS |
-| 2 | Chứng minh hình thức | Z3 (`formal/z3_verify.py`) | PASS, 17/17 mệnh đề. TLA+ có file nhưng chưa chạy TLC (máy thiếu Java) |
-| 3 | Unit và property | pytest + Hypothesis, vitest + fast-check | PASS, 302 test Python, 35 test vitest |
-| 4 | Mutation có chọn lọc | `scripts/mutate.py` trên `domain/` trọng yếu | PASS, 81.0% (353/436), ngưỡng 80% |
-| 5 | Tích hợp Frappe | FrappeTestCase, ma trận RBAC | SKIPPED ở máy local (không có bench); chạy ở CI |
-| 6 | Build và E2E | vite build, Playwright (chế độ mock) | PASS, 19 test |
+| 2 | Chứng minh hình thức | Z3 (`formal/z3_verify.py`) | PASS, 29/29 mệnh đề (gồm duyệt song song, four-eyes, hoàn trả giữ chỗ khi huỷ). TLA+ có file và job CI `tla`, chưa chạy TLC ở máy local (thiếu Java) |
+| 3 | Unit và property | pytest + Hypothesis, vitest + fast-check | PASS, 1147 test Python, 87 test vitest |
+| 4 | Mutation có chọn lọc | `scripts/mutate.py` trên `domain/` trọng yếu | PASS, 89.9% (603/671), ngưỡng 80% |
+| 5 | Tích hợp Frappe | FrappeTestCase, ma trận RBAC | SKIPPED ở máy local (không có bench/docker). 156 phương thức FrappeTestCase viết sẵn, chạy ở job CI `frappe-integration` |
+| 6 | Build và E2E | vite build, Playwright (chế độ mock) | PASS, 66 test (chế độ mock) |
 | 7 | Canary và rollback | `deploy/canary/*.sh` | Đã chạy dry-run và kiểm cú pháp; chưa triển khai thật |
 
 Giới hạn cần biết: lớp Frappe (services, api, hook, DocType JSON) mới được lint, chưa chạy với bench thật. E2E chạy trên mock có cùng luật nghiệp vụ, chưa chạy với backend thật.
