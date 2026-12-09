@@ -75,7 +75,7 @@ PARITY_MODULES: tuple[ParityModule, ...] = (
         "Cổng tri thức công khai, cổng khách hàng và API Gateway cho Zalo/Web Mini App.",
         sub_features=_sf(("kb_public", "Cổng tri thức công khai"), ("miniapp", "Mini App Gateway")),
         source="hynozen kb_public/miniapp", api_prefix="vita_portal",
-        doctypes=("Vita KB Article", "Vita Portal Token"),
+        doctypes=("Vita KB Article", "Vita Portal Catalog Item", "Vita Portal Order"),
     ),
     ParityModule(
         "mod_treasury", "Sổ quỹ & Quỹ tiền kho", CATEGORIES[1],
