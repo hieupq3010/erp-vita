@@ -99,17 +99,21 @@ interface QuoteTotals {
   readonly total: string
 }
 
-/** Báo giá: khớp quotation_totals của backend (tách thuế theo từng dòng). */
+/**
+ * Báo giá và hoá đơn nháp: khớp quotation_totals / document_totals của backend
+ * (tách thuế theo từng dòng; chiết khấu % nếu có, mặc định 0).
+ */
 export function quotationTotals(lines: readonly MoneyLine[], taxInclusive: boolean): QuoteTotals {
   let net = 0n
   let tax = 0n
   for (const l of lines) {
-    if (validateLine({ ...l, discount: '0' }) !== null) continue
+    if (validateLine(l) !== null) continue
     const qty = parseDec(l.qty) as Dec
     const price = parseDec(l.unit_price) as Dec
     const rate = parseDec(l.tax_rate ?? '0') as Dec
-    const amountN = qty.n * price.n
-    const amountS = qty.s + price.s
+    const disc = parseDec(l.discount ?? '0') as Dec
+    const amountN = qty.n * price.n * (100n * pow10(disc.s) - disc.n)
+    const amountS = qty.s + price.s + disc.s + 2
     const amountCents = toCents(amountN, amountS)
     const hundredR = 100n * pow10(rate.s)
     let lineNet: bigint

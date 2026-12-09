@@ -118,6 +118,20 @@ def submit_for_approval(name: str) -> dict[str, Any]:
     return {"name": doc.name, "status": doc.status, "reason": outcome.reason}
 
 
+def finalize_approval(name: str, approved: bool) -> dict[str, Any]:
+    """Nhận kết quả duyệt: Pending Approval -> Approved/Rejected. Idempotent: báo giá không còn ở
+    Pending Approval (đã huỷ, đã xác nhận...) thì giữ nguyên."""
+    status = frappe.db.get_value(DOCTYPE, name, "status")
+    if status != q.PENDING:  # không còn chờ duyệt (hoặc phiếu duyệt trỏ tới chứng từ không có)
+        return {"name": name, "status": status}
+    target = q.APPROVED if approved else q.REJECTED
+    q.assert_transition(status, target)
+    doc = frappe.get_doc(DOCTYPE, name)
+    doc.status = target
+    doc.save(ignore_permissions=True)
+    return {"name": doc.name, "status": doc.status}
+
+
 def _default_warehouse() -> str:
     """Kho mặc định cho dòng thiếu `warehouse`: Vita ERP Settings, rồi Stock Settings."""
     wh = get_setting("vita_default_warehouse")

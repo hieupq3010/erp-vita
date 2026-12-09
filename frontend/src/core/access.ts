@@ -24,6 +24,15 @@ export interface Bootstrap {
   readonly position?: readonly string[]
   /** Tham số cấu hình server công khai cho FE (ví dụ ngưỡng duyệt mua hàng). Không hard-code ở FE. */
   readonly settings?: Readonly<Record<string, string>>
+  /** Canary theo người dùng: percent hiệu lực (0..100) và người dùng này có nằm trong canary không. */
+  readonly canary?: Canary
+  /** Mã yêu cầu của lần gọi bootstrap (để tra log). */
+  readonly request_id?: string
+}
+
+interface Canary {
+  readonly percent: number
+  readonly in_canary: boolean
 }
 
 export interface NavItem {

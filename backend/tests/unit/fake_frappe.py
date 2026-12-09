@@ -101,6 +101,7 @@ class FakeDb:
         self.sql_results: list[Any] = []
         self.after_commit = _AfterCommit()
         self.single: dict[tuple[str, str], Any] = {}
+        self.savepoints: list[tuple[str, str]] = []
 
     def sql(self, query: str, values: Any = None, as_dict: bool = False) -> Any:
         self.sql_calls.append((" ".join(query.split()), values))
@@ -117,7 +118,18 @@ class FakeDb:
             return None
         return rows[0].get(field if isinstance(field, str) else field[0])
 
-    def set_value(self, doctype: str, name: str, field: Any, value: Any = None) -> None:
+    def savepoint(self, name: str) -> None:
+        self.savepoints.append(("savepoint", name))
+
+    def rollback(self, *, save_point: str | None = None) -> None:
+        self.savepoints.append(("rollback", save_point or ""))
+
+    @staticmethod
+    def escape(value: Any) -> str:
+        """Giống pymysql: bao nháy đơn, nhân đôi dấu gạch chéo ngược và thoát nháy đơn."""
+        return "'" + str(value).replace("\\", "\\\\").replace("'", "\\'") + "'"
+
+    def set_value(self, doctype: str, name: str, field: Any, value: Any = None, **_kw: Any) -> None:
         row = self._fake.store[doctype][name]
         if isinstance(field, dict):
             row.update(field)
@@ -145,6 +157,9 @@ class FakeFrappe(types.ModuleType):
         self.headers: dict[str, str] = {}
         self.today = date(2026, 12, 9)
         self.now = datetime(2026, 12, 9, 9, 0)
+        self.hooks: dict[str, list[str]] = {}
+        self.attrs: dict[str, Callable[..., Any]] = {}
+        self.error_logs: list[dict[str, Any]] = []
         self.utils = types.SimpleNamespace(
             getdate=self._getdate,
             now_datetime=lambda: self.now,
@@ -154,6 +169,19 @@ class FakeFrappe(types.ModuleType):
     # ---- API giả ----
     def whitelist(self, **_kw: Any) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
         return lambda fn: fn
+
+    def get_hooks(self, key: str, default: Any = None) -> list[str]:
+        return list(self.hooks.get(key, default or []))
+
+    def get_attr(self, path: str) -> Callable[..., Any]:
+        return self.attrs[path]
+
+    def log_error(self, title: str | None = None, message: str | None = None, **kw: Any) -> None:
+        self.error_logs.append({"title": title, "message": message, **kw})
+
+    @staticmethod
+    def get_traceback() -> str:
+        return "traceback"
 
     def cache(self) -> _Cache:
         return self._cache

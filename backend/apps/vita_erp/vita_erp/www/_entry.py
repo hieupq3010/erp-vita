@@ -32,7 +32,7 @@ def load_manifest(build_dir: Path) -> dict[str, Any] | None:
         return None
     try:
         data = json.loads(p.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise ManifestError(f"manifest không đọc được: {p}") from exc
     if not isinstance(data, dict):
         raise ManifestError("manifest phải là object JSON")

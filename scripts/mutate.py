@@ -37,9 +37,18 @@ TARGETS = [
     "vita_erp/modules/retail/domain/accumulation.py",
     "vita_erp/modules/hrm/domain/leave_balance.py",
     "vita_erp/modules/inventory/domain/reservation_state.py",
+    # Tệp thuần mới (có test sắc riêng ở tests/unit/test_mutation_*.py); chỉ giữ khi điểm tệp >= 80%.
+    "vita_erp/modules/purchase/domain/request.py",
+    "vita_erp/modules/contracts/domain/lifecycle.py",
+    "vita_erp/modules/approvals/domain/serialization.py",
+    "vita_erp/www/_entry.py",
+    "vita_erp/vita_core/metrics.py",
+    "vita_erp/vita_core/canary.py",
+    "vita_erp/vita_core/matrix_admin.py",
+    "vita_erp/vita_core/locking.py",
+    "vita_erp/vita_core/audit.py",
+    "vita_erp/vita_core/observability.py",
 ]
-# modules/purchase/domain/request.py CHƯA đưa vào: đo thử --only cho 17/33 mutant bị bắt (51.5%), cần thêm test
-# trước, nếu không điểm tổng rơi dưới ngưỡng 80. Thêm vào TARGETS (+ tests/unit/test_purchase_contracts.py) khi đủ.
 TESTS = [
     "tests/unit/test_core_domain.py",
     "tests/unit/test_review_fixes.py",
@@ -49,6 +58,11 @@ TESTS = [
     "tests/unit/test_decisions_2026_12.py",
     "tests/unit/test_hrm_trip_exempt.py",
     "tests/unit/test_reservation_state.py",
+    "tests/unit/test_mutation_core.py",
+    "tests/unit/test_mutation_purchase.py",
+    "tests/unit/test_mutation_approvals.py",
+    "tests/unit/test_mutation_vita_core.py",
+    "tests/unit/test_mutation_misc.py",
     "tests/property",
 ]
 # Tệp thuần mới: chỉ đưa vào khi CẢ tệp đích lẫn tệp test của nó đã tồn tại (không có test thì 100% mutant sống,
@@ -59,8 +73,10 @@ OPTIONAL_PAIRS = {
 }
 for _target, _test in OPTIONAL_PAIRS.items():
     if (APP / _target).exists() and (BACKEND / _test).exists():
-        TARGETS.append(_target)
-        TESTS.insert(-1, _test)
+        if _target not in TARGETS:
+            TARGETS.append(_target)
+        if _test not in TESTS:
+            TESTS.insert(-1, _test)
 
 CMP = {
     ast.Lt: ast.LtE, ast.LtE: ast.Lt, ast.Gt: ast.GtE, ast.GtE: ast.Gt, ast.Eq: ast.NotEq,
@@ -132,11 +148,19 @@ def mutate(tree: ast.AST, idx: int) -> tuple[str, int]:
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--threshold", type=float, default=80.0)
+    ap.add_argument("--limit", type=int, default=0, help="giới hạn mutant mỗi file (0 = hết)")
     ap.add_argument(
-        "--limit", type=int, default=0, help="giới hạn mutant mỗi file (0 = hết)"
+        "--only",
+        default="",
+        help="chỉ đột biến các tệp đích có chuỗi này trong đường dẫn",
     )
-    ap.add_argument("--only", default="", help="chỉ đột biến các tệp đích có chuỗi này trong đường dẫn")
+    ap.add_argument(
+        "--tests",
+        default="",
+        help="chỉ để lặp nhanh: danh sách tệp test cách nhau bằng dấu phẩy, thay cho TESTS",
+    )
     args = ap.parse_args()
+    tests = [t for t in args.tests.split(",") if t] or TESTS
     targets = [t for t in TARGETS if args.only in t]
     tmp = Path(tempfile.mkdtemp(prefix="vita_mut_"))
     shutil.copytree(APP, tmp / "apps", ignore=shutil.ignore_patterns("__pycache__"))
@@ -145,7 +169,7 @@ def main() -> int:
     (tmp / "pytest.ini").write_text(ini, encoding="utf-8")
     base = subprocess.run(  # noqa: S603  kiểm soát: bản gốc PHẢI xanh, nếu không điểm số vô nghĩa
         [sys.executable, "-m", "pytest", "-x", "-q", "-p", "no:cacheprovider",
-         "-c", str(tmp / "pytest.ini"), "--rootdir", str(BACKEND), *TESTS],
+         "-c", str(tmp / "pytest.ini"), "--rootdir", str(BACKEND), *tests],
         cwd=BACKEND, capture_output=True, text=True, timeout=300,
     )  # fmt: skip
     if base.returncode != 0:
@@ -167,7 +191,7 @@ def main() -> int:
                 path.write_text(src, encoding="utf-8")
                 r = subprocess.run(  # noqa: S603
                     [sys.executable, "-m", "pytest", "-x", "-q", "-p", "no:cacheprovider",
-                     "-c", str(tmp / "pytest.ini"), "--rootdir", str(BACKEND), *TESTS],
+                     "-c", str(tmp / "pytest.ini"), "--rootdir", str(BACKEND), *tests],
                     cwd=BACKEND, capture_output=True, text=True, timeout=300,
                 )  # fmt: skip
                 if r.returncode != 0:
@@ -178,6 +202,9 @@ def main() -> int:
             total = len(sites)
             report[rel] = {"mutants": total, "killed": killed}
             print(f"{rel}: {killed}/{total} killed", flush=True)
+            for sv in survivors:
+                if sv.startswith(rel + ":"):
+                    print(f"  survivor {sv[len(rel) + 1 :]}", flush=True)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     tot = sum(v["mutants"] for v in report.values())
@@ -190,7 +217,7 @@ def main() -> int:
         "survivors": survivors,
         "files": report,
     }
-    if not args.only:  # chạy một phần không được ghi đè báo cáo đầy đủ
+    if not args.only and not args.tests:  # chạy một phần không được ghi đè báo cáo đầy đủ
         (ROOT / "reports").mkdir(exist_ok=True)
         (ROOT / "reports" / "mutation.json").write_text(json.dumps(out, indent=2))
     print(f"mutation score {score:.1f}% ({kil}/{tot}); threshold {args.threshold}%")

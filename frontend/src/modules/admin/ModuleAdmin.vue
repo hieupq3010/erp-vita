@@ -1,11 +1,20 @@
 <script setup lang="ts">
+import { ref } from 'vue'
 import { MODULE_IDS } from '../../core/access'
-import { isMock, mockSetModule } from '../../core/api'
+import { callMethod } from '../../core/api'
+import { describeError } from '../../core/apiError'
 import { loadSession, session } from '../../core/session'
 
+const error = ref<string | null>(null)
+
+/** Gọi `frappe_api.set_module`: server kiểm quyền System Manager, phụ thuộc cứng và khoá mod_core. */
 async function toggle(id: string, enabled: boolean): Promise<void> {
-  if (isMock) mockSetModule(id, enabled)
-  // Chế độ thật: gọi API ghi cấu hình ở pha sau; server luôn kiểm phụ thuộc cứng + quyền.
+  error.value = null
+  try {
+    await callMethod('vita_erp.vita_core.frappe_api.set_module', { module: id, enabled: enabled ? 1 : 0 })
+  } catch (e) {
+    error.value = describeError(e, 'Không đổi được trạng thái module.')
+  }
   await loadSession()
 }
 </script>
@@ -14,6 +23,7 @@ async function toggle(id: string, enabled: boolean): Promise<void> {
   <section class="card" data-testid="module-admin">
     <h1>Bật/Tắt module</h1>
     <p>Tắt module không xoá dữ liệu: API trả 403 và menu bị ẩn.</p>
+    <p v-if="error" class="state error" role="alert" data-testid="module-admin-error">{{ error }}</p>
     <table>
       <thead>
         <tr><th>Module</th><th>Trạng thái</th><th /></tr>

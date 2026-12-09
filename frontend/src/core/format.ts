@@ -10,11 +10,14 @@ export function formatDate(value: unknown, withTime = false): string {
   return withTime && m[4] !== undefined ? `${date} ${m[4]}:${m[5]}` : date
 }
 
-export function formatCell(value: unknown, format: CellFormat = 'text'): string {
+export function formatCell(value: unknown, format: CellFormat = 'text', labels?: Readonly<Record<string, string>>): string {
   if (format === 'money') return formatVnd(value === null || value === undefined ? null : String(value))
   if (format === 'date') return formatDate(value)
   if (format === 'datetime') return formatDate(value, true)
-  return value === null || value === undefined || value === '' ? '—' : String(value)
+  if (format === 'bool') return value === 1 || value === true || value === '1' ? 'Có' : 'Không'
+  if (value === null || value === undefined || value === '') return '—'
+  const text = String(value)
+  return labels?.[text] ?? text
 }
 
 function csvCell(v: string): string {

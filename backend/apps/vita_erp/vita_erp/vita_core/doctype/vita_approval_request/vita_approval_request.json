@@ -90,6 +90,14 @@
    "fieldname": "trip_to",
    "fieldtype": "Date",
    "label": "Công tác đến"
+  },
+  {
+   "fieldname": "pending_approvers",
+   "fieldtype": "Small Text",
+   "label": "Người chờ duyệt",
+   "read_only": 1,
+   "hidden": 1,
+   "no_copy": 1
   }
  ],
  "permissions": [
@@ -99,6 +107,19 @@
    "write": 1,
    "create": 1,
    "delete": 1
+  },
+  {
+   "role": "Employee",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "print": 1,
+   "export": 1,
+   "report": 1,
+   "submit": 1,
+   "cancel": 1,
+   "amend": 1
   }
  ]
 }

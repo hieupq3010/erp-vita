@@ -7,7 +7,6 @@ quan sát tỷ lệ lỗi/độ trễ; muốn số liệu toàn site thì Promet
 from __future__ import annotations
 
 import hmac
-import math
 import threading
 from collections import deque
 from collections.abc import Iterable, Sequence
@@ -42,7 +41,8 @@ def percentile(sorted_values: Sequence[float], pct: float) -> float | None:
     if n == 0:
         return None
     pct = min(max(pct, 0.0), 100.0)
-    rank = max(1, math.ceil(pct / 100.0 * n))
+    # nearest-rank bằng số nguyên: pct * n / 100 làm tròn lên, không lệch ở biên do float
+    rank = max(1, -(-round(pct * 1000) * n // 100_000))
     return sorted_values[rank - 1]
 
 

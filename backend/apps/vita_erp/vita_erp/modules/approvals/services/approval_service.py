@@ -7,18 +7,25 @@ from typing import Any
 
 import frappe  # type: ignore[import-not-found]
 
+from vita_erp.vita_core import approver_queue
 from vita_erp.vita_core.contracts import ApprovalOutcome
-from vita_erp.vita_core.errors import ApprovalError
+from vita_erp.vita_core.errors import ApprovalError, InvalidArgumentError
 from vita_erp.vita_core.frappe_api import get_setting
 from vita_erp.vita_core.settings_defaults import DEFAULTS, as_levels
 
 from ..domain import serialization as ser
 from ..domain.delegation import Delegation, decide_with_delegation
 from ..domain.engine import Flow, Mode
+from ..domain.pending import pending_approvers
 
 REQUEST = "Vita Approval Request"
 DELEGATION = "Vita Approval Delegation"
 OPEN_STATUSES = list(ser.OPEN_STATUSES)
+
+# Hook của app: danh sách đường dẫn handler(ref_doctype, ref_name, status, request_name), gọi khi
+# phiếu duyệt đạt trạng thái cuối. Module sở hữu chứng từ tự đăng ký handler (không import chéo).
+APPROVAL_HANDLERS_HOOK = "vita_approval_handlers"
+CANCELLED = "CANCELLED"  # trạng thái báo cho handler khi phiếu bị đóng vì chứng từ gốc bị huỷ
 
 
 def _now() -> Any:
@@ -77,6 +84,39 @@ def _is_user(name: str) -> bool:
     return bool(frappe.db.exists("User", name))
 
 
+def parse_mode(mode: str | None) -> Mode:
+    """'SEQUENTIAL' (mặc định) | 'PARALLEL' (không phân biệt hoa thường); khác: ERR_BAD_ARGUMENT."""
+    try:
+        return Mode((mode or Mode.SEQUENTIAL.value).strip().upper())
+    except ValueError as e:
+        raise InvalidArgumentError("mode must be SEQUENTIAL or PARALLEL") from e
+
+
+def _pending_text(flow: Flow) -> str:
+    return approver_queue.format_pending(pending_approvers(flow))
+
+
+def _notify_owner(ref_doctype: str, ref_name: str, status: str, request_name: str) -> None:
+    """Báo kết quả duyệt cho chứng từ sở hữu qua hook `vita_approval_handlers` (không import chéo).
+
+    Mỗi handler chạy trong savepoint riêng: handler lỗi chỉ bị ghi Error Log và hoàn tác phần của
+    chính nó, quyết định duyệt đã lưu trước đó không bị ảnh hưởng. Handler tự kiểm cờ module.
+    """
+    for index, path in enumerate(frappe.get_hooks(APPROVAL_HANDLERS_HOOK) or []):
+        savepoint = f"vita_approval_handler_{index}"
+        frappe.db.savepoint(savepoint)
+        try:
+            frappe.get_attr(path)(ref_doctype, ref_name, status, request_name)
+        except Exception:
+            frappe.db.rollback(save_point=savepoint)
+            frappe.log_error(
+                title=f"Vita approval handler failed: {path}",
+                message=frappe.get_traceback(),
+                reference_doctype=REQUEST,
+                reference_name=request_name,
+            )
+
+
 def submit(
     ref_doctype: str,
     ref_name: str,
@@ -84,10 +124,13 @@ def submit(
     requester: str,
     levels: list[Any],
     sla_hours: int,
+    mode: str | None = None,
 ) -> str:
+    """`levels`: mỗi cấp là tên/danh sách tên hoặc {"approvers": [...], "quorum": n}.
+    `mode`: SEQUENTIAL (mặc định, từng cấp một) hoặc PARALLEL (mọi cấp cùng lúc)."""
     now = _now()
     resolved = ser.resolve_level_specs(levels, requester, resolve_approvers, _is_user)
-    flow = Flow(requester, ser.levels_from_spec(resolved), Mode.SEQUENTIAL)
+    flow = Flow(requester, ser.levels_from_spec(resolved), parse_mode(mode))
     deadline = ser.sla_deadline(now, sla_hours)
     doc = frappe.get_doc(
         {
@@ -101,6 +144,7 @@ def submit(
             "status": ser.request_status(flow, now, deadline, _allow_ceo_post_approval()),
             "sla_deadline": deadline,
             "audit_json": "[]",
+            "pending_approvers": _pending_text(flow),
         }
     )
     doc.insert(ignore_permissions=True)  # quyền đã kiểm ở api (check)
@@ -120,7 +164,10 @@ def act(name: str, actor: str, approve: bool) -> dict[str, Any]:
     doc.current_level = nxt.current
     doc.status = ser.request_status(nxt, now, _dt(doc.sla_deadline), _allow_ceo_post_approval())
     doc.audit_json = ser.audit_append(doc.audit_json, audit)
+    doc.pending_approvers = _pending_text(nxt)
     doc.save(ignore_permissions=True)
+    if doc.status in (ser.APPROVED, ser.REJECTED):
+        _notify_owner(str(doc.ref_doctype), str(doc.ref_name), str(doc.status), str(doc.name))
     return {"name": doc.name, "status": doc.status, "current_level": doc.current_level}
 
 
@@ -228,9 +275,28 @@ def cancel_open(doctype: str, name: str, reason: str, actor: str) -> int:
         if plan is None:  # vừa được duyệt/từ chối ở giao dịch khác
             continue
         doc.status, doc.audit_json = plan
+        doc.pending_approvers = ""
         doc.save(ignore_permissions=True)
+        _notify_owner(doctype, name, CANCELLED, str(doc.name))
         closed += 1
     return closed
+
+
+def backfill_pending_approvers() -> int:
+    """Patch một lần: điền `pending_approvers` cho phiếu còn mở có từ trước. Trả số dòng."""
+    done = 0
+    for r in frappe.get_all(
+        REQUEST, filters={"status": ["in", OPEN_STATUSES]}, fields=["name", "flow_json"]
+    ):
+        frappe.db.set_value(
+            REQUEST,
+            r.name,
+            "pending_approvers",
+            _pending_text(ser.flow_from_json(r.flow_json)),
+            update_modified=False,
+        )
+        done += 1
+    return done
 
 
 def approval_port() -> FrappeApproval:

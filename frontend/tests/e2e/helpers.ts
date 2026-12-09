@@ -1,11 +1,31 @@
 import { expect, type Page } from '@playwright/test'
 
-const ALL_MODULES = { mod_approvals: true, mod_purchase: true, mod_sales: true, mod_contracts: true, mod_inventory: true }
+const ALL_MODULES = {
+  mod_approvals: true,
+  mod_purchase: true,
+  mod_sales: true,
+  mod_contracts: true,
+  mod_inventory: true,
+  mod_accounting: true,
+  mod_retail: true,
+  mod_hrm: true,
+  mod_tender_moq: true,
+}
 
 const P = 'vita_erp.modules.purchase.api.endpoints.'
 const S = 'vita_erp.modules.sales.api.sales_api.'
 const A = 'vita_erp.modules.approvals.api.endpoints.'
-export const M = { P, S, A, C: 'vita_erp.modules.contracts.api.endpoints.' }
+export const M = {
+  P,
+  S,
+  A,
+  C: 'vita_erp.modules.contracts.api.endpoints.',
+  INV: 'vita_erp.modules.inventory.api.reservation.',
+  ACC: 'vita_erp.modules.accounting.api.invoice.',
+  RET: 'vita_erp.modules.retail.api.retail_api.',
+  HRM: 'vita_erp.modules.hrm.api.hrm.',
+  TND: 'vita_erp.modules.tender_moq.api.tender_moq.',
+}
 
 type CallResult = { ok: true; value: Record<string, unknown> } | { ok: false; code: string; message: string }
 
@@ -31,6 +51,8 @@ export async function asUser(page: Page, user: string, path: string): Promise<vo
 
 /** Gọi thẳng phương thức mock như một request API (dùng để dựng dữ liệu nhanh, không phải UI). */
 export async function api(page: Page, user: string, method: string, args: Record<string, unknown>): Promise<CallResult> {
+  // mock server là chunk import động: chờ điều kiện sẵn sàng thay vì ngủ cố định
+  await page.waitForFunction(() => '__vitaMock' in window)
   await page.evaluate((u) => localStorage.setItem('vita_mock_user', u), user)
   return page.evaluate(([m, a]) => (window as unknown as { __vitaMock: { call: (m: string, a: unknown) => CallResult } }).__vitaMock.call(m as string, a), [method, args] as const)
 }
@@ -42,6 +64,7 @@ export async function apiOk(page: Page, user: string, method: string, args: Reco
 }
 
 export async function mockHook(page: Page, fn: 'advanceDays' | 'runScheduler', arg?: number): Promise<void> {
+  await page.waitForFunction(() => '__vitaMock' in window)
   await page.evaluate(([f, a]) => (window as unknown as { __vitaMock: Record<string, (n?: number) => unknown> }).__vitaMock[f as string]?.(a as number | undefined), [fn, arg] as const)
 }
 

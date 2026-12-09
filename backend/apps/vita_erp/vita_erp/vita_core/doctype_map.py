@@ -26,6 +26,9 @@ DOCTYPE_MODULE: dict[str, str] = {
     "Vita Purchase Pool": "mod_tender_moq",
 }
 
+# DocType phiếu duyệt: cột `pending_approvers` phục vụ phạm vi APPROVER_QUEUE (chuỗi thuần).
+APPROVAL_REQUEST_DOCTYPE = "Vita Approval Request"
+
 # Hook Frappe: cùng một hàm cho mọi DocType trong bảng.
 HOOK_PERMISSION = "vita_erp.vita_core.frappe_api.has_permission"
 HOOK_QUERY = "vita_erp.vita_core.frappe_api.permission_query_conditions"

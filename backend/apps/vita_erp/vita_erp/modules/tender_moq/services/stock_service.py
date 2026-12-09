@@ -10,7 +10,13 @@ import frappe  # type: ignore[import-not-found]
 from vita_erp.vita_core import rbac
 from vita_erp.vita_core.frappe_api import check
 from vita_erp.vita_core.invariants import assert_invariant
-from vita_erp.vita_core.locking import LOCK_BATCHES_OF_ITEM
+from vita_erp.vita_core.locking import (
+    BATCH_MOVEMENTS_OF_ITEM,
+    LOCK_BATCHES_OF_ITEM,
+    LOCK_READ_RESERVED_OF_ITEM,
+    READ_RESERVED_OF_ITEM,
+    batch_movements_params,
+)
 
 from ..domain.shelf_life_fefo import allocate
 from .logic import build_batches, build_requirement, check_allocation, lot_id, split_lot_id, to_dec
@@ -36,29 +42,31 @@ def _custom_cols() -> str:
 def _batch_rows(item: str, *, lock: bool = True) -> list[dict[str, Any]]:
     # Khoá các lô của mặt hàng (thứ tự name, tránh deadlock) TRƯỚC khi đọc tồn/đã giữ để 2 yêu cầu
     # song song không bán trùng. Mô phỏng (không ghi) không cần khoá.
+    # Tồn tính từ BATCH_MOVEMENTS_OF_ITEM: hỗ trợ cả SLE.batch_no lẫn Serial and Batch Bundle.
     if lock:
         frappe.db.sql(LOCK_BATCHES_OF_ITEM, (item,))
     return frappe.db.sql(
-        f"""select sle.batch_no as batch, sle.warehouse as warehouse,
-                   sum(sle.actual_qty) as on_hand, b.expiry_date as expiry,
+        f"""select mv.batch_no as batch, mv.warehouse as warehouse,
+                   sum(mv.qty) as on_hand, b.expiry_date as expiry,
                    b.manufacturing_date as manufacturing, {_custom_cols()}
-            from `tabStock Ledger Entry` sle join `tabBatch` b on b.name = sle.batch_no
-            where sle.item_code=%s and sle.is_cancelled=0 and b.expiry_date is not null
-            group by sle.batch_no, sle.warehouse
-            having sum(sle.actual_qty) > 0""",  # noqa: S608
-        (item,),
+            from {BATCH_MOVEMENTS_OF_ITEM} join `tabBatch` b on b.name = mv.batch_no
+            where b.expiry_date is not null
+            group by mv.batch_no, mv.warehouse
+            having sum(mv.qty) > 0""",  # noqa: S608
+        batch_movements_params(item),
         as_dict=True,
     )
 
 
-def _reserved(item: str) -> dict[str, Decimal]:
-    rows = frappe.db.sql(
-        f"select lot_id, warehouse, sum(qty) as qty from `tab{RESERVATION}` "  # noqa: S608
-        "where item=%s and status='RESERVED' group by lot_id, warehouse",
-        (item,),
-        as_dict=True,
-    )
-    return {lot_id(r.lot_id, r.warehouse): to_dec(r.qty) for r in rows}
+def _reserved(item: str, *, lock: bool = True) -> dict[str, Decimal]:
+    """Tổng đã giữ theo lô+kho. Đường ghi dùng đọc hiện tại (`FOR UPDATE`, xem vita_core.locking):
+    ảnh chụp REPEATABLE READ có thể đã mở trước khoá Batch và không thấy giữ chỗ vừa commit."""
+    sql = LOCK_READ_RESERVED_OF_ITEM if lock else READ_RESERVED_OF_ITEM
+    out: dict[str, Decimal] = {}
+    for r in frappe.db.sql(sql, (item,), as_dict=True):
+        key = lot_id(r.lot_id, r.warehouse)
+        out[key] = out.get(key, Decimal(0)) + to_dec(r.qty)
+    return out
 
 
 def _on_hand(item: str) -> dict[str, Decimal]:
@@ -76,7 +84,7 @@ def reserve_stock(
     q = to_dec(qty)
     check(MODULE, "create" if write else "read", rbac.Record(owner=frappe.session.user))
     req = build_requirement(delivery_date, requirement)
-    batches = build_batches(_batch_rows(item, lock=write), _reserved(item))
+    batches = build_batches(_batch_rows(item, lock=write), _reserved(item, lock=write))
     assert_invariant(all(b.available >= 0 for b in batches), "reserve.available_non_negative")
     alloc = allocate(batches, req, q)
     taken = check_allocation(alloc, batches, q)

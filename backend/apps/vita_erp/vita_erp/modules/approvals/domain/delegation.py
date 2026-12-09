@@ -8,7 +8,7 @@ from datetime import datetime
 
 from vita_erp.vita_core.errors import ApprovalError
 
-from .engine import Flow, Status, level_done
+from .engine import Flow, Mode, Status, level_done
 
 PENDING_CEO_T5 = "PENDING_CEO_T5"
 
@@ -39,21 +39,38 @@ class AuditEntry:
     via_delegation: bool
 
 
+def _seat_and_level(
+    flow: Flow, actor: str, delegations: Sequence[Delegation], now: datetime
+) -> tuple[str, int] | None:
+    """(ghế, chỉ số cấp) mà `actor` ngồi hoặc được uỷ quyền thay.
+
+    Tuần tự: chỉ cấp hiện tại. Song song: các cấp chưa đủ quorum, cấp đầu tiên khớp (giống
+    `engine.decide`: một người chỉ thoả một cấp).
+    """
+    if actor == flow.requester:
+        return None
+    if flow.mode is Mode.SEQUENTIAL:
+        indices = [flow.current]
+    else:
+        indices = [i for i in range(len(flow.levels)) if not level_done(flow, i)]
+    for i in indices:
+        if actor in flow.levels[i].approvers:
+            return actor, i
+    for i in indices:
+        for d in delegations:
+            if d.delegate == actor and d.active(now) and d.delegator in flow.levels[i].approvers:
+                if d.delegator in flow.approvals[i]:
+                    continue
+                return d.delegator, i
+    return None
+
+
 def find_seat(
     flow: Flow, actor: str, delegations: Sequence[Delegation], now: datetime
 ) -> str | None:
     """Người đang ngồi ghế duyệt hiện tại mà `actor` được phép thay (hoặc chính actor)."""
-    if actor == flow.requester:
-        return None
-    level = flow.levels[flow.current]
-    if actor in level.approvers:
-        return actor
-    for d in delegations:
-        if d.delegate == actor and d.active(now) and d.delegator in level.approvers:
-            if d.delegator in flow.approvals[flow.current]:
-                continue
-            return d.delegator
-    return None
+    found = _seat_and_level(flow, actor, delegations, now)
+    return found[0] if found else None
 
 
 def decide_with_delegation(
@@ -64,24 +81,29 @@ def decide_with_delegation(
     now: datetime,
     prior_actors: frozenset[str] = frozenset(),
 ) -> tuple[Flow, AuditEntry]:
-    """Duyệt tuần tự; actor có thể là người được ủy quyền, mỗi actor chỉ duyệt một lần."""
+    """Duyệt tuần tự/song song; actor có thể là người được ủy quyền, mỗi actor chỉ duyệt một lần."""
     if flow.status is not Status.PENDING:
         raise ApprovalError("flow already finished")
     if actor == flow.requester:
         raise ApprovalError("requester cannot decide own document")
     if actor in prior_actors or any(actor in s for s in flow.approvals):
         raise ApprovalError("actor already acted on this flow (four-eyes)")
-    seat = find_seat(flow, actor, delegations, now)
-    if seat is None:
+    found = _seat_and_level(flow, actor, delegations, now)
+    if found is None:
         raise ApprovalError("actor is not an eligible approver or active delegate")
+    seat, lvl = found
     if seat == flow.requester:
         raise ApprovalError("delegate cannot act for the requester")
     audit = AuditEntry(actor, seat, approve, now, seat != actor)
     if not approve:
         return replace(flow, status=Status.REJECTED), audit
     approvals = list(flow.approvals)
-    approvals[flow.current] = approvals[flow.current] | {seat}
+    approvals[lvl] = approvals[lvl] | {seat}
     nxt = replace(flow, approvals=tuple(approvals))
+    if flow.mode is Mode.PARALLEL:
+        if all(level_done(nxt, i) for i in range(len(flow.levels))):
+            return replace(nxt, status=Status.APPROVED), audit
+        return nxt, audit
     if level_done(nxt, flow.current):
         if flow.current + 1 == len(flow.levels):
             return replace(nxt, status=Status.APPROVED), audit
@@ -96,6 +118,14 @@ class T5State:
     can_execute: bool
 
 
+def _waiting_on_t5(flow: Flow, t5_index: int) -> bool:
+    """Tuần tự: đang ở cấp T5. Song song: mọi cấp khác đã đủ quorum, chỉ còn chờ T5."""
+    if flow.mode is Mode.SEQUENTIAL:
+        return flow.current == t5_index
+    others_done = all(level_done(flow, i) for i in range(len(flow.levels)) if i != t5_index)
+    return others_done and not level_done(flow, t5_index)
+
+
 def t5_state(
     flow: Flow,
     t5_index: int,
@@ -108,6 +138,6 @@ def t5_state(
         return T5State("APPROVED", False, True)
     if flow.status is Status.REJECTED:
         return T5State("REJECTED", False, False)
-    if flow.current == t5_index:
+    if _waiting_on_t5(flow, t5_index):
         return T5State(PENDING_CEO_T5, now > sla_deadline, allow_post_approval)
     return T5State("IN_PROGRESS", False, False)

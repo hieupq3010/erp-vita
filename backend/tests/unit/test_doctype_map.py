@@ -50,3 +50,39 @@ def test_scoped_doctypes_have_department_branch_fields():
         if name in DOCTYPE_MODULE and not d.get("issingle"):
             fields = {f["fieldname"] for f in d["fields"]}
             assert {"department", "branch"} <= fields, name
+
+
+# Vị trí không phải System Manager chỉ qua được kiểm Role của Frappe nếu DocType cấp quyền cho vai
+# trò chuẩn "Employee"; sau đó hook ma trận (deny by default) mới là lớp quyết định thật.
+SYSTEM_MANAGER_ONLY = {"Vita HRM Settings"}
+
+
+def _roles(d: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    return {p["role"]: p for p in d["permissions"]}
+
+
+def test_mapped_doctypes_grant_employee_docperm_so_matrix_hooks_decide():
+    for name, d in _doctypes().items():
+        if name not in DOCTYPE_MODULE or name in SYSTEM_MANAGER_ONLY:
+            continue
+        perms = _roles(d)
+        assert "System Manager" in perms, name
+        emp = perms.get("Employee")
+        assert emp is not None, f"{name} thiếu DocPerm Employee"
+        for ptype in ("read", "write", "create", "delete", "print", "export", "report"):
+            assert emp.get(ptype) == 1, f"{name}/{ptype}"
+        for ptype in ("submit", "cancel"):  # chỉ khi DocType submittable
+            assert emp.get(ptype) == (1 if d.get("is_submittable") else None), f"{name}/{ptype}"
+
+
+def test_settings_and_core_doctypes_stay_system_manager_only():
+    core = {"Vita Module Config", "Vita Position Role Matrix", "Vita ERP Settings"}
+    for name, d in _doctypes().items():
+        if name in core or name in SYSTEM_MANAGER_ONLY:
+            assert set(_roles(d)) == {"System Manager"}, name
+
+
+def test_approval_request_has_pending_approvers_column():
+    fields = {f["fieldname"]: f for f in _doctypes()["Vita Approval Request"]["fields"]}
+    assert fields["pending_approvers"]["fieldtype"] == "Small Text"
+    assert fields["pending_approvers"].get("read_only") == 1

@@ -11,6 +11,7 @@ from vita_erp.vita_core.errors import ApprovalError, NoApproverError
 
 from .delegation import PENDING_CEO_T5, AuditEntry, Delegation, find_seat, t5_state
 from .engine import Flow, Level, Mode, Status
+from .pending import pending_approvers
 
 PENDING = "PENDING"
 APPROVED = "APPROVED"
@@ -200,5 +201,7 @@ def reminder_recipients(flow: Flow) -> list[str]:
     """Người ở cấp hiện tại chưa duyệt (nhận nhắc nhở SLA)."""
     if flow.status is not Status.PENDING:
         return []
+    if flow.mode is Mode.PARALLEL:
+        return sorted(pending_approvers(flow))
     done = flow.approvals[flow.current]
     return sorted(flow.levels[flow.current].approvers - done - {flow.requester})

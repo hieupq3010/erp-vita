@@ -12,10 +12,10 @@ from typing import Any
 
 import frappe  # type: ignore[import-not-found]
 
-from . import canary, matrix_admin, rbac, registry
+from . import approver_queue, canary, matrix_admin, rbac, registry
 from . import metrics as metrics_lib
 from .audit import format_audit
-from .doctype_map import DOCTYPE_MODULE
+from .doctype_map import APPROVAL_REQUEST_DOCTYPE, DOCTYPE_MODULE
 from .errors import (
     InvalidArgumentError,
     ModuleDisabledError,
@@ -92,6 +92,14 @@ def on_matrix_change(doc: Any = None, _method: str | None = None) -> None:
     invalidate_matrix_cache()
 
 
+def on_module_config_trash(doc: Any = None, _method: str | None = None) -> None:
+    """Hook on_trash của Vita Module Config (Frappe gọi (doc, method)).
+
+    Dòng chưa bị xoá khi hook chạy nên không nạp lại cache ở đây: chỉ xoá (ngay và sau commit).
+    """
+    invalidate_module_cache()
+
+
 def write_audit(doctype: str, name: str, action: str, detail: dict[str, Any] | None = None) -> None:
     """Ghi audit dạng Comment (loại Info) trên chứng từ `doctype/name`; cùng giao dịch với thay đổi."""
     frappe.get_doc(
@@ -153,16 +161,17 @@ def _build_matrix() -> rbac.Matrix:
     return {k: tuple(v) for k, v in out.items()}
 
 
-def _current_user() -> rbac.User:
+def _current_user(user_id: str | None = None) -> rbac.User:
     # Vị trí/phòng ban/chi nhánh lấy từ Employee (không dùng Role của Frappe làm Vị trí).
+    uid = user_id or frappe.session.user
     emp = frappe.db.get_value(
         "Employee",
-        {"user_id": frappe.session.user},
+        {"user_id": uid},
         ["designation", "department", "branch"],
         as_dict=True,
     )
     return rbac.User(
-        id=frappe.session.user,
+        id=uid,
         positions=frozenset([emp.designation]) if emp and emp.designation else frozenset(),
         departments=frozenset([emp.department]) if emp and emp.department else frozenset(),
         branches=frozenset([emp.branch]) if emp and emp.branch else frozenset(),
@@ -278,43 +287,106 @@ def metrics() -> dict[str, Any]:
 
 # ---- Hook quyền cho DocType của module (chặn /api/resource, frappe.get_doc, doc_events) ----
 
+_PTYPE_TO_ACTION: dict[str, str] = {
+    "read": "read", "write": "write", "create": "create", "delete": "delete",
+    "submit": "submit", "cancel": "cancel", "print": "print", "export": "export",
+}  # fmt: skip
 
-def has_permission(doc: Any, user: str | None = None, permission_type: str | None = None) -> bool:
+
+def _scopes_for(user: rbac.User, matrix: rbac.Matrix, module: str, action: str) -> set[rbac.Scope]:
+    scopes: set[rbac.Scope] = set()
+    for pos in user.positions:
+        for g in matrix.get(pos, ()):
+            if g.module == module and g.action == action:
+                scopes |= g.scopes
+    return scopes
+
+
+def _pending_approvers_of(doc: Any) -> frozenset[str]:
+    """Người đang chờ duyệt liên quan tới chứng từ: chính phiếu duyệt, hoặc chứng từ được phiếu trỏ tới."""
+    if doc.doctype == APPROVAL_REQUEST_DOCTYPE:
+        return approver_queue.parse_pending(getattr(doc, "pending_approvers", None))
+    name = getattr(doc, "name", None)
+    if not name:
+        return frozenset()
+    texts = frappe.get_all(
+        APPROVAL_REQUEST_DOCTYPE,
+        filters={"ref_doctype": doc.doctype, "ref_name": name},
+        pluck="pending_approvers",
+    )
+    out: set[str] = set()
+    for t in texts:
+        out |= approver_queue.parse_pending(t)
+    return frozenset(out)
+
+
+def has_permission(
+    doc: Any,
+    user: str | None = None,
+    ptype: str | None = None,
+    *,
+    permission_type: str | None = None,
+) -> bool:
+    """Hook has_permission. Frappe v15 gọi `frappe.call(hook, doc=, ptype=, user=)` (lọc kwargs theo
+    chữ ký) nên tham số phải tên `ptype`; `permission_type` giữ lại làm bí danh cũ (ưu tiên `ptype`).
+
+    Chứng từ đang tạo (insert) chưa có `owner` lúc kiểm `create`: coi chủ là người đang kiểm.
+    """
     module = DOCTYPE_MODULE.get(doc.doctype)
     if module is None:
         return True  # Frappe tự quyết; hook chỉ được từ chối thêm
-    if not registry.effective_state(_requested_modules()).get(module, False):
+    requested = _requested_modules()
+    if not registry.effective_state(requested).get(module, False):
         return False
-    action = {"read": "read", "write": "write", "create": "create", "delete": "delete",
-              "submit": "submit", "cancel": "cancel", "print": "print", "export": "export"}.get(permission_type or "read")  # fmt: skip
+    action = _PTYPE_TO_ACTION.get(ptype or permission_type or "read")
     if action is None:
         return False
-    rec = rbac.Record(owner=getattr(doc, "owner", "") or "", department=getattr(doc, "department", None),
-                      branch=getattr(doc, "branch", None))  # fmt: skip
-    return rbac.decide(
-        _current_user(), _load_matrix(), _requested_modules(), module, action, rec
-    ).allowed
+    actor = _current_user(user)
+    matrix = _load_matrix()
+    pending = (
+        _pending_approvers_of(doc)
+        if rbac.Scope.APPROVER_QUEUE in _scopes_for(actor, matrix, module, action)
+        else frozenset[str]()
+    )
+    rec = rbac.Record(
+        owner=getattr(doc, "owner", "") or actor.id,
+        department=getattr(doc, "department", None),
+        branch=getattr(doc, "branch", None),
+        pending_approvers=pending,
+    )
+    return rbac.decide(actor, matrix, requested, module, action, rec).allowed
+
+
+def _queue_condition(doctype: str, user_id: str) -> str:
+    """Điều kiện SQL APPROVER_QUEUE: phiếu duyệt có tên user trong `pending_approvers`, hoặc chứng từ
+    được phiếu duyệt như vậy trỏ tới. Giá trị đi qua frappe.db.escape (có thoát ký tự LIKE)."""
+    pattern = frappe.db.escape(approver_queue.like_pattern(user_id))
+    if doctype == APPROVAL_REQUEST_DOCTYPE:
+        return f"`tab{doctype}`.pending_approvers like {pattern}"
+    # doctype lấy từ bảng DOCTYPE_MODULE, giá trị đã escape
+    return (
+        f"`tab{doctype}`.name in (select ar.ref_name from `tab{APPROVAL_REQUEST_DOCTYPE}` ar "  # noqa: S608
+        f"where ar.ref_doctype = {frappe.db.escape(doctype)} and ar.pending_approvers like {pattern})"
+    )
 
 
 def permission_query_conditions(user: str | None = None, doctype: str | None = None) -> str:
     """Danh sách: module tắt hoặc không có quyền read -> không thấy dòng nào."""
     module = DOCTYPE_MODULE.get(doctype or "")
-    if module is None:
+    if module is None or doctype is None:
         return ""
-    if not registry.effective_state(_requested_modules()).get(module, False):
+    requested = _requested_modules()
+    if not registry.effective_state(requested).get(module, False):
         return "1=0"
-    u = _current_user()
-    d = rbac.decide(u, _load_matrix(), _requested_modules(), module, "read")
+    u = _current_user(user)
+    matrix = _load_matrix()
+    d = rbac.decide(u, matrix, requested, module, "read")
     if not d.allowed:
         return "1=0"
-    scopes: set[rbac.Scope] = set()
-    for pos in u.positions:
-        for g in _load_matrix().get(pos, ()):
-            if g.module == module and g.action == "read":
-                scopes |= g.scopes
+    scopes = _scopes_for(u, matrix, module, "read")
     if rbac.Scope.COMPANY_ALL in scopes:
         return ""
-    conds = []
+    conds: list[str] = []
     if rbac.Scope.OWN_ONLY in scopes:
         conds.append(f"`tab{doctype}`.owner = {frappe.db.escape(u.id)}")
     if rbac.Scope.DEPARTMENT in scopes and u.departments:
@@ -325,6 +397,8 @@ def permission_query_conditions(user: str | None = None, doctype: str | None = N
         conds.append(
             f"`tab{doctype}`.branch in ({', '.join(frappe.db.escape(x) for x in u.branches)})"
         )
+    if rbac.Scope.APPROVER_QUEUE in scopes:
+        conds.append(_queue_condition(doctype, u.id))
     return "(" + " or ".join(conds) + ")" if conds else "1=0"
 
 

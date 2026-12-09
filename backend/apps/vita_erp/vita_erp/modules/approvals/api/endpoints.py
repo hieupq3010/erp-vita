@@ -22,8 +22,15 @@ def _levels(levels: Any) -> list[Any]:
 @frappe.whitelist()
 @module_guard(MOD)
 def submit_for_approval(
-    ref_doctype: str, ref_name: str, amount: str, levels: Any, sla_hours: int = 48
+    ref_doctype: str,
+    ref_name: str,
+    amount: str,
+    levels: Any,
+    sla_hours: int = 48,
+    mode: str | None = None,
 ) -> dict[str, Any]:
+    """`levels`: [["Direct Manager"], {"approvers": ["A", "B"], "quorum": 2}, ...] (quorum tuỳ chọn,
+    mặc định 1). `mode`: SEQUENTIAL (mặc định) hoặc PARALLEL."""
     check(MOD, "create")
     name = svc.submit(
         ref_doctype,
@@ -32,6 +39,7 @@ def submit_for_approval(
         frappe.session.user,
         _levels(levels),
         int(sla_hours),
+        mode,
     )
     return {"name": name}
 

@@ -30,7 +30,7 @@ after_request = ["vita_erp.vita_core.request_context.after_request"]
 doc_events = {
     "Vita Module Config": {
         "on_update": "vita_erp.vita_core.frappe_api.on_module_config_change",
-        "on_trash": "vita_erp.vita_core.frappe_api.warm_module_cache",
+        "on_trash": "vita_erp.vita_core.frappe_api.on_module_config_trash",
     },
     # Sửa ma trận quyền trên Desk cũng làm mới cache ma trận
     "Vita Position Role Matrix": {
@@ -49,6 +49,14 @@ doc_events = {
         "on_cancel": "vita_erp.modules.inventory.services.reservation_hooks.on_document_cancel",
     },
 }
+
+# Hook riêng của Vita: nhận kết quả phiếu duyệt (APPROVED/REJECTED/CANCELLED). Module sở hữu chứng
+# từ đăng ký handler(ref_doctype, ref_name, status, request_name); approvals không import chéo.
+vita_approval_handlers = [
+    "vita_erp.modules.purchase.services.approval_handler.on_approval_result",
+    "vita_erp.modules.sales.services.approval_handler.on_approval_result",
+    "vita_erp.modules.hrm.services.approval_handler.on_approval_result",
+]
 
 # Custom Field trên Sales Order/Batch (idempotent)
 after_install = ["vita_erp.setup.custom_fields.ensure_custom_fields"]

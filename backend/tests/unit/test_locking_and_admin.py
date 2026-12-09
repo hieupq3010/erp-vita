@@ -49,28 +49,83 @@ def _first_is_lock(calls: list[tuple[str, Any]]) -> bool:
     return calls[0][0] == " ".join(locking.LOCK_BATCHES_OF_ITEM.split())
 
 
+def _kinds(calls: list[tuple[str, Any]]) -> list[str]:
+    out: list[str] = []
+    for sql, _ in calls:
+        if sql == " ".join(locking.LOCK_BATCHES_OF_ITEM.split()):
+            out.append("lock_batches")
+        elif sql == " ".join(locking.LOCK_READ_RESERVED_OF_ITEM.split()):
+            out.append("reserved_for_update")
+        elif sql == " ".join(locking.READ_RESERVED_OF_ITEM.split()):
+            out.append("reserved_plain")
+        elif "tabStock Ledger Entry" in sql:
+            out.append("on_hand")
+        else:
+            out.append("other")
+    return out
+
+
 def test_reservation_service_locks_batches_before_reading_availability(fake_frappe: Any) -> None:
     from vita_erp.modules.inventory.services import reservation_service as rsv
 
-    fake_frappe.db.sql_results = [[], []]  # lock, rồi đọc tồn
-    assert rsv.simulate("ITEM", "WH", D(1)).shortage == D(1)
+    rsv.reserve("ITEM", "WH", D(1), "SO-0")  # đường ghi: khoá Batch, rồi đọc tồn, rồi đọc giữ chỗ
     calls = fake_frappe.db.sql_calls
-    assert _first_is_lock(calls) and calls[0][1] == ("ITEM",)
-    assert "sum(sle.actual_qty)" in calls[1][0] and "order by b.name" in calls[1][0]
+    assert calls[0] == (" ".join(locking.LOCK_BATCHES_OF_ITEM.split()), ("ITEM",))
+    assert _kinds(calls[:3]) == ["lock_batches", "on_hand", "reserved_for_update"]
+    assert "order by b.name" in calls[1][0]
     assert "for update" not in calls[1][0]  # không khoá dòng Stock Ledger Entry
-    assert [c[0].endswith("for update") for c in calls] == [True, False]
 
 
-def test_reservation_reserve_takes_lock_in_every_availability_read(fake_frappe: Any) -> None:
+def test_reservation_simulate_does_not_lock(fake_frappe: Any) -> None:
+    from vita_erp.modules.inventory.services import reservation_service as rsv
+
+    assert rsv.simulate("ITEM", "WH", D(1)).shortage == D(1)
+    assert _kinds(fake_frappe.db.sql_calls) == ["on_hand", "reserved_plain"]
+
+
+def test_reservation_reserve_reads_reservations_with_current_read_after_lock(
+    fake_frappe: Any,
+) -> None:
+    """Giữ chỗ thấy dòng đã giữ bằng `FOR UPDATE` (đọc hiện tại), cả lần đọc kiểm bất biến."""
     from vita_erp.modules.inventory.services import reservation_service as rsv
 
     lot = type("R", (), {"lot_id": "B1", "expiry": None, "qty": D(5)})()
-    fake_frappe.db.sql_results = [[], [lot], [], [lot]]
+    taken = type("R", (), {"lot_id": "B1", "warehouse": "WH", "qty": D(2)})()
+    other_wh = type("R", (), {"lot_id": "B1", "warehouse": "WH2", "qty": D(4)})()
+    # lần 1: không ai giữ; lần 2 (kiểm bất biến): thấy dòng 2 vừa ghi; giữ chỗ kho khác không tính
+    fake_frappe.db.sql_results = [[], [lot], [other_wh], [], [lot], [taken, other_wh]]
     res = rsv.reserve("ITEM", "WH", D(2), "SO-1")
     assert res.shortage == D(0)
-    kinds = ["lock" if c[0].endswith("for update") else "read" for c in fake_frappe.db.sql_calls]
-    assert kinds == ["lock", "read", "lock", "read"]  # đọc đầu và đọc kiểm bất biến đều sau khoá
+    assert _kinds(fake_frappe.db.sql_calls) == [
+        "lock_batches", "on_hand", "reserved_for_update",
+        "lock_batches", "on_hand", "reserved_for_update",
+    ]  # fmt: skip
     assert fake_frappe.store["Vita Stock Reservation"]  # đã ghi dòng giữ chỗ
+
+
+def test_reservation_on_hand_query_covers_serial_and_batch_bundle(fake_frappe: Any) -> None:
+    from vita_erp.modules.inventory.services import reservation_service as rsv
+
+    rsv.simulate("ITEM", "WH", D(1))
+    sql, params = fake_frappe.db.sql_calls[0]
+    assert "tabSerial and Batch Entry" in sql and "union all" in sql
+    # item ở 2 nhánh UNION, rồi Batch.item, kho, ngày hôm nay (loại lô hết hạn)
+    assert params[:4] == ("ITEM", "ITEM", "ITEM", "WH")
+    assert len(params) == 5 and "expiry_date >= %s" in sql
+
+
+def test_movement_subquery_shape() -> None:
+    sql = locking.BATCH_MOVEMENTS_OF_ITEM
+    assert sql.count("%s") == 2 and locking.batch_movements_params("I") == ("I", "I")
+    branch_direct, branch_bundle = sql.split(" union all ")
+    assert "sbe" not in branch_direct and "sle.actual_qty" in branch_direct
+    assert "sbe.parent = sle.serial_and_batch_bundle" in branch_bundle
+    assert "ifnull(sle.batch_no, '') = ''" in branch_bundle  # không đếm trùng dòng có cả hai
+    assert "is_cancelled = 0" in branch_direct and "is_cancelled = 0" in branch_bundle
+    assert locking.LOCK_READ_RESERVED_OF_ITEM.endswith("order by name for update")
+    assert (
+        locking.READ_RESERVED_OF_ITEM == locking.LOCK_READ_RESERVED_OF_ITEM[: -len(" for update")]
+    )
 
 
 def test_release_and_consume_lock_rows_in_name_order(fake_frappe: Any) -> None:
@@ -97,13 +152,14 @@ def test_tender_stock_locks_item_batches_first_and_simulate_does_not(
     out = ss.reserve_stock("ITEM", "1", "2027-01-01", write=False)
     assert out["simulated"] is True
     assert all(not c[0].endswith("for update") for c in fake_frappe.db.sql_calls)
+    assert _kinds(fake_frappe.db.sql_calls) == ["on_hand", "reserved_plain"]
 
     fake_frappe.db.sql_calls.clear()
-    fake_frappe.db.sql_results = [[], [], [], []]
     ss.reserve_stock("ITEM", "1", "2027-01-01", write=True)
     calls = fake_frappe.db.sql_calls
     assert calls[0][0] == " ".join(locking.LOCK_BATCHES_OF_ITEM.split())  # khoá trước mọi đọc tồn
-    assert "stock ledger entry" in calls[1][0].lower()
+    assert _kinds(calls[:3]) == ["lock_batches", "on_hand", "reserved_for_update"]
+    assert "tabSerial and Batch Entry" in calls[1][0] and calls[1][1] == ("ITEM", "ITEM")
 
 
 # ---------------- matrix_admin thuần ----------------

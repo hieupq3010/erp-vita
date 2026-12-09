@@ -29,13 +29,16 @@ def largest_remainder(total: Decimal, weights: Sequence[Decimal], places: int = 
     if not total.is_finite():
         raise ValueError("total must be finite")
     sign = -1 if total < 0 else 1
-    scaled = total.scaleb(places)
+    # precision đủ rộng cho mọi chữ số, để scaleb không làm tròn theo context mặc định
+    digits = max([len(total.as_tuple().digits), *(len(w.as_tuple().digits) for w in weights)])
+    wide = Context(prec=max(28, digits + abs(places) + 4))
+    scaled = total.scaleb(places, context=wide)
     if scaled != scaled.to_integral_value():
         raise ValueError("total has more decimals than places")
-    target = abs(total)
+    target = total.copy_abs()  # abs() sẽ làm tròn theo context mặc định (28 chữ số)
     # số nguyên thuần: không phụ thuộc precision của Decimal
-    units = int(target.scaleb(places))
-    wi = [int(w.scaleb(places)) for w in weights]
+    units = int(target.scaleb(places, context=wide))
+    wi = [int(w.scaleb(places, context=wide)) for w in weights]
     wsum = sum(wi)
     base = [units * w // wsum for w in wi]
     rem = [units * w % wsum for w in wi]

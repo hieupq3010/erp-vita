@@ -9,9 +9,12 @@ test('khách chưa đăng nhập vào /vita/ bị chuyển về trang đăng nh�
   expect(page.url()).toContain('redirect-to')
 })
 
-test('/api/vita/health trả 200 JSON với db true', async ({ request }) => {
-  const res = await request.get('/api/vita/health')
-  expect(res.status()).toBe(200)
-  const body = (await res.json()) as { db?: boolean; message?: { db?: boolean } }
-  expect(body.db ?? body.message?.db).toBe(true)
-})
+// health là whitelisted allow_guest: khách chỉ nhận { status }, chi tiết (db, redis...) dành cho người đã đăng nhập.
+for (const path of ['/api/method/vita_erp.vita_core.frappe_api.health', '/api/vita/health']) {
+  test(`${path} trả 200 JSON với status ok hoặc degraded`, async ({ request }) => {
+    const res = await request.get(path)
+    expect(res.status()).toBe(200)
+    const body = (await res.json()) as { status?: string; message?: { status?: string } }
+    expect(['ok', 'degraded']).toContain(body.status ?? body.message?.status)
+  })
+}

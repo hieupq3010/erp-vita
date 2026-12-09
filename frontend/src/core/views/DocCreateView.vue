@@ -23,6 +23,8 @@ const submitting = ref(false)
 const serverError = ref<string | null>(null)
 const forbidden = ref<string | null>(null)
 const items = ref<{ value: string; label: string }[]>([])
+const choices = reactive<Record<string, { value: string; label: string }[]>>({})
+const preview = ref<string[] | null>(null)
 
 const create = computed(() => props.config.create)
 const threshold = computed(() => session.data?.settings?.['purchase_approval_threshold'] ?? null)
@@ -39,6 +41,15 @@ watch(
     errors.value = {}
     lineProblem.value = null
     serverError.value = null
+    preview.value = null
+    for (const f of create.value?.fields ?? []) {
+      const from = f.optionsFrom
+      if (from) {
+        void listDocs<Record<string, string>>(from.doctype)
+          .then((r) => (choices[f.key] = r.map((x) => ({ value: String(x[from.value] ?? ''), label: String(x[from.label] ?? x[from.value] ?? '') }))))
+          .catch(() => (choices[f.key] = []))
+      }
+    }
     const lc = create.value?.lines
     if (lc) {
       void listDocs<{ item_code: string; item_name: string }>(lc.itemDoctype)
@@ -67,6 +78,32 @@ function validate(): boolean {
   errors.value = e
   lineProblem.value = c.lines ? linesError(lines.value) : null
   return Object.keys(e).length === 0 && lineProblem.value === null
+}
+
+function optionsOf(f: FormField): readonly { value: string; label: string }[] {
+  return f.options ?? choices[f.key] ?? []
+}
+
+async function simulate(): Promise<void> {
+  const c = create.value
+  const sim = c?.simulate
+  if (!c || !sim || !validate()) {
+    await nextTick()
+    document.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus()
+    return
+  }
+  submitting.value = true
+  serverError.value = null
+  preview.value = null
+  try {
+    const res = await callMethod<Record<string, unknown>>(methodPath(props.config.module, sim.method), (sim.buildArgs ?? c.buildArgs)(form, lines.value, taxInclusive.value))
+    preview.value = sim.format(res)
+  } catch (e) {
+    if (isForbidden(e)) forbidden.value = e.code
+    else serverError.value = describeError(e, 'Không mô phỏng được.')
+  } finally {
+    submitting.value = false
+  }
 }
 
 async function submit(): Promise<void> {
@@ -100,7 +137,30 @@ async function submit(): Promise<void> {
       <div class="form-grid">
         <div v-for="f in create.fields" :key="f.key" class="field">
           <label :for="`${uid}-${f.key}`">{{ f.label }}<span v-if="f.required" aria-hidden="true"> *</span></label>
+          <select
+            v-if="f.type === 'select'"
+            :id="`${uid}-${f.key}`"
+            v-model="form[f.key]"
+            :aria-invalid="errors[f.key] !== undefined"
+            :name="f.key"
+            :data-field="f.key"
+            v-bind="inputAttrs(f)"
+          >
+            <option value="">Chọn…</option>
+            <option v-for="o in optionsOf(f)" :key="o.value" :value="o.value">{{ o.label }}</option>
+          </select>
           <input
+            v-else-if="f.type === 'check'"
+            :id="`${uid}-${f.key}`"
+            type="checkbox"
+            class="check-box"
+            :checked="form[f.key] === '1'"
+            :name="f.key"
+            :data-field="f.key"
+            @change="form[f.key] = ($event.target as HTMLInputElement).checked ? '1' : ''"
+          />
+          <input
+            v-else
             :id="`${uid}-${f.key}`"
             v-model="form[f.key]"
             :type="f.type === 'date' ? 'date' : 'text'"
@@ -129,8 +189,12 @@ async function submit(): Promise<void> {
       </template>
       <p v-for="(n, i) in notices" :key="i" class="notice" role="note" data-testid="create-note">{{ n }}</p>
 
+      <div v-if="preview" class="notice" role="status" data-testid="simulate-result">
+        <p v-for="(t, i) in preview" :key="i">{{ t }}</p>
+      </div>
       <div class="form-actions">
-        <button type="submit" class="btn primary" :disabled="submitting" data-testid="save-btn">Lưu nháp</button>
+        <button v-if="create.simulate" type="button" class="btn" :disabled="submitting" data-testid="simulate-btn" @click="simulate">Xem trước (không ghi dữ liệu)</button>
+        <button type="submit" class="btn primary" :disabled="submitting" data-testid="save-btn">{{ create.submitLabel ?? 'Lưu nháp' }}</button>
         <router-link :to="config.basePath" class="btn">Huỷ</router-link>
       </div>
     </form>

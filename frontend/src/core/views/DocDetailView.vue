@@ -47,7 +47,13 @@ const status = computed(() => String(doc.value?.['status'] ?? ''))
 const threshold = computed(() => session.data?.settings?.['purchase_approval_threshold'] ?? null)
 const flow = computed(() => (approval.value ? parseFlow(approval.value['flow_json']) : null))
 const flags = computed(() => approvalFlags(flow.value, String(approval.value?.['status'] ?? ''), user.value))
-const lineRows = computed(() => (props.config.lines && doc.value ? parseLinesJson(doc.value[props.config.lines.jsonField]) : []))
+const lineRows = computed(() => {
+  const lc = props.config.lines
+  if (!lc || !doc.value) return []
+  const parsed = parseLinesJson(doc.value[lc.jsonField])
+  return lc.fromServer ? parsed.map(lc.fromServer) : parsed
+})
+const title = computed(() => String(doc.value?.[props.config.titleKey ?? 'title'] ?? doc.value?.['customer'] ?? doc.value?.['name'] ?? ''))
 const taxInclusive = computed(() => Number(doc.value?.['tax_inclusive'] ?? 0) === 1)
 
 const actions = computed<ActionDef[]>(() => {
@@ -76,6 +82,7 @@ const tabs = computed(() => {
   const t = [{ id: 'info', label: 'Thông tin' }]
   if (props.config.lines) t.push({ id: 'lines', label: 'Dòng hàng' })
   if (props.config.showStock) t.push({ id: 'stock', label: 'Tồn kho và giữ chỗ' })
+  for (const x of props.config.tables ?? []) t.push({ id: x.id, label: x.label })
   return t
 })
 const timeline = computed<ChatterEntry[]>(() => {
@@ -121,7 +128,7 @@ async function load(): Promise<void> {
       ? await Promise.all([listDocs<Doc>('Bin').catch(() => []), listDocs<Doc>('Vita Stock Reservation', { reserved_for: name.value }).catch(() => [])])
       : [[], []]
     if (mine !== seq) return
-    doc.value = d
+    doc.value = props.config.derive ? { ...d, ...props.config.derive(d) } : d
     approval.value = a
     comments.value = [...c].sort((x, y) => Number(x['seq'] ?? 0) - Number(y['seq'] ?? 0))
     bins.value = b
@@ -155,7 +162,8 @@ async function exec(a: ActionDef): Promise<void> {
   actionError.value = null
   toast.value = ''
   try {
-    await callMethod(methodPath(a.module ?? props.config.module, a.method), { name: target })
+    const args = a.args && doc.value ? a.args(doc.value) : { name: target }
+    await callMethod(methodPath(a.module ?? props.config.module, a.method), args)
     toast.value = a.successMessage ?? 'Đã thực hiện'
     await load()
   } catch (e) {
@@ -177,7 +185,7 @@ async function exec(a: ActionDef): Promise<void> {
   <DocumentDetailShell
     v-else-if="doc"
     v-model:active-tab="tab"
-    :title="String(doc['title'] ?? doc['customer'] ?? doc['name'])"
+    :title="title"
     :subtitle="String(doc['name'])"
     :status="status"
     :back-to="config.basePath"
@@ -223,11 +231,11 @@ async function exec(a: ActionDef): Promise<void> {
     </template>
     <template #tab-stock>
       <h2 class="visually-hidden">Tồn kho và giữ chỗ</h2>
-      <table class="data-table" data-testid="stock-table">
+      <table class="stack-table" data-testid="stock-table">
         <thead><tr><th scope="col">Mặt hàng</th><th scope="col" class="num">Tồn thực</th><th scope="col" class="num">Đang giữ chỗ</th><th scope="col" class="num">Khả dụng</th></tr></thead>
         <tbody>
           <tr v-for="s in stockRows" :key="s.item" :data-testid="`stock-${s.item}`" :data-available="s.available">
-            <td>{{ s.label }}</td><td class="num">{{ s.actual }}</td><td class="num">{{ s.reserved }}</td><td class="num">{{ s.available }}</td>
+            <td data-label="Mặt hàng">{{ s.label }}</td><td class="num" data-label="Tồn thực">{{ s.actual }}</td><td class="num" data-label="Đang giữ chỗ">{{ s.reserved }}</td><td class="num" data-label="Khả dụng">{{ s.available }}</td>
           </tr>
         </tbody>
       </table>
@@ -238,6 +246,18 @@ async function exec(a: ActionDef): Promise<void> {
           {{ r['name'] }}: {{ r['item'] }} x {{ r['qty'] }} <StatusBadge :status="String(r['status'])" />
         </li>
       </ul>
+    </template>
+    <template v-for="x in config.tables ?? []" :key="x.id" #[`tab-${x.id}`]>
+      <h2 class="visually-hidden">{{ x.label }}</h2>
+      <p v-if="x.rows(doc).length === 0" class="hint" :data-testid="`${x.id}-empty`">{{ x.emptyText }}</p>
+      <table v-else class="stack-table" :data-testid="`${x.id}-table`">
+        <thead><tr><th v-for="c in x.columns" :key="c.key" scope="col" :class="{ num: c.format === 'money' || c.format === 'number' }">{{ c.label }}</th></tr></thead>
+        <tbody>
+          <tr v-for="(r, i) in x.rows(doc)" :key="i" :data-testid="`${x.id}-row`">
+            <td v-for="c in x.columns" :key="c.key" :data-label="c.label" :class="{ num: c.format === 'money' || c.format === 'number' }"><CellValue :column="c" :row="r" /></td>
+          </tr>
+        </tbody>
+      </table>
     </template>
     <template #side><ChatterSidebar :entries="timeline" /></template>
   </DocumentDetailShell>

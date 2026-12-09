@@ -22,6 +22,8 @@ export interface ActionDef {
   readonly successMessage?: string
   /** Phương thức whitelisted ở backend (hậu tố sau `vita_erp.modules.<mod>.api.`). */
   readonly method?: string
+  /** Tham số gọi phương thức; mặc định `{ name }`. Dùng khi backend nhận khoá khác (reserved_for, approve...). */
+  readonly args?: (doc: Readonly<Record<string, unknown>>) => Record<string, unknown>
 }
 
 export function allowedActions(

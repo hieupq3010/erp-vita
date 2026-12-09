@@ -224,6 +224,17 @@ def _finalize(req: Any, row: Any, action: str) -> str:
     return status
 
 
+def finalize_from_approval(name: str, approved: bool) -> str:
+    """Kết quả từ phiếu duyệt chung (hook vita_approval_handlers): chỉ đơn đang Pending Approval;
+    khoá dòng quỹ trước, chuyển quỹ giữ chỗ -> đã dùng (duyệt) hoặc hoàn (từ chối). Idempotent."""
+    status = frappe.db.get_value(REQUEST_DT, name, "status")
+    if status != "Pending Approval":  # đã xử lý, hoặc phiếu duyệt trỏ tới đơn không có
+        return str(status or "")
+    req = frappe.get_doc(REQUEST_DT, name)
+    row = balance_row(req.employee, leave_year(req.from_date, req.to_date), lock=True, create=False)
+    return _finalize(req, row, "approve" if approved else "reject")
+
+
 def decide_leave(name: str, approve: Any) -> dict[str, Any]:
     req = frappe.get_doc(REQUEST_DT, name)
     rec = rbac.Record(owner=req.owner, department=req.department, branch=req.branch)

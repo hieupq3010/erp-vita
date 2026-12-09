@@ -38,7 +38,8 @@ async function load(): Promise<void> {
     } else {
       data = await listDocs<Row>(src.doctype ?? props.config.doctype, src.mineField ? { [src.mineField]: session.data?.user ?? '' } : {})
     }
-    if (mine === seq) rows.value = data
+    const derive = props.config.derive
+    if (mine === seq) rows.value = derive ? data.map((r) => ({ ...r, ...derive(r) })) : data
   } catch (e) {
     if (mine !== seq) return
     if (isForbidden(e)) forbidden.value = e.code

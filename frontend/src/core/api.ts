@@ -1,6 +1,6 @@
 import type { Bootstrap } from './access'
 import { ApiError, extractCode } from './apiError'
-import { MODULES_KEY, USER_KEY } from './mock/keys'
+import { USER_KEY } from './mock/keys'
 import { csrfFrom, newRequestId } from './requestId'
 
 /** Mock chỉ dùng khi dev/E2E (VITE_MOCK=1). Quyết định thật luôn ở server. */
@@ -66,13 +66,6 @@ export async function getDoc<T>(doctype: string, name: string): Promise<T> {
   const res = await fetch(`/api/resource/${encodeURIComponent(doctype)}/${encodeURIComponent(name)}`, { headers: baseHeaders(), credentials: 'same-origin' })
   if (!res.ok) return failFrom(res)
   return ((await res.json()) as { data: T }).data
-}
-
-export function mockSetModule(module: string, enabled: boolean): void {
-  if (!MOCK) throw new Error('mockSetModule only available in mock mode')
-  const raw = localStorage.getItem(MODULES_KEY)
-  const cur = raw ? (JSON.parse(raw) as Record<string, boolean>) : {}
-  localStorage.setItem(MODULES_KEY, JSON.stringify({ ...cur, [module]: enabled }))
 }
 
 export function mockSetUser(user: string): void {
