@@ -7,6 +7,7 @@ import type {
   ChatMessage,
   Conflict,
   CreateEventResult,
+  EventReminder,
   FinalizeResult,
   MeetingDetail,
   MeetingRole,
@@ -68,6 +69,14 @@ export function listEvents(start: string, end: string): Promise<CalendarEvent[]>
   return callMethod<CalendarEvent[]>(p('list_events'), { start, end })
 }
 
+export function freeBusy(users: string[], start: string, end: string): Promise<Record<string, { start: string; end: string }[]>> {
+  return callMethod(p('free_busy'), { users, start, end })
+}
+
+export function myReminders(): Promise<EventReminder[]> {
+  return callMethod<EventReminder[]>(p('my_reminders'), {})
+}
+
 export function checkConflicts(startsAt: string, endsAt: string, attendees: string[], room = ''): Promise<Conflict[]> {
   return callMethod<Conflict[]>(p('check_conflicts'), { starts_at: startsAt, ends_at: endsAt, attendees, room })
 }
@@ -76,9 +85,12 @@ export function createEvent(
   title: string,
   startsAt: string,
   endsAt: string,
-  opts: { visibility: 'PRIVATE' | 'PUBLIC'; attendees: string[]; room: string; force: boolean; kind?: string },
+  opts: { visibility: 'PRIVATE' | 'PUBLIC'; attendees: string[]; room: string; force: boolean; kind?: string; recurrence?: string; recurUntil?: string; remindMinutes?: number },
 ): Promise<CreateEventResult> {
   return callMethod<CreateEventResult>(p('create_event'), {
+    recurrence: opts.recurrence ?? 'NONE',
+    recur_until: opts.recurUntil ?? '',
+    remind_minutes: opts.remindMinutes ?? 15,
     kind: opts.kind ?? 'MEETING',
     title,
     starts_at: startsAt,

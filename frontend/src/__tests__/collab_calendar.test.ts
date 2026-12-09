@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { eventsOnDay, filterEvents, isoDate, monthGrid, placeDay, rangeFor, shiftAnchor, weekDays, weekStart } from '../modules/collab/calendarGrid'
+import { busyBars, eventsOnDay, filterEvents, isoDate, monthGrid, placeDay, rangeFor, shiftAnchor, weekDays, weekStart } from '../modules/collab/calendarGrid'
 import type { CalendarEvent } from '../modules/collab/types'
 
 const ev = (id: string, start: string, end: string, over: Partial<CalendarEvent> = {}): CalendarEvent => ({ id, title: id, start, end, busy_only: false, ...over })
@@ -55,5 +55,15 @@ describe('lưới lịch', () => {
     const p = placeDay([ev('n', '2026-12-09T22:00', '2026-12-10T02:00')], '2026-12-10')
     expect(p[0]?.top).toBe(0)
     expect(p[0]?.height).toBe(120)
+  })
+})
+
+describe('dải rảnh/bận', () => {
+  it('tính phần trăm trong cửa sổ 07-19 và kẹp qua đêm', () => {
+    const bars = busyBars([{ start: '2026-12-09T08:00:00', end: '2026-12-09T09:00:00' }, { start: '2026-12-08T22:00:00', end: '2026-12-09T07:30:00' }], '2026-12-09', 7, 19)
+    expect(bars).toEqual([{ left: (60 * 100) / 720, width: (60 * 100) / 720 }, { left: 0, width: (30 * 100) / 720 }])
+  })
+  it('bỏ khoảng ngoài ngày', () => {
+    expect(busyBars([{ start: '2026-12-10T08:00:00', end: '2026-12-10T09:00:00' }], '2026-12-09', 7, 19)).toEqual([])
   })
 })

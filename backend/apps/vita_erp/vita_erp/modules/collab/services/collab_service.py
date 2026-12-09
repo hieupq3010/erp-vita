@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 import json
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from typing import Any
 
 import frappe  # type: ignore[import-not-found]
@@ -219,12 +219,18 @@ def get_meeting(name: str) -> dict[str, Any]:
     doc = _get(MEETING, name)
     check(MODULE, "read", _meeting_record(doc))
     state = _jload(doc.action_items_json, {"items": [], "created": {}})
+    created = state.get("created", {})
+    # Đồng bộ ngược trạng thái việc đã sinh (hoàn thành ở module Dự án -> hiện ở tab Theo dõi kết luận).
+    statuses = ports.work_item_port(requested_modules()).work_item_statuses(list(created.values()))
+    task_status = {i: statuses[ref] for i, ref in created.items() if ref in statuses}
+    done_items = {i for i, s in task_status.items() if s == "Completed"}
     return {
+        "task_status": task_status, "done_items": sorted(done_items),
         "name": doc.name, "title": doc.title, "organizer": doc.organizer, "status": doc.status,
         "starts_at": str(doc.starts_at), "ends_at": str(doc.ends_at), "room": doc.room,
         "participants": _jload(doc.participants_json, {}), "agenda": _jload(doc.agenda_json, []),
         "minutes": doc.minutes or "", "action_items": state.get("items", []), "created": state.get("created", {}),
-        "overdue": list(mt.overdue_conclusions(_action_items(state), frozenset(), date.today())),
+        "overdue": list(mt.overdue_conclusions(_action_items(state), frozenset(done_items), date.today())),
     }  # fmt: skip
 
 
@@ -248,7 +254,36 @@ def _event_of(r: dict[str, Any]) -> cal.Event:
 
 
 _EV_FIELDS = ["name", "title", "organizer", "starts_at", "ends_at", "visibility", "attendees_json",
-              "room", "status", "kind"]  # fmt: skip
+              "room", "status", "kind", "recurrence", "recur_until", "remind_minutes"]  # fmt: skip
+
+
+def _as_date(v: Any) -> date | None:
+    if not v:
+        return None
+    return v if isinstance(v, date) and not isinstance(v, datetime) else date.fromisoformat(str(v)[:10])
+
+
+def _occurrences(rows: list[dict[str, Any]], lo: datetime, hi: datetime) -> list[tuple[dict[str, Any], datetime, datetime]]:
+    """Mở rộng sự kiện lặp thành từng lần trong [lo, hi); bỏ sự kiện đã hủy."""
+    out: list[tuple[dict[str, Any], datetime, datetime]] = []
+    for r in rows:
+        if r.get("status") == "CANCELLED":
+            continue
+        for s, e in cal.expand_occurrences(
+            r["starts_at"], r["ends_at"], r.get("recurrence") or "NONE", _as_date(r.get("recur_until")), lo, hi
+        ):
+            out.append((r, s, e))
+    return out
+
+
+def _rows_in(lo: datetime, hi: datetime) -> list[dict[str, Any]]:
+    """Sự kiện đơn giao [lo, hi) cộng sự kiện lặp bắt đầu trước hi (mở rộng ở bước sau)."""
+    single = frappe.get_all(EVENT, filters={"starts_at": ["<", hi], "ends_at": [">", lo]},
+                            fields=_EV_FIELDS, limit_page_length=1000)  # fmt: skip
+    repeating = frappe.get_all(EVENT, filters={"starts_at": ["<", hi], "recurrence": ["in", ["DAILY", "WEEKLY", "MONTHLY"]]},
+                               fields=_EV_FIELDS, limit_page_length=500)  # fmt: skip
+    seen = {r["name"] for r in single}
+    return [*single, *(r for r in repeating if r["name"] not in seen)]
 
 
 def _events_between(start: datetime, end: datetime) -> list[cal.Event]:
@@ -260,22 +295,56 @@ def _events_between(start: datetime, end: datetime) -> list[cal.Event]:
 def list_events(start: str, end: str) -> list[dict[str, Any]]:
     check(MODULE, "read")
     lo, hi = datetime.fromisoformat(start), datetime.fromisoformat(end)
-    rows = frappe.get_all(EVENT, filters={"starts_at": ["<", hi], "ends_at": [">", lo]},
-                          fields=_EV_FIELDS, limit_page_length=1000)  # fmt: skip
-    meta = {r["name"]: r for r in rows}
     me = frappe.session.user
     out: list[dict[str, Any]] = []
-    for v in cal.visible_events([_event_of(r) for r in rows], me):
-        r = meta[v.id]
+    for r, s, e in _occurrences(_rows_in(lo, hi), lo, hi):
+        ev = _event_of(r)
+        busy = not cal.can_see_details(ev, me)
         mine = me == r["organizer"] or me in _jload(r.get("attendees_json"), [])
+        rec = r.get("recurrence") or "NONE"
         out.append({
-            "id": v.id, "title": v.title, "start": v.start.isoformat(), "end": v.end.isoformat(),
-            "busy_only": v.busy_only, "mine": mine,
-            # Người ngoài phạm vi chỉ thấy "Bận": ẩn loại và phòng.
-            "kind": "BUSY" if v.busy_only else (r.get("kind") or "MEETING"),
-            "room": "" if v.busy_only else (r.get("room") or ""),
+            "id": r["name"] if s == r["starts_at"] else f"{r['name']}#{s.date().isoformat()}",
+            "title": "Bận" if busy else r["title"], "start": s.isoformat(), "end": e.isoformat(),
+            "busy_only": busy, "mine": mine,
+            # Người ngoài phạm vi chỉ thấy "Bận": ẩn loại, phòng, kiểu lặp.
+            "kind": "BUSY" if busy else (r.get("kind") or "MEETING"),
+            "room": "" if busy else (r.get("room") or ""),
+            "recurrence": "NONE" if busy else rec,
         })  # fmt: skip
+    out.sort(key=lambda x: (x["start"], x["id"]))
     return out
+
+
+def free_busy(users: list[str], start: str, end: str) -> dict[str, list[dict[str, str]]]:
+    """Dải bận theo từng người trong [start, end): chỉ giờ, không lộ tiêu đề; người tạo/được mời mới tính."""
+    check(MODULE, "read")
+    lo, hi = datetime.fromisoformat(start), datetime.fromisoformat(end)
+    if hi <= lo:
+        raise InvalidArgumentError("Khoảng thời gian không hợp lệ.")
+    wanted = sorted({u for u in users if u})[:30]
+    spans: dict[str, list[tuple[datetime, datetime]]] = {u: [] for u in wanted}
+    for r, s, e in _occurrences(_rows_in(lo, hi), lo, hi):
+        for u in _event_of(r).participants & set(wanted):
+            spans[u].append((s, e))
+    return {u: [{"start": a.isoformat(), "end": b.isoformat()} for a, b in cal.merge_busy(v)] for u, v in spans.items()}
+
+
+def my_reminders(now: str | None = None) -> list[dict[str, Any]]:
+    """Sự kiện của tôi sắp diễn ra trong thời gian nhắc (remind_minutes) tính tới `now`; FE gọi định kỳ."""
+    check(MODULE, "read")
+    at = datetime.fromisoformat(now) if now else datetime.now()
+    me = frappe.session.user
+    horizon = at + timedelta(days=1)
+    items: list[tuple[str, datetime, int]] = []
+    meta: dict[str, dict[str, Any]] = {}
+    for r, s, _e in _occurrences(_rows_in(at, horizon), at, horizon):
+        if me not in _event_of(r).participants:
+            continue
+        key = f"{r['name']}#{s.isoformat()}"
+        items.append((key, s, int(r.get("remind_minutes") or 0)))
+        meta[key] = {"id": r["name"], "title": r["title"], "start": s.isoformat(), "room": r.get("room") or ""}
+    due = cal.due_reminders(items, at)
+    return [{**meta[k], "minutes_left": int((datetime.fromisoformat(meta[k]["start"]) - at).total_seconds() // 60)} for k in due]
 
 
 def _draft(
@@ -297,9 +366,12 @@ def check_conflicts(
 
 
 def create_event(title: str, starts_at: str, ends_at: str, visibility: str = "PUBLIC", attendees: list[str] | None = None,
-                 room: str = "", kind: str = "MEETING", remind_minutes: int = 15, force: bool = False) -> dict[str, Any]:  # fmt: skip
+                 room: str = "", kind: str = "MEETING", remind_minutes: int = 15, force: bool = False,
+                 recurrence: str = "NONE", recur_until: str = "") -> dict[str, Any]:  # fmt: skip
     check(MODULE, "create")
     ev = _draft(title, starts_at, ends_at, visibility, attendees or [], room)
+    until = _as_date(recur_until)
+    cal.validate_recurrence(recurrence, ev.start, until)
     found = cal.find_conflicts(ev, _events_between(ev.start, ev.end))
     if found and not force:
         return {"created": False, "conflicts": [{"kind": c.kind, "resource": c.resource, "other_id": c.other_id} for c in found]}  # fmt: skip
@@ -307,7 +379,7 @@ def create_event(title: str, starts_at: str, ends_at: str, visibility: str = "PU
         "doctype": EVENT, "title": title.strip()[:140], "organizer": frappe.session.user,
         "starts_at": ev.start, "ends_at": ev.end, "kind": kind, "visibility": visibility, "status": "CONFIRMED",
         "room": room, "attendees_json": json.dumps(sorted(ev.attendees)), "rsvp_json": "{}",
-        "remind_minutes": int(remind_minutes),
+        "remind_minutes": int(remind_minutes), "recurrence": recurrence, "recur_until": until,
     })  # fmt: skip
     doc.insert()
     return {"created": True, "name": doc.name, "conflicts": []}

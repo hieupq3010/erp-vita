@@ -122,9 +122,24 @@ def check_conflicts(
 @module_guard(M)
 @map_errors
 def create_event(title: str, starts_at: str, ends_at: str, visibility: str = "PUBLIC", attendees: Any = None,
-                 room: str = "", kind: str = "MEETING", remind_minutes: Any = 15, force: Any = 0) -> dict[str, Any]:  # fmt: skip
+                 room: str = "", kind: str = "MEETING", remind_minutes: Any = 15, force: Any = 0,
+                 recurrence: str = "NONE", recur_until: str = "") -> dict[str, Any]:  # fmt: skip
     return svc.create_event(title, starts_at, ends_at, visibility, _json(attendees, []), room, kind,
-                            int(remind_minutes), bool(int(force)))  # fmt: skip
+                            int(remind_minutes), bool(int(force)), recurrence, recur_until)  # fmt: skip
+
+
+@frappe.whitelist()
+@module_guard(M)
+@map_errors
+def free_busy(users: Any, start: str, end: str) -> dict[str, list[dict[str, str]]]:
+    return svc.free_busy(_json(users, []), start, end)
+
+
+@frappe.whitelist()
+@module_guard(M)
+@map_errors
+def my_reminders(now: str = "") -> list[dict[str, Any]]:
+    return svc.my_reminders(now or None)
 
 
 @frappe.whitelist(methods=["POST"])

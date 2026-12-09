@@ -49,6 +49,9 @@ export interface MeetingDetail extends MeetingSummary {
   /** action id -> mã việc đã sinh (rỗng nếu module việc tắt). */
   created: Record<string, string>
   overdue: string[]
+  /** action id -> trạng thái việc đã sinh (đồng bộ từ module Dự án). */
+  task_status?: Record<string, string>
+  done_items?: string[]
 }
 
 export interface FinalizeResult {
@@ -69,6 +72,16 @@ export interface CalendarEvent {
   /** Người xem là chủ trì hoặc được mời. */
   mine?: boolean
   room?: string
+  /** NONE | DAILY | WEEKLY | MONTHLY. */
+  recurrence?: string
+}
+
+export interface EventReminder {
+  id: string
+  title: string
+  start: string
+  room: string
+  minutes_left: number
 }
 
 export interface Conflict {

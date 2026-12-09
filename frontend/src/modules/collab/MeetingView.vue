@@ -33,7 +33,13 @@ const canCreate = computed(() => session.data !== null && can(session.data, 'mod
 const total = computed(() => agendaMinutes(detail.value?.agenda ?? []))
 const pending = computed(() => pendingActionIds(actions.value, detail.value?.created ?? {}))
 const editable = computed(() => canWrite.value && detail.value !== null && detail.value.status !== 'CANCELLED')
-const follow = computed(() => actions.value.map((a) => ({ ...a, late: detail.value?.overdue.includes(a.id) ?? false, task: detail.value?.created[a.id] ?? '' })))
+const TASK_LABEL: Record<string, string> = { Open: 'Mới giao', Working: 'Đang làm', 'Pending Review': 'Chờ duyệt kết quả', Completed: 'Đã hoàn thành', Cancelled: 'Đã hủy' }
+const follow = computed(() =>
+  actions.value.map((a) => {
+    const st = detail.value?.task_status?.[a.id] ?? ''
+    return { ...a, late: detail.value?.overdue.includes(a.id) ?? false, task: detail.value?.created[a.id] ?? '', done: st === 'Completed', stLabel: TASK_LABEL[st] ?? '' }
+  }),
+)
 const lateCount = computed(() => follow.value.filter((f) => f.late).length)
 
 function fail(e: unknown, fallback: string): void {
@@ -172,7 +178,7 @@ onMounted(() => void load())
             <li v-for="f in follow" :key="f.id" :class="{ late: f.late }">
               <span class="f-text">{{ f.text || 'Chưa có nội dung' }}</span>
               <span class="sub">{{ f.assignee }}<template v-if="f.due"> · hạn {{ f.due }}</template></span>
-              <BaseStatusPill :label="f.late ? 'Quá hạn' : f.task ? `Việc ${f.task}` : 'Chưa sinh việc'" :tone="f.late ? 'danger' : f.task ? 'info' : 'neutral'" />
+              <BaseStatusPill :label="f.done ? 'Đã hoàn thành' : f.late ? 'Quá hạn' : f.task ? `Việc ${f.task}${f.stLabel ? ` · ${f.stLabel}` : ''}` : 'Chưa sinh việc'" :tone="f.done ? 'success' : f.late ? 'danger' : f.task ? 'info' : 'neutral'" />
               <span v-if="editable && !f.task" class="f-edit">
                 <input v-model="actions[follow.indexOf(f)]!.text" aria-label="Nội dung kết luận" />
                 <input v-model="actions[follow.indexOf(f)]!.assignee" aria-label="Người thực hiện" />

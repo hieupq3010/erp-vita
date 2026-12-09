@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { can } from '../../core/access'
 import { describeError, isForbidden } from '../../core/apiError'
 import ForbiddenView from '../../core/ForbiddenView.vue'
@@ -7,13 +7,13 @@ import { session } from '../../core/session'
 import BasePageHeader from '../../design-system/BasePageHeader.vue'
 import BaseSlideOverDrawer from '../../design-system/BaseSlideOverDrawer.vue'
 import { toastError, toastOk } from '../../design-system/toast'
-import { checkConflicts, createEvent, listEvents } from './api'
+import { checkConflicts, createEvent, freeBusy, listEvents, myReminders } from './api'
 import {
-  addDays, eventsOnDay, filterEvents, isoDate, KIND_LABEL, monthGrid, parseDay, periodLabel, placeDay, rangeFor, shiftAnchor, weekDays,
+  addDays, busyBars, eventsOnDay, filterEvents, isoDate, KIND_LABEL, monthGrid, parseDay, periodLabel, placeDay, rangeFor, shiftAnchor, weekDays,
   type CalendarMode, type KindFilter,
 } from './calendarGrid'
 import { conflictText, eventTitle, timeRange } from './logic'
-import type { CalendarEvent, Conflict } from './types'
+import type { CalendarEvent, Conflict, EventReminder } from './types'
 
 const MODES: readonly { id: CalendarMode; label: string }[] = [{ id: 'month', label: 'Tháng' }, { id: 'week', label: 'Tuần' }, { id: 'day', label: 'Ngày' }]
 const KINDS = Object.keys(KIND_LABEL) as KindFilter[]
@@ -52,7 +52,24 @@ async function load(): Promise<void> {
     loading.value = false
   }
 }
-onMounted(() => void load())
+// Nhắc trước giờ: hỏi máy chủ mỗi phút những sự kiện của tôi sắp diễn ra (remind_minutes).
+const reminders = ref<EventReminder[]>([])
+const dismissed = ref<Set<string>>(new Set())
+const dueReminders = computed(() => reminders.value.filter((r) => !dismissed.value.has(`${r.id}@${r.start}`)))
+async function pollReminders(): Promise<void> {
+  try {
+    reminders.value = await myReminders()
+  } catch {
+    reminders.value = []
+  }
+}
+let timer: number | undefined
+onMounted(() => {
+  void load()
+  void pollReminders()
+  timer = window.setInterval(() => void pollReminders(), 60_000)
+})
+onBeforeUnmount(() => window.clearInterval(timer))
 watch([mode, anchor], () => void load())
 const go = (dir: -1 | 1): void => void (anchor.value = shiftAnchor(mode.value, anchor.value, dir))
 const goToday = (): void => void (anchor.value = new Date())
@@ -65,10 +82,33 @@ const chip = (e: CalendarEvent): string => `${e.start.slice(11, 16)} ${eventTitl
 // ---- Tạo sự kiện
 const open = ref(false)
 const busy = ref(false)
-const form = ref({ title: '', start: '', end: '', visibility: 'PUBLIC' as 'PRIVATE' | 'PUBLIC', attendees: '', room: '', kind: 'MEETING' })
+const blankForm = () => ({ title: '', start: '', end: '', visibility: 'PUBLIC' as 'PRIVATE' | 'PUBLIC', attendees: '', room: '', kind: 'MEETING', recurrence: 'NONE', recurUntil: '', remind: 15 })
+const RECUR_LABEL: Readonly<Record<string, string>> = { NONE: 'Không lặp', DAILY: 'Hằng ngày', WEEKLY: 'Hằng tuần', MONTHLY: 'Hằng tháng' }
+const REMIND_CHOICES = [0, 5, 10, 15, 30, 60, 1440]
+const remindLabel = (m: number): string => (m === 0 ? 'Không nhắc' : m === 1440 ? 'Trước 1 ngày' : m >= 60 ? `Trước ${m / 60} giờ` : `Trước ${m} phút`)
+const form = ref(blankForm())
 const conflicts = ref<Conflict[]>([])
 const attendeeList = (): string[] => form.value.attendees.split(',').map((s) => s.trim()).filter((s) => s !== '')
+// Dải rảnh/bận của người tham dự trong ngày bắt đầu (07:00-19:00).
+const FB_FROM = 7
+const FB_TO = 19
+const bars = ref<{ user: string; rows: { left: number; width: number }[] }[]>([])
+async function loadFreeBusy(): Promise<void> {
+  const users = attendeeList()
+  if (form.value.start === '' || users.length === 0) {
+    bars.value = []
+    return
+  }
+  const day = form.value.start.slice(0, 10)
+  try {
+    const r = await freeBusy(users, `${day}T00:00:00`, `${isoDate(addDays(parseDay(day), 1))}T00:00:00`)
+    bars.value = users.map((u) => ({ user: u, rows: busyBars(r[u] ?? [], day, FB_FROM, FB_TO) }))
+  } catch {
+    bars.value = []
+  }
+}
 async function checkForm(): Promise<void> {
+  void loadFreeBusy()
   if (form.value.start === '' || form.value.end === '') return
   try {
     conflicts.value = await checkConflicts(form.value.start, form.value.end, attendeeList(), form.value.room)
@@ -81,12 +121,14 @@ async function save(force: boolean): Promise<void> {
   busy.value = true
   try {
     const f = form.value
-    const r = await createEvent(f.title.trim(), f.start, f.end, { visibility: f.visibility, attendees: attendeeList(), room: f.room, force, kind: f.kind })
+    const r = await createEvent(f.title.trim(), f.start, f.end, { visibility: f.visibility, attendees: attendeeList(), room: f.room, force, kind: f.kind, recurrence: f.recurrence, recurUntil: f.recurUntil, remindMinutes: f.remind })
     conflicts.value = r.conflicts
     if (r.created) {
       toastOk('Đã tạo sự kiện.')
       open.value = false
-      form.value = { title: '', start: '', end: '', visibility: 'PUBLIC', attendees: '', room: '', kind: 'MEETING' }
+      form.value = blankForm()
+      bars.value = []
+      void pollReminders()
       await load()
     }
   } catch (e) {
@@ -106,6 +148,12 @@ async function save(force: boolean): Promise<void> {
       </template>
     </BasePageHeader>
 
+    <div v-if="dueReminders.length > 0" class="bnote warn rem" role="status" data-testid="reminders">
+      <p v-for="r in dueReminders" :key="`${r.id}@${r.start}`">
+        <strong>{{ r.title }}</strong> bắt đầu lúc {{ r.start.slice(11, 16) }} (còn {{ r.minutes_left }} phút)<template v-if="r.room"> tại {{ r.room }}</template>.
+        <button type="button" class="bbtn" @click="dismissed = new Set([...dismissed, `${r.id}@${r.start}`])">Đã biết</button>
+      </p>
+    </div>
     <div class="cal-bar">
       <div class="cal-nav">
         <button type="button" class="bbtn" aria-label="Kỳ trước" @click="go(-1)">‹</button>
@@ -190,7 +238,28 @@ async function save(force: boolean): Promise<void> {
         </div>
         <div class="bfield full"><label for="ev-a">Người tham dự (email, cách nhau bằng dấu phẩy)</label><input id="ev-a" v-model="form.attendees" autocomplete="off" @change="checkForm" /></div>
         <div class="bfield full"><label for="ev-r">Phòng</label><input id="ev-r" v-model="form.room" autocomplete="off" @change="checkForm" /></div>
+        <div class="bfield">
+          <label for="ev-rep">Lặp lại</label>
+          <select id="ev-rep" v-model="form.recurrence"><option v-for="(l, k) in RECUR_LABEL" :key="k" :value="k">{{ l }}</option></select>
+        </div>
+        <div v-if="form.recurrence !== 'NONE'" class="bfield">
+          <label for="ev-until">Lặp đến hết ngày</label>
+          <input id="ev-until" v-model="form.recurUntil" type="date" :min="form.start.slice(0, 10)" />
+        </div>
+        <div class="bfield">
+          <label for="ev-rm">Nhắc trước</label>
+          <select id="ev-rm" v-model.number="form.remind"><option v-for="m in REMIND_CHOICES" :key="m" :value="m">{{ remindLabel(m) }}</option></select>
+        </div>
       </div>
+      <section v-if="bars.length > 0" class="fb" aria-label="Rảnh bận của người tham dự" data-testid="freebusy">
+        <h3>Rảnh/bận {{ form.start.slice(0, 10) }} ({{ FB_FROM }}:00-{{ FB_TO }}:00)</h3>
+        <div v-for="b in bars" :key="b.user" class="fb-row">
+          <span class="fb-user">{{ b.user }}</span>
+          <span class="fb-track" role="img" :aria-label="b.rows.length === 0 ? `${b.user} rảnh cả ngày` : `${b.user} có ${b.rows.length} khoảng bận`">
+            <i v-for="(r, i) in b.rows" :key="i" :style="{ left: `${r.left}%`, width: `${r.width}%` }" />
+          </span>
+        </div>
+      </section>
       <ul v-if="conflicts.length > 0" class="bnote warn" role="alert"><li v-for="(c, i) in conflicts" :key="i">{{ conflictText(c) }}</li></ul>
       <template #footer>
         <button type="button" class="bbtn" @click="open = false">Hủy</button>
@@ -232,6 +301,13 @@ async function save(force: boolean): Promise<void> {
 .cal-ev { position: absolute; padding: var(--space-2) var(--space-4); border-radius: var(--radius-card); font-size: var(--font-size-12); overflow: hidden; display: flex; flex-direction: column; box-sizing: border-box; border-right: 1px solid var(--color-surface-page); }
 .cal-ev span { color: var(--color-text-subtle); }
 .cal-agenda { display: none; }
+.rem p { margin: 0; display: flex; gap: var(--space-8); align-items: center; flex-wrap: wrap; }
+.fb { margin-top: var(--space-12); }
+.fb h3 { margin: 0 0 var(--space-6); font-size: var(--font-size-13); }
+.fb-row { display: grid; grid-template-columns: minmax(80px, 140px) 1fr; gap: var(--space-8); align-items: center; margin-bottom: var(--space-4); }
+.fb-user { font-size: var(--font-size-12); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fb-track { position: relative; height: 14px; background: var(--color-semantic-success-bg); border-radius: var(--radius-card); overflow: hidden; }
+.fb-track i { position: absolute; top: 0; bottom: 0; background: var(--color-text-faint); }
 @media (max-width: 768px) {
   .cal-month { grid-template-columns: repeat(7, minmax(0, 1fr)); }
   .cal-cell { min-height: 56px; }

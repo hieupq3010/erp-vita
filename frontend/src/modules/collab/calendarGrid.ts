@@ -107,6 +107,20 @@ export function placeDay(events: readonly CalendarEvent[], day: string): Placed[
   return rows
 }
 
+/** Dải bận của một người trong cửa sổ giờ [fromH, toH) của ngày `day`, tính theo % chiều ngang. */
+export function busyBars(spans: readonly { start: string; end: string }[], day: string, fromH: number, toH: number): { left: number; width: number }[] {
+  const lo = fromH * 60
+  const hi = toH * 60
+  const out: { left: number; width: number }[] = []
+  for (const s of spans) {
+    if (s.end.slice(0, 16) <= `${day}T00:00` || s.start.slice(0, 10) > day) continue
+    const a = Math.max(lo, s.start.slice(0, 10) < day ? 0 : minutesOf(s.start))
+    const b = Math.min(hi, s.end.slice(0, 10) > day ? 24 * 60 : minutesOf(s.end))
+    if (b > a) out.push({ left: ((a - lo) * 100) / (hi - lo), width: ((b - a) * 100) / (hi - lo) })
+  }
+  return out
+}
+
 const MONTHS = 'tháng'
 export function periodLabel(mode: CalendarMode, anchor: Date): string {
   if (mode === 'month') return `${MONTHS} ${anchor.getMonth() + 1}, ${anchor.getFullYear()}`

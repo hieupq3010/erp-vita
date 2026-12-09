@@ -11,7 +11,7 @@ import BaseSlideOverDrawer from '../../design-system/BaseSlideOverDrawer.vue'
 import BaseStatusPill from '../../design-system/BaseStatusPill.vue'
 import { toastError, toastOk } from '../../design-system/toast'
 import { toCsv } from '../../core/format'
-import { addSupplement, closePeriod, exportTimesheet, fetchPeriodState, fetchTimesheet, fetchTimesheetList, lockPeriod, unlockPeriod } from './api'
+import { addSupplement, closePeriod, exportTimesheet, exportTimesheetXlsx, fetchPeriodState, fetchTimesheet, fetchTimesheetList, lockPeriod, unlockPeriod } from './api'
 import { canEditPeriod, DAY_STATUS_LABEL, daysInPeriod, isPeriod, isWeekend, nextActions, PERIOD_STATE_LABEL, periodOf, shiftPeriod, validateSupplement } from './logic'
 import { codeOf, legend, mapLimit } from './matrix'
 import type { MonthSummary, PeriodState } from './types'
@@ -142,6 +142,25 @@ async function exportCsv(): Promise<void> {
     busy.value = false
   }
 }
+async function exportXlsx(): Promise<void> {
+  busy.value = true
+  try {
+    const x = await exportTimesheetXlsx(period.value)
+    const bin = atob(x.content_base64)
+    const bytes = Uint8Array.from(bin, (ch) => ch.charCodeAt(0))
+    const url = URL.createObjectURL(new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }))
+    const a = document.createElement('a')
+    a.href = url
+    a.download = x.filename
+    a.click()
+    URL.revokeObjectURL(url)
+    toastOk('Đã xuất Excel.')
+  } catch (e) {
+    toastError(describeError(e, 'Không xuất được Excel.'))
+  } finally {
+    busy.value = false
+  }
+}
 const shiftMonth = (p: string, d: number): string => shiftPeriod(p, d) ?? p
 const cell = (r: MonthSummary, d: number): ReturnType<typeof codeOf> => codeOf(r.days?.[d - 1]?.status ?? 'NOT_YET')
 const tone = (s: PeriodState): 'success' | 'warning' | 'neutral' => (s === 'OPEN' ? 'warning' : s === 'CLOSED' ? 'success' : 'neutral')
@@ -157,7 +176,8 @@ const tone = (s: PeriodState): 'success' | 'warning' | 'neutral' => (s === 'OPEN
         <button v-if="actions.includes('lock') && canLockUnlock" type="button" class="bbtn primary" :disabled="busy" @click="confirm = 'lock'">Khóa kỳ</button>
         <button v-if="actions.includes('unlock')" type="button" class="bbtn" :disabled="busy" @click="unlockOpen = true">Mở lại kỳ</button>
         <button v-if="canWrite && canEditPeriod(state)" type="button" class="bbtn" @click="suppOpen = true">Bổ sung lần chấm</button>
-        <button v-if="canExport" type="button" class="bbtn" :disabled="busy" @click="exportCsv">Xuất bảng</button>
+        <button v-if="canExport" type="button" class="bbtn" :disabled="busy" @click="exportCsv">Tải CSV</button>
+        <button v-if="canExport" type="button" class="bbtn" :disabled="busy" @click="exportXlsx">Tải Excel</button>
       </template>
     </BasePageHeader>
 
