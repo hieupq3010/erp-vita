@@ -2,6 +2,7 @@
 # Dùng: powershell -ExecutionPolicy Bypass -File scripts\start_vita_local.ps1 [-Reset] [-ApiPort 8000] [-WebPort 5200]
 param([switch]$Reset, [int]$ApiPort = 8000, [int]$WebPort = 5200)
 $ErrorActionPreference = 'Stop'
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
 

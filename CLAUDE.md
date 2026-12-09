@@ -45,3 +45,12 @@ Người dùng: phụ trách IT Novamed, xưng "anh", em xưng "em", trả lời
 12. DocType của module parity nằm ở `vita_core/doctype/` (module "Vita Core") như DocType lõi; DocType con ở `doctype_map.CHILD_DOCTYPES`. Dữ liệu lương/sổ quỹ/HĐĐT chỉ System Manager (đi qua service), không mở REST cho Employee.
 13. Settings: `vita_core/parity_settings_api.py` (bật/tắt + cascade + sub-feature) và panel `modules/admin/ParityModulesSettingsPanel.vue`. `ai_enabled` mặc định tắt, `ai_budget_cap` = 0, `einvoice_provider` = dryrun.
 14. Kiểm chứng riêng parity: `python scripts/parity_eval.py` (+ `formal/z3_parity_verify.py`, `playwright.parity.config.ts` đã nằm trong `verify_all`).
+
+## Quyết định bổ sung (2026-12-10, đợt 4: hợp nhất + kiểm live)
+15. Port: adapter Frappe thật của `hrm_comp` (`vita_erp/composition_hrm_comp.py`) và StockPort `inventory_ops` nằm ở composition root, nạp bằng importlib (mặc định trong `services/common`), vẫn ghi đè được bằng `frappe.conf["vita_hrm_comp_ports"]`.
+16. Mẫu quyền Thủ kho (`BRANCH_WAREHOUSE` + `OWN_ONLY`) ở `vita_core/default_matrix.py`, áp bằng `apply_position_template` (System Manager, có audit); KHÔNG tự nạp khi cài. Kho phải có `Warehouse.branch` (custom field) thì Thủ kho mới thao tác được.
+17. Thăm dò quyền trong service dùng `frappe_api.can()` (không `try: check()`: ngoại lệ bị nuốt vẫn để lại 403 trên phản hồi thành công). Hook `before_insert "*"` `stamp_scope` đóng dấu phòng ban/chi nhánh để scope DEPARTMENT/BRANCH_WAREHOUSE khớp.
+18. Gán vị trí (`update_employee_profile`, `assign_position`) chỉ trong phạm vi quyền người gọi; vị trí cao hơn cần System Manager; cấm tự gán.
+19. Web Push: DocType `Vita Push Subscription`, API `push_config/push_subscribe/push_unsubscribe`; khoá VAPID riêng chỉ đọc từ `frappe.conf`, tắt khi thiếu khoá/`pywebpush`. Chấm công: màn `/vita/hrm/attendance-config` (`mod_hrm.manage_config`), chế độ ngoài văn phòng ALLOW/FLAG/BLOCK.
+20. Kiểm live: `cd frontend && BASE=http://127.0.0.1:<vite> npx playwright test -c playwright.live.config.ts` (API: `scripts/dev_live_server.py --port <p>`; Vite với `VITE_API_TARGET`). Khởi chạy 1 chạm: `scripts/start_vita_local.ps1 [-ApiPort -WebPort -Reset]`.
+

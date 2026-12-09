@@ -104,7 +104,8 @@ class TestCustomFields(tu.VitaTestCase):
 
     def test_custom_fields_defined(self) -> None:
         # 8 trường gốc (Sales Order/Batch) + trường cấu hình phạm vi/kho thêm sau; không trùng tên.
-        self.assertEqual(len(CUSTOM_FIELD_NAMES), len(set(CUSTOM_FIELD_NAMES)))
+        pairs = [(dt, f["fieldname"]) for dt, fields in CUSTOM_FIELDS.items() for f in fields]
+        self.assertEqual(len(pairs), len(set(pairs)))  # (DocType, fieldname) không trùng
         self.assertGreaterEqual(len(CUSTOM_FIELD_NAMES), 8)
 
     def test_ensure_custom_fields_twice_is_idempotent(self) -> None:

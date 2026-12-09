@@ -11,7 +11,7 @@ Một hệ ERP thống nhất cho Novamed: bán lẻ, nhân sự, đấu thầu 
 [![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178c6?logo=typescript&logoColor=white)](frontend/tsconfig.json)
 [![Z3](https://img.shields.io/badge/Z3-29%2F29%20proved-8b5cf6)](formal/z3_verify.py)
 [![Mutation](https://img.shields.io/badge/mutation-89.9%25-22c55e)](reports/mutation.json)
-[![E2E](https://img.shields.io/badge/Playwright-66%20passed-2ead33?logo=playwright&logoColor=white)](frontend/tests/e2e)
+[![E2E](https://img.shields.io/badge/Playwright-127%20passed-2ead33?logo=playwright&logoColor=white)](frontend/tests/e2e)
 [![Canary](https://img.shields.io/badge/canary-dry--run%20tested-f97316)](deploy/canary)
 
 [Kiến trúc](#kiến-trúc) · [Module](#22-module-bật-tắt-độc-lập-10-lõi--12-parity) · [Chất lượng](#7-lớp-đảm-bảo-chất-lượng) · [Cài đặt](#cài-đặt-local) · [Triển khai](#triển-khai-canary-và-rollback)

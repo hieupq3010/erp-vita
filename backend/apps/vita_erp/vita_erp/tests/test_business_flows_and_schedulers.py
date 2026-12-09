@@ -609,7 +609,9 @@ class TestQuotationFlow(FlowBase):
 class TestContractFlow(FlowBase):
     def setUp(self) -> None:
         super().setUp()
-        self.today = date.today()
+        self.today = (
+            frappe.utils.getdate()
+        )  # cùng nguồn "hôm nay" với service (múi giờ site), tránh lệch ngày quanh nửa đêm
 
     def _create(self, start: int = -10, end: int | None = 30) -> str:
         with tu.as_user(self.staff.user):

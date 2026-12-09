@@ -58,7 +58,9 @@ class TestTenderMoqEdgeCases(tu.VitaTestCase):
     def setUp(self) -> None:
         super().setUp()
         tu.set_module_flags(tu.modules_on())
-        self.today = date.today()
+        self.today = (
+            frappe.utils.getdate()
+        )  # cùng nguồn "hôm nay" với service (múi giờ site), tránh lệch ngày quanh nửa đêm
 
     # ---- tiện ích ----
 
@@ -428,7 +430,7 @@ class TestTenderMoqConcurrency(tu.VitaTestCase):
 
     def test_tender_two_threads_last_units_never_oversell(self) -> None:
         item, _wh = self._fresh_stock(50)
-        today = date.today().isoformat()
+        today = frappe.utils.getdate().isoformat()
         user = self.actor.user
 
         def job(index: int, barrier: Any) -> dict[str, Any]:
@@ -449,7 +451,7 @@ class TestTenderMoqConcurrency(tu.VitaTestCase):
 
     def test_tender_four_threads_total_reserved_never_exceeds_on_hand(self) -> None:
         item, _wh = self._fresh_stock(50)
-        today = date.today().isoformat()
+        today = frappe.utils.getdate().isoformat()
         user = self.actor.user
 
         def job(index: int, barrier: Any) -> dict[str, Any]:
