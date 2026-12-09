@@ -2,7 +2,7 @@ import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import type { Bootstrap } from '../../core/access'
 import { filterParityNav, filterParityRoutes, groupParityNav, PARITY_MODULE_IDS, PARITY_NAV, parityRoutes } from '../../router/parity_routes'
-import { PARITY_CATEGORIES, PARITY_KEYS } from '../../modules/settings/parity_settings'
+import { PARITY_CATEGORIES, PARITY_KEYS } from '../../modules/admin/parity_settings'
 
 const boot = (enabled: readonly string[]): Bootstrap => ({
   user: 't',

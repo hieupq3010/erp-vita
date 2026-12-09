@@ -12,7 +12,3 @@ export function moveTender(name: string, column: ColumnKey, ketQua: KetQua | '' 
   return callMethod<MoveResult>(p('move'), { name, column, ket_qua: ketQua, trang_thai: trangThai })
 }
 
-/** Không ghi DB. */
-export function simulateMove(name: string, column: ColumnKey, ketQua: KetQua | '' = '', trangThai = ''): Promise<MoveResult> {
-  return callMethod<MoveResult>(p('simulate_move'), { name, column, ket_qua: ketQua, trang_thai: trangThai })
-}

@@ -1,5 +1,5 @@
 import type { Page, Route } from '@playwright/test'
-import { cascadeDisable, effectiveState, PARITY_KEYS, validateToggle } from '../../src/modules/settings/parity_settings'
+import { cascadeDisable, effectiveState, PARITY_KEYS, validateToggle } from '../../src/modules/admin/parity_settings'
 
 const CORE_KEYS = ['mod_approvals', 'mod_purchase', 'mod_sales', 'mod_contracts', 'mod_inventory', 'mod_accounting', 'mod_retail', 'mod_hrm', 'mod_tender_moq'] as const
 const ACTIONS = ['read', 'create', 'write', 'delete', 'submit', 'approve', 'export', 'manage_config', 'lock_unlock']

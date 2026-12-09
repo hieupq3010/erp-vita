@@ -16,7 +16,7 @@ import { portal_miniappRoutes } from '../modules/portal_miniapp/routes'
 import { projectsRoutes } from '../modules/projects/routes'
 import { tender_kanbanRoutes } from '../modules/tender_kanban/routes'
 import { treasuryRoutes } from '../modules/treasury/routes'
-import { PARITY_CATEGORIES } from '../modules/settings/parity_settings'
+import { PARITY_CATEGORIES } from '../modules/admin/parity_settings'
 
 export const PARITY_MODULE_IDS = [
   'mod_crm',
@@ -32,7 +32,7 @@ export const PARITY_MODULE_IDS = [
   'mod_collab',
   'mod_ai_copilot',
 ] as const
-export type ParityModuleId = (typeof PARITY_MODULE_IDS)[number]
+type ParityModuleId = (typeof PARITY_MODULE_IDS)[number]
 
 export const parityRoutes: RouteRecordRaw[] = [
   ...crmRoutes,
@@ -49,7 +49,7 @@ export const parityRoutes: RouteRecordRaw[] = [
   ...ai_copilotRoutes,
 ]
 
-export interface ParityNavItem {
+interface ParityNavItem {
   readonly id: string
   readonly label: string
   readonly module: ParityModuleId

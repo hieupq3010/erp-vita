@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { installBackend, ParityBackend, SCREENS } from './parity_mock'
-import { PARITY_KEYS } from '../../src/modules/settings/parity_settings'
+import { PARITY_KEYS } from '../../src/modules/admin/parity_settings'
 
 const SETTINGS = '/vita/settings/parity'
 const toggle = (page: Page, m: string) => page.getByTestId(`parity-toggle-${m}`)

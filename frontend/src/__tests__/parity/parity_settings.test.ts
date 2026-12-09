@@ -12,7 +12,7 @@ import {
   PARITY_META,
   validateToggle,
   type Flags,
-} from '../../modules/settings/parity_settings'
+} from '../../modules/admin/parity_settings'
 
 const CORE = ['mod_accounting', 'mod_inventory', 'mod_hrm', 'mod_tender_moq'] as const
 const ALL_CORE_ON: Flags = { mod_accounting: true, mod_inventory: true, mod_hrm: true, mod_tender_moq: true }

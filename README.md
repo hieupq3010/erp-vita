@@ -14,7 +14,7 @@ Một hệ ERP thống nhất cho Novamed: bán lẻ, nhân sự, đấu thầu 
 [![E2E](https://img.shields.io/badge/Playwright-66%20passed-2ead33?logo=playwright&logoColor=white)](frontend/tests/e2e)
 [![Canary](https://img.shields.io/badge/canary-dry--run%20tested-f97316)](deploy/canary)
 
-[Kiến trúc](#kiến-trúc) · [Module](#10-module-bật-tắt-độc-lập) · [Chất lượng](#7-lớp-đảm-bảo-chất-lượng) · [Cài đặt](#cài-đặt-local) · [Triển khai](#triển-khai-canary-và-rollback)
+[Kiến trúc](#kiến-trúc) · [Module](#22-module-bật-tắt-độc-lập-10-lõi--12-parity) · [Chất lượng](#7-lớp-đảm-bảo-chất-lượng) · [Cài đặt](#cài-đặt-local) · [Triển khai](#triển-khai-canary-và-rollback)
 
 </div>
 
@@ -50,7 +50,7 @@ flowchart TB
         P["Ports và Events<br/>Protocol + null-object"]
     end
     C --> M
-    subgraph M["10 module (domain / services / api)"]
+    subgraph M["22 module (domain / services / api)"]
         direction LR
         M1["approvals"] --- M2["purchase"] --- M3["sales"] --- M4["contracts"]
         M5["inventory"] --- M6["accounting"] --- M7["retail"] --- M8["hrm"] --- M9["tender_moq"]
@@ -64,7 +64,7 @@ Quy tắc ranh giới (kiểm bằng `import-linter` và `dependency-cruiser`, v
 - Module không import module khác. Giao tiếp qua `vita_core.contracts` (Port) và events, có null-object khi module đích tắt.
 - `vita_core` không import `modules.*`.
 
-## 10 module bật tắt độc lập
+## 22 module bật tắt độc lập (10 lõi + 12 parity)
 
 | Module | Vai trò | Phụ thuộc cứng |
 |---|---|---|
@@ -78,21 +78,33 @@ Quy tắc ranh giới (kiểm bằng `import-linter` và `dependency-cruiser`, v
 | `mod_retail` | Bảng giá, chồng khuyến mại, bậc tích luỹ, hoa hồng | `mod_inventory` |
 | `mod_hrm` | Chấm công geofence offline, phép năm theo BLLĐ 2019 | không |
 | `mod_tender_moq` | Hạn mức hợp đồng thầu, FEFO có hạn dùng và CO/CQ, mua chung MOQ | `mod_inventory` |
+| `mod_crm` | Pipeline Lead/Deal, khách hàng 360°, chuyển đổi Lead→Deal→Báo giá/Hợp đồng | không (bật mặc định) |
+| `mod_omnichannel` | Hộp thư hợp nhất + adapter Zalo, Facebook, Webchat, Tổng đài | không (tắt mặc định) |
+| `mod_portal_miniapp` | Cổng tri thức công khai, API gateway Mini App cô lập | không (tắt mặc định) |
+| `mod_treasury` | Sổ quỹ, quỹ tiền kho, import sao kê, webhook PayOS | `mod_accounting` |
+| `mod_einvoice` | Hóa đơn điện tử qua Provider Adapter (dry-run mặc định) | `mod_accounting` (tắt mặc định) |
+| `mod_accounting_reports` | Công nợ, doanh thu-chi phí, dòng tiền, sổ quỹ, export | `mod_accounting` |
+| `mod_inventory_ops` | Nhập, xuất, điều chuyển, soạn gộp, kiểm kê, việc kho | `mod_inventory` |
+| `mod_tender_kanban` | Kanban gói thầu qua Port của `mod_tender_moq` | `mod_tender_moq` |
+| `mod_hrm_comp` | Bảng công tháng, chính sách có phiên bản, lương thưởng | `mod_hrm` |
+| `mod_projects` | Dự án, bảng việc Kanban/List/Calendar | không |
+| `mod_collab` | Chat nội bộ, cuộc họp, lịch dùng chung | không |
+| `mod_ai_copilot` | Cổng AI/Copilot: kill-switch, ngân sách, che PII | không (tắt mặc định) |
 
 Phạm vi dữ liệu của RBAC: `OWN_ONLY`, `DEPARTMENT`, `APPROVER_QUEUE`, `BRANCH_WAREHOUSE`, `COMPANY_ALL`. Hành động: read, create, write, delete, submit, cancel, approve, export, print, view_cost_margin, override_price, lock_unlock. Người tạo chứng từ không được duyệt cấp cuối của chính nó (đã chứng minh bằng Z3).
 
 ## 7 lớp đảm bảo chất lượng
 
-Số liệu lấy từ lần chạy `scripts/verify_all.py` ngày 2026-12-09 trên bản `v2.0.1-rc1` (`reports/eval_summary.json`). Kết luận chung: **PARTIAL**, không gate nào fail, một gate bị bỏ qua vì môi trường.
+Số liệu lấy từ lần chạy `scripts/verify_all.py` ngày 2026-12-09 sau khi nối 12 module parity (`reports/eval_summary.json`; mutation chạy riêng vì ~52 phút). Kết luận chung: **PARTIAL**, không gate nào fail, một gate bị bỏ qua vì môi trường.
 
 | # | Lớp | Công cụ | Kết quả |
 |---|---|---|---|
 | 1 | Lint tĩnh và ranh giới | ruff, pyright, import-linter, vulture, vue-tsc, eslint, knip, dependency-cruiser | PASS |
-| 2 | Chứng minh hình thức | Z3 (`formal/z3_verify.py`) | PASS, 29/29 mệnh đề (gồm duyệt song song, four-eyes, hoàn trả giữ chỗ khi huỷ). TLA+ có file và job CI `tla`, chưa chạy TLC ở máy local (thiếu Java) |
-| 3 | Unit và property | pytest + Hypothesis, vitest + fast-check | PASS, 1147 test Python, 87 test vitest |
-| 4 | Mutation có chọn lọc | `scripts/mutate.py` trên `domain/` trọng yếu | PASS, 89.9% (603/671), ngưỡng 80% |
+| 2 | Chứng minh hình thức | Z3 (`formal/z3_verify.py`) | PASS, 29/29 mệnh đề lõi + 23/23 mệnh đề parity (`formal/z3_parity_verify.py`: đóng phụ thuộc/toggle, bảo toàn sổ quỹ, cô lập portal). TLA+ có file và job CI `tla`, chưa chạy TLC ở máy local (thiếu Java) |
+| 3 | Unit và property | pytest + Hypothesis, vitest + fast-check | PASS, 1428 test Python, 205 test vitest |
+| 4 | Mutation có chọn lọc | `scripts/mutate.py` trên `domain/` trọng yếu | PASS, 89.9%, ngưỡng 80% (lần chạy đầy đủ sau khi nối parity, exit 0) |
 | 5 | Tích hợp Frappe | FrappeTestCase, ma trận RBAC | SKIPPED ở máy local (không có bench/docker). 156 phương thức FrappeTestCase viết sẵn, chạy ở job CI `frappe-integration` |
-| 6 | Build và E2E | vite build, Playwright (chế độ mock) | PASS, 66 test (chế độ mock) |
+| 6 | Build và E2E | vite build, Playwright (chế độ mock) | PASS, 68 test (mock) + 38 test parity (harness riêng) |
 | 7 | Canary và rollback | `deploy/canary/*.sh` | Đã chạy dry-run và kiểm cú pháp; chưa triển khai thật |
 
 Giới hạn cần biết: lớp Frappe (services, api, hook, DocType JSON) mới được lint, chưa chạy với bench thật. E2E chạy trên mock có cùng luật nghiệp vụ, chưa chạy với backend thật.

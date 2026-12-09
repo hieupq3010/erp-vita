@@ -8,8 +8,3 @@ export interface ReportResult {
   note: string
 }
 
-export interface ExportResult {
-  filename: string
-  content: string
-  encoding: 'utf-8' | 'base64'
-}

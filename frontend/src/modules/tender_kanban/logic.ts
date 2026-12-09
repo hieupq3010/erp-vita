@@ -89,6 +89,3 @@ export function totalCards(board: Board): number {
   return board.columns.reduce((n, c: BoardColumn) => n + c.cards.length, 0)
 }
 
-export function nonEmptyColumns(board: Board): BoardColumn[] {
-  return board.columns.filter((c) => c.cards.length > 0)
-}

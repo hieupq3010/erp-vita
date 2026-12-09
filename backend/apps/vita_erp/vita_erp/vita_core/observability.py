@@ -96,7 +96,7 @@ def redact(value: Any, key: str = "") -> Any:
         return REDACTED
     if isinstance(value, Mapping):
         return {str(k): redact(v, str(k)) for k, v in value.items()}  # pyright: ignore[reportUnknownVariableType, reportUnknownArgumentType]
-    if isinstance(value, (list, tuple, set, frozenset)):
+    if isinstance(value, list | tuple | set | frozenset):
         return [redact(v, key) for v in value]  # pyright: ignore[reportUnknownVariableType]
     if isinstance(value, bytes):
         return _mask_text(value.decode("utf-8", errors="replace"))

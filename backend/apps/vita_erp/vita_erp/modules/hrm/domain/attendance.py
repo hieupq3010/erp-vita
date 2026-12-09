@@ -76,7 +76,10 @@ def _incomplete(
     return DayResult("Thiếu chấm ra", cong_leave=leave_half, needs_explanation=True)
 
 
-def compute_day(d: DayInput, cfg: AttendanceConfig = AttendanceConfig()) -> DayResult:
+_DEFAULT_CFG = AttendanceConfig()
+
+
+def compute_day(d: DayInput, cfg: AttendanceConfig = _DEFAULT_CFG) -> DayResult:
     weekend = d.day.weekday() >= 5
     if d.holiday:
         return DayResult("Lễ", cong=Decimal(1) if not weekend else Decimal(0))

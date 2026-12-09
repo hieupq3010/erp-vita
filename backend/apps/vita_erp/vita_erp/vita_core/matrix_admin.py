@@ -69,7 +69,7 @@ def parse_flag(raw: Any) -> bool:
 def _scopes(raw: Any, idx: int) -> tuple[str, ...]:
     if isinstance(raw, str):
         parts = [p.strip() for p in raw.split(",") if p.strip()]
-    elif isinstance(raw, (list, tuple)):
+    elif isinstance(raw, list | tuple):
         items: list[Any] = list(raw)  # pyright: ignore[reportUnknownArgumentType]
         if not all(isinstance(p, str) for p in items):
             raise InvalidGrantError(f"grant {idx}: scopes must be strings")

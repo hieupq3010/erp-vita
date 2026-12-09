@@ -198,7 +198,7 @@ def map_errors(fn: Callable[..., Any]) -> Callable[..., Any]:
             frappe.log_error(title=f"Vita ERR_INVALID_INPUT ref {cid}", message=repr(e))
             _throw(400, "ERR_INVALID_INPUT", "invalid input", cid)
         except Exception as e:
-            if isinstance(e, (frappe.ValidationError, frappe.PermissionError)) or (
+            if isinstance(e, frappe.ValidationError | frappe.PermissionError) or (
                 type(e).__module__.split(".")[0] == "frappe"
             ):
                 raise

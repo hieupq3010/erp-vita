@@ -40,10 +40,7 @@ def _sub_features() -> dict[str, dict[str, bool]]:
     return out
 
 
-@frappe.whitelist()
-@frappe_api.map_errors
-def get_settings() -> dict[str, Any]:
-    frappe_api.require_admin()
+def _state() -> dict[str, Any]:
     req = _requested()
     core = _core_effective()
     return {
@@ -52,6 +49,13 @@ def get_settings() -> dict[str, Any]:
         "effective": parity_registry.effective_state(req, core),
         "sub_features": _sub_features(),
     }
+
+
+@frappe.whitelist()
+@frappe_api.map_errors
+def get_settings() -> dict[str, Any]:
+    frappe_api.require_admin()
+    return _state()
 
 
 @frappe.whitelist(methods=["POST"])
@@ -91,15 +95,12 @@ def set_module(module: str, enabled: int | str, cascade: int | str = 0) -> dict[
             {"module": key, "from": was, "to": flag},
         )
     frappe_api.invalidate_module_cache()
-    return {
-        "changed": targets,
-        "effective": parity_registry.effective_state({**req, **targets}, core),
-    }
+    return _state()
 
 
 @frappe.whitelist(methods=["POST"])
 @frappe_api.map_errors
-def set_sub_feature(module: str, feature: str, enabled: int | str) -> dict[str, dict[str, bool]]:
+def set_sub_feature(module: str, feature: str, enabled: int | str) -> dict[str, Any]:
     frappe_api.require_admin()
     spec = parity_registry.get_module(module)
     if feature not in {s.key for s in spec.sub_features}:
@@ -120,4 +121,4 @@ def set_sub_feature(module: str, feature: str, enabled: int | str) -> dict[str, 
         {"module": module, "feature": feature, "to": cur[feature]},
     )
     frappe_api.invalidate_module_cache()
-    return _sub_features()
+    return _state()

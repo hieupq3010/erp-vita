@@ -8,13 +8,6 @@ export interface BookSummary {
 
 export type Direction = 'IN' | 'OUT'
 
-export interface EntryForm {
-  book: string
-  direction: Direction
-  amount: string
-  kind: string
-  ref: string
-}
 
 export interface ImportRowPreview {
   line: number

@@ -91,7 +91,7 @@ export function canApproveStocktake(creator: string, user: string): boolean {
   return creator !== user
 }
 
-export const JOB_DISPLAY_ORDER: readonly JobStage[] = ['Chờ gửi', 'Cần soạn', 'Đã soạn', 'Đang giao', 'Giao lỗi']
+const JOB_DISPLAY_ORDER: readonly JobStage[] = ['Chờ gửi', 'Cần soạn', 'Đã soạn', 'Đang giao', 'Giao lỗi']
 
 const JOB_ACTIONS: Readonly<Record<JobStage, readonly JobAction[]>> = {
   'Cần soạn': ['pick_done', 'ship', 'cancel'],

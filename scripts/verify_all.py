@@ -164,6 +164,9 @@ def gate_build_e2e() -> Gate:
     g = Gate("6_build_and_e2e")
     g.steps.append(run([NPM, "run", "build"], FRONTEND))
     g.steps.append(run([NPX, "playwright", "test", "--reporter=dot"], FRONTEND))
+    g.steps.append(
+        run([NPX, "playwright", "test", "-c", "playwright.parity.config.ts", "--reporter=dot"], FRONTEND)
+    )
     return g
 
 

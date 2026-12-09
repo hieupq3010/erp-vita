@@ -4,7 +4,7 @@ import type { Direction, ImportPreview } from './types'
 /** Dung sai đối chiếu 1đ (khớp backend: allocation.TOLERANCE). */
 const TOLERANCE_CENTS = 100n
 
-export type AllocationStatus = 'UNRECONCILED' | 'PARTIAL' | 'RECONCILED'
+type AllocationStatus = 'UNRECONCILED' | 'PARTIAL' | 'RECONCILED'
 
 /** ending == opening + in - out (không dùng float). Chuỗi sai định dạng -> false. */
 export function balanceHolds(opening: string, totalIn: string, totalOut: string, ending: string): boolean {

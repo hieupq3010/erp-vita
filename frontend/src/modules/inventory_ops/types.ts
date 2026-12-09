@@ -22,12 +22,6 @@ export interface IssueSimResult {
   readonly shortage: string
 }
 
-export interface ReceiptSimResult {
-  readonly simulated: boolean
-  readonly errors: Readonly<Record<string, readonly string[]>>
-  readonly received_total: string
-  readonly remaining_after: Readonly<Record<string, string>>
-}
 
 export interface OpResult {
   readonly name: string

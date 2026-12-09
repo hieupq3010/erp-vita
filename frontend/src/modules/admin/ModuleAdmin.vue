@@ -4,7 +4,7 @@ import { CORE_MODULE_IDS } from '../../core/access'
 import { callMethod } from '../../core/api'
 import { describeError } from '../../core/apiError'
 import { loadSession, session } from '../../core/session'
-import ParityModulesSettingsPanel from '../settings/ParityModulesSettingsPanel.vue'
+import ParityModulesSettingsPanel from './ParityModulesSettingsPanel.vue'
 
 const error = ref<string | null>(null)
 

@@ -1,6 +1,6 @@
 import { callMethod } from '../../core/api'
 import { methodPath } from '../../core/docConfig'
-import type { IssueSimResult, JobAction, OpResult, ReceiptSimResult } from './types'
+import type { IssueSimResult, JobAction, OpResult } from './types'
 
 const M = 'mod_inventory_ops'
 const p = (fn: string): string => methodPath(M, `inventory_ops.${fn}`)
@@ -9,9 +9,6 @@ export function simulateIssue(warehouse: string, item: string, qty: string, desi
   return callMethod<IssueSimResult>(p('simulate_issue'), { warehouse, item, qty, designated_lot: designatedLot ?? null })
 }
 
-export function simulateReceipt(warehouse: string, lines: readonly Record<string, unknown>[]): Promise<ReceiptSimResult> {
-  return callMethod<ReceiptSimResult>(p('simulate_receipt'), { warehouse, lines: JSON.stringify(lines) })
-}
 
 export function simulateTransfer(source: string, dest: string, lines: readonly Record<string, unknown>[]): Promise<{ simulated: boolean; state: string }> {
   return callMethod<{ simulated: boolean; state: string }>(p('simulate_transfer'), { source, dest, lines: JSON.stringify(lines) })

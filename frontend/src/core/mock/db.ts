@@ -201,11 +201,22 @@ function requestedModules(): Record<string, boolean> {
   return raw ? (JSON.parse(raw) as Record<string, boolean>) : {}
 }
 
+const PARITY_DEPS: Readonly<Record<string, readonly string[]>> = {
+  mod_treasury: ['mod_accounting'],
+  mod_einvoice: ['mod_accounting'],
+  mod_accounting_reports: ['mod_accounting'],
+  mod_inventory_ops: ['mod_inventory'],
+  mod_tender_kanban: ['mod_tender_moq'],
+  mod_hrm_comp: ['mod_hrm'],
+}
+
 export function effectiveModules(): Record<string, boolean> {
   const saved = requestedModules()
   const out: Record<string, boolean> = {}
   for (const m of MODULE_IDS) out[m] = m === 'mod_core' || saved[m] === true
   for (const m of ['mod_retail', 'mod_tender_moq']) out[m] = out[m] === true && out['mod_inventory'] === true
+  // 12 module parity: bật hiệu lực chỉ khi phụ thuộc lõi bật (khớp parity_registry.PARITY_HARD_DEPS)
+  for (const [m, deps] of Object.entries(PARITY_DEPS)) out[m] = out[m] === true && deps.every((d) => out[d] === true)
   return out
 }
 

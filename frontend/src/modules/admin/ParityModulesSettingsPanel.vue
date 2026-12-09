@@ -2,7 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { describeError, isForbidden } from '../../core/apiError'
 import { loadSession } from '../../core/session'
-import { fetchParitySettings, setCoreModule, setParityModule, setParitySubFeature } from './api'
+import { fetchParitySettings, setCoreModule, setParityModule, setParitySubFeature } from './parity_api'
 import {
   effectiveState,
   metaOf,

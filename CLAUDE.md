@@ -4,7 +4,7 @@ Người dùng: phụ trách IT Novamed, xưng "anh", em xưng "em", trả lời
 
 ## Bản đồ
 - `backend/apps/vita_erp/vita_erp/vita_core/` — lõi: registry, rbac, flags, contracts, observability.
-- `backend/apps/vita_erp/vita_erp/modules/<mod>/{domain,services,api}` — 10 module (`mod_core` luôn bật).
+- `backend/apps/vita_erp/vita_erp/modules/<mod>/{domain,services,api}` — 22 module: 10 lõi (`mod_core` luôn bật) + 12 parity (CRM, omnichannel, portal/miniapp, treasury, einvoice, accounting_reports, inventory_ops, tender_kanban, hrm_comp, projects, collab, ai_copilot). Khai báo ở `vita_core/parity_registry.py`, gộp vào `registry.ALL_MODULES`/`HARD_DEPS`.
 - `frontend/src/{core,design-system,modules/<mod>}` — Vue 3 + TS strict.
 - `formal/` Z3 + TLA+. `scripts/verify_all.py` = cổng duy nhất. `deploy/canary/` rollout/rollback.
 - Tham chiếu chỉ đọc (không git): `base-account-to-vita/` (design), `viindoo-erp-to-vita/06_vita_webapp_blueprint/` (đặc tả), `vita_tender_moq.md` (14 edge-case). Nguồn cũ: `E:\erp-hynozen`, `E:\erp-novamed`.
@@ -39,3 +39,9 @@ Người dùng: phụ trách IT Novamed, xưng "anh", em xưng "em", trả lời
 11. `submit_for_approval(ref_doctype, ref_name)` chỉ nhận hai tham số; số tiền, cấp duyệt (`vita_default_approval_levels`, phép dùng `vita_leave_chain`) và SLA do server quyết định; một chứng từ chỉ có một phiếu duyệt mở (409 `ERR_DUPLICATE_APPROVAL`). Không ghi trực tiếp qua `/api/resource`: DocPerm role Employee chỉ đọc, thay đổi đi qua service/API đã kiểm ma trận ở mức bản ghi.
 12. `after_install` chỉ seed cờ module, không seed quyền ma trận (deny by default). `/api/vita/health` và `/api/vita/metrics` do nginx rewrite sang `/api/method/vita_erp.vita_core.frappe_api.{health,metrics}`; Frappe không tự route `/api/vita/*`.
 13. SPA chạy dưới `/vita/...` (history base `/`), asset ở `/assets/vita_erp/vita/`; mọi route SPA phải bắt đầu bằng `/vita/`.
+
+## Quyết định bổ sung (2026-12-09, đợt 3: nối 12 module parity)
+11. 12 module parity mặc định: BẬT `mod_crm, mod_treasury, mod_inventory_ops, mod_hrm_comp, mod_projects, mod_collab, mod_accounting_reports, mod_tender_kanban`; TẮT (chờ khoá/webhook production) `mod_omnichannel, mod_einvoice, mod_ai_copilot, mod_portal_miniapp`. Hàng `Vita Module Config` tạo bởi `setup.install.seed_module_configs` (cả `after_install` và `after_migrate`, không ghi đè lựa chọn quản trị viên).
+12. DocType của module parity nằm ở `vita_core/doctype/` (module "Vita Core") như DocType lõi; DocType con ở `doctype_map.CHILD_DOCTYPES`. Dữ liệu lương/sổ quỹ/HĐĐT chỉ System Manager (đi qua service), không mở REST cho Employee.
+13. Settings: `vita_core/parity_settings_api.py` (bật/tắt + cascade + sub-feature) và panel `modules/admin/ParityModulesSettingsPanel.vue`. `ai_enabled` mặc định tắt, `ai_budget_cap` = 0, `einvoice_provider` = dryrun.
+14. Kiểm chứng riêng parity: `python scripts/parity_eval.py` (+ `formal/z3_parity_verify.py`, `playwright.parity.config.ts` đã nằm trong `verify_all`).

@@ -2,7 +2,9 @@
   "$schema": "https://unpkg.com/knip@5/schema.json",
   "entry": [
     "tests/unit/**/*.test.ts",
-    "tests/e2e/**/*.spec.ts"
+    "tests/e2e/**/*.spec.ts",
+    "src/parity_harness.ts",
+    "src/modules/ai_copilot/AiCopilotPanel.vue"
   ],
   "project": [
     "src/**/*.{ts,vue}",

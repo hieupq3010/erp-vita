@@ -8,8 +8,10 @@
 | 3 approvals/purchase/sales/contracts | chưa | — |
 | 4 Tổng kiểm + adversarial review | review Phase 1 đã làm 1 vòng, đã sửa các lỗi logic pure | — |
 | 5 Git + canary | chưa, thiếu thông tin kết nối | — |
+| 6 Full-parity (12 module Hynozen/Novamed) | **xong, đã nối registry/hooks/router/Settings** | pytest 1428 pass; vitest 205 pass (23 file); Z3 gốc + parity 23/23 PROVED; Playwright 68 (mock) + 38 (parity harness); import-linter 5 kept/0 broken; ruff/pyright/vulture/vue-tsc/eslint/knip/depcruise = 0 lỗi; mutation 89.9% (chạy trước khi sửa lint) |
 
-`verify_all.py` verdict hiện tại: **PARTIAL** (cổng 5 SKIPPED: không có bench/docker; mutation chạy riêng).
+`verify_all.py --skip-mutation` verdict: **PARTIAL** (cổng 5 SKIPPED: không có bench/docker; mutation chạy riêng ~52 phút, đạt 89.9% >= 80%, exit 0).
+Chưa làm với 12 module parity (cần CI/bench): test tích hợp services/api, adapter HTTP thật (Zalo/Meta/PayOS/Vietinvoice), UI soạn chính sách/rule lương, UI import sao kê, UI điều chỉnh/thay thế HĐĐT. Chi tiết: `PROGRESS_PARITY.md`, `scripts/wire_parity_modules.md`.
 
 ## Chưa kiểm chứng (nói thẳng)
 - `frappe_api.py`, DocType JSON, hooks: chưa từng chạy với Frappe thật (không có bench). Cần FrappeTestCase ở CI.

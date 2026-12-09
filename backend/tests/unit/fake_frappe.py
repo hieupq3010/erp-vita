@@ -256,11 +256,11 @@ class FakeFrappe(types.ModuleType):
 
     @staticmethod
     def _ok(actual: Any, cond: Any) -> bool:
-        if isinstance(cond, (list, tuple)) and cond and cond[0] == "in":
+        if isinstance(cond, list | tuple) and cond and cond[0] == "in":
             return actual in cond[1]
-        if isinstance(cond, (list, tuple)) and cond and cond[0] == "is":
+        if isinstance(cond, list | tuple) and cond and cond[0] == "is":
             return actual not in (None, "")
-        if isinstance(cond, (list, tuple)) and len(cond) == 2 and cond[0] in _CMP:
+        if isinstance(cond, list | tuple) and len(cond) == 2 and cond[0] in _CMP:
             return actual is not None and _CMP[cond[0]](actual, cond[1])
         return actual == cond
 

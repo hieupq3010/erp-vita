@@ -15,6 +15,7 @@ import {
 import { hrmHandlers } from './hrm'
 import { batches, inventoryHandlers, reservedQty } from './inventory'
 import { MOCK_CUSTOMERS, retailHandlers } from './retail'
+import { parityHandlers } from './parity'
 import { tenderHandlers } from './tender'
 
 export { mockBootstrap }
@@ -88,6 +89,7 @@ const HANDLERS: Record<string, Handler> = {
   ...retailHandlers(),
   ...hrmHandlers(),
   ...tenderHandlers(),
+  ...parityHandlers(),
 
   // ---- core ----
   /** Chỉ System Manager (action lock_unlock của mod_core). Phụ thuộc cứng áp ở effectiveModules. */

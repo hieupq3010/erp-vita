@@ -77,6 +77,3 @@ export function createEvent(
   })
 }
 
-export function rsvp(name: string, answer: 'YES' | 'NO' | 'MAYBE'): Promise<{ answer: string }> {
-  return callMethod(p('rsvp'), { name, answer })
-}

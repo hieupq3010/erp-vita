@@ -10,12 +10,12 @@ export const PARITY_CATEGORIES = [
   'Nhân sự, Cộng tác & AI',
 ] as const
 
-export interface ParitySubFeature {
+interface ParitySubFeature {
   readonly key: string
   readonly label: string
 }
 
-export interface ParityModuleMeta {
+interface ParityModuleMeta {
   readonly key: string
   readonly label: string
   readonly category: (typeof PARITY_CATEGORIES)[number]
@@ -109,7 +109,7 @@ export function activeDependents(requested: Flags, coreEffective: Flags, module:
     .sort()
 }
 
-export type ToggleCheck =
+type ToggleCheck =
   | { readonly ok: true }
   | { readonly ok: false; readonly kind: 'missing_deps' | 'has_dependents'; readonly modules: readonly string[] }
 

@@ -9,7 +9,7 @@ import ForbiddenView from './core/ForbiddenView.vue'
 import { forbiddenLocation, guardRoute } from './core/guard'
 import { loadSession, session } from './core/session'
 import HarnessApp from './parity_harness/HarnessApp.vue'
-import ParityModulesSettingsPanel from './modules/settings/ParityModulesSettingsPanel.vue'
+import ParityModulesSettingsPanel from './modules/admin/ParityModulesSettingsPanel.vue'
 import { parityRoutes } from './router/parity_routes'
 
 const router = createRouter({

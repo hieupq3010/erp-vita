@@ -1,11 +1,9 @@
 import { callMethod } from '../../core/api'
 import { methodPath } from '../../core/docConfig'
-import type { InvoiceResult, PayloadLineInput, PayloadPreview } from './types'
+import type { InvoiceResult } from './types'
 
 const p = (fn: string): string => methodPath('mod_einvoice', `einvoice.${fn}`)
 
-export const simulatePayload = (lines: readonly PayloadLineInput[], grand_total: string): Promise<PayloadPreview> =>
-  callMethod<PayloadPreview>(p('simulate_payload'), { lines: JSON.stringify(lines), grand_total })
 
 export const issueInvoice = (name: string): Promise<InvoiceResult> => callMethod<InvoiceResult>(p('issue'), { name })
 

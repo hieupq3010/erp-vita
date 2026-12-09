@@ -62,9 +62,6 @@ export function filterItems(items: readonly WorkItem[], q: string, onlyOverdue: 
   )
 }
 
-export function overdueLabel(item: WorkItem): string {
-  return item.overdue ? 'Quá hạn' : ''
-}
 
 export function progressTone(pct: number): 'done' | 'mid' | 'low' {
   const v = clampPct(pct)

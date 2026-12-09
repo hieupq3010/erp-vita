@@ -135,7 +135,7 @@ export function splitEven(total: string, n: number): string[] | null {
   return Array.from({ length: n }, (_, i) => (base + (i < extra ? 1n : 0n)).toString())
 }
 
-export interface RunRowInput {
+interface RunRowInput {
   employee: string
   base_salary: string
   metrics?: Record<string, string>

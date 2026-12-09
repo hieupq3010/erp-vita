@@ -35,14 +35,6 @@ export interface Board {
   cancelled: WorkItem[]
 }
 
-export interface ProjectRow {
-  name: string
-  title: string
-  manager: string
-  status: string
-  due_date: string | null
-  progress: number
-}
 
 export interface Counters {
   open: number

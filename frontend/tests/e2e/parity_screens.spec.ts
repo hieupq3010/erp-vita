@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { installBackend, ParityBackend, SCREENS } from './parity_mock'
-import { PARITY_KEYS } from '../../src/modules/settings/parity_settings'
+import { PARITY_KEYS } from '../../src/modules/admin/parity_settings'
 
 for (const [module, path] of SCREENS) {
   test(`mở ${path} (${module}) không lỗi console, không bị chặn`, async ({ page }) => {
