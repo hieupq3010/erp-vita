@@ -15,6 +15,8 @@ type = forbidden
 source_modules =
     vita_erp.modules.approvals.domain
     vita_erp.modules.inventory.domain
+    vita_erp.modules.tender_moq.domain
+    vita_erp.modules.retail.domain
 forbidden_modules =
     frappe
 allow_indirect_imports = True
@@ -25,3 +27,7 @@ type = independence
 modules =
     vita_erp.modules.approvals
     vita_erp.modules.inventory
+    vita_erp.modules.tender_moq
+    vita_erp.modules.retail
+    vita_erp.modules.hrm
+    vita_erp.modules.accounting

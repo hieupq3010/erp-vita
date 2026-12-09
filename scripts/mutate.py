@@ -24,11 +24,21 @@ TARGETS = [
     "vita_erp/vita_core/registry.py",
     "vita_erp/vita_core/rbac.py",
     "vita_erp/modules/approvals/domain/engine.py",
-    "vita_erp/modules/inventory/domain/fefo.py",
+    "vita_erp/vita_core/fefo.py",
+    "vita_erp/modules/tender_moq/domain/contract_quota.py",
+    "vita_erp/modules/tender_moq/domain/shelf_life_fefo.py",
+    "vita_erp/modules/tender_moq/domain/forecast_minmax.py",
+    "vita_erp/modules/tender_moq/domain/lead_time_sla.py",
+    "vita_erp/modules/tender_moq/domain/moq_copurchase.py",
+    "vita_erp/modules/retail/domain/commission.py",
+    "vita_erp/modules/accounting/domain/invoicing.py",
 ]
 TESTS = [
     "tests/unit/test_core_domain.py",
     "tests/unit/test_review_fixes.py",
+    "tests/unit/test_tender_moq.py",
+    "tests/unit/test_retail_hrm.py",
+    "tests/unit/test_accounting_ports.py",
     "tests/property",
 ]
 

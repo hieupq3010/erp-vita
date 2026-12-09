@@ -36,3 +36,9 @@ def test_health_and_request_id():
     assert aggregate_health({"db": True, "redis": False}, ["mod_core"])["status"] == "degraded"
     assert aggregate_health({"db": True}, [])["status"] == "ok"
     assert new_request_id() != new_request_id()
+
+
+def test_redact_kv_in_strings_and_no_overmatch():
+    assert "abc123" not in redact("login token=abc123 ok")
+    assert "hunter2" not in redact("password: hunter2")
+    assert redact({"passenger": "Nguyen"}) == {"passenger": "Nguyen"}

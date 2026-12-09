@@ -29,3 +29,9 @@ Có: python 3.12 (venv 3.14), node 24, uv, ruff, pytest, hypothesis, z3, pyright
 
 ## Cần người dùng (Phase 5)
 Git remote URL, SSH target, deploy path, `.env` production, xác nhận cutover.
+
+## Checkpoint 2 — Phase 2 (domain)
+- Thêm domain: tender_moq (5 file, TC-A1..D3), retail (pricing, commission), hrm (attendance, leave), accounting (invoicing), `vita_core.contracts` (Ports + null-object), `vita_core.fefo`.
+- verify_all: PARTIAL (gate 5 SKIPPED, không có bench). pytest 73 pass; mutation 81.0% (234/289, ngưỡng 80); Z3 PASS; vitest, build, Playwright PASS; lint/type 0 lỗi.
+- Chưa làm: services/api và doctype cho module mới, nối hook has_permission/permission_query_conditions, hrm/retail còn thiếu phần (xem manifest scout), TLC/FrappeTestCase chưa chạy.
+- Cần anh chốt: CEO deferral T5, cơ sở % khi chồng KM phần trăm, đơn vị túi bậc tích luỹ, Nominatim gửi GPS ra ngoài, công thức phép năm (nguồn cũ không có).

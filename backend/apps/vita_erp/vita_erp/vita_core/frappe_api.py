@@ -142,3 +142,74 @@ def health() -> dict[str, Any]:
     if frappe.session.user == "Guest":
         return {"status": out["status"]}
     return out
+
+
+# ---- Hook quyền cho DocType của module (chặn /api/resource, frappe.get_doc, doc_events) ----
+# DOCTYPE_MODULE do từng module đăng ký (xem modules/*/doctypes.py ở Phase 2+).
+DOCTYPE_MODULE: dict[str, str] = {}
+
+
+def has_permission(doc: Any, user: str | None = None, permission_type: str | None = None) -> bool:
+    module = DOCTYPE_MODULE.get(doc.doctype)
+    if module is None:
+        return True  # Frappe tự quyết; hook chỉ được từ chối thêm
+    if not registry.effective_state(_requested_modules()).get(module, False):
+        return False
+    action = {"read": "read", "write": "write", "create": "create", "delete": "delete",
+              "submit": "submit", "cancel": "cancel", "print": "print", "export": "export"}.get(permission_type or "read")  # fmt: skip
+    if action is None:
+        return False
+    rec = rbac.Record(owner=getattr(doc, "owner", "") or "", department=getattr(doc, "department", None),
+                      branch=getattr(doc, "branch", None))  # fmt: skip
+    return rbac.decide(
+        _current_user(), _load_matrix(), _requested_modules(), module, action, rec
+    ).allowed
+
+
+def permission_query_conditions(user: str | None = None, doctype: str | None = None) -> str:
+    """Danh sách: module tắt hoặc không có quyền read -> không thấy dòng nào."""
+    module = DOCTYPE_MODULE.get(doctype or "")
+    if module is None:
+        return ""
+    if not registry.effective_state(_requested_modules()).get(module, False):
+        return "1=0"
+    u = _current_user()
+    d = rbac.decide(u, _load_matrix(), _requested_modules(), module, "read")
+    if not d.allowed:
+        return "1=0"
+    scopes: set[rbac.Scope] = set()
+    for pos in u.positions:
+        for g in _load_matrix().get(pos, ()):
+            if g.module == module and g.action == "read":
+                scopes |= g.scopes
+    if rbac.Scope.COMPANY_ALL in scopes:
+        return ""
+    conds = []
+    if rbac.Scope.OWN_ONLY in scopes:
+        conds.append(f"`tab{doctype}`.owner = {frappe.db.escape(u.id)}")
+    if rbac.Scope.DEPARTMENT in scopes and u.departments:
+        conds.append(
+            f"`tab{doctype}`.department in ({', '.join(frappe.db.escape(x) for x in u.departments)})"
+        )
+    if rbac.Scope.BRANCH_WAREHOUSE in scopes and u.branches:
+        conds.append(
+            f"`tab{doctype}`.branch in ({', '.join(frappe.db.escape(x) for x in u.branches)})"
+        )
+    return "(" + " or ".join(conds) + ")" if conds else "1=0"
+
+
+@frappe.whitelist()
+def set_module(module: str, enabled: int | str) -> dict[str, bool]:
+    """Bật/tắt module. Deny-by-default: cần lock_unlock trên mod_core + kiểm phụ thuộc cứng."""
+    check("mod_core", "lock_unlock")
+    on = bool(int(enabled))
+    cur = _requested_modules()
+    registry.validate_toggle(cur, module, on)
+    name = frappe.db.get_value("Vita Module Config", {"module_id": module})
+    doc = (
+        frappe.get_doc("Vita Module Config", name) if name else frappe.new_doc("Vita Module Config")
+    )
+    doc.module_id, doc.enabled = module, int(on)
+    doc.save(ignore_permissions=True)  # quyền đã kiểm ở check()
+    frappe.cache().delete_value(_CACHE_KEY)
+    return registry.effective_state(_requested_modules())

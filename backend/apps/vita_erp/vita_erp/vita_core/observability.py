@@ -9,9 +9,12 @@ import uuid
 from collections.abc import Mapping
 from typing import Any
 
-_SECRET_KEY = re.compile(r"(pass(word)?|token|secret|authorization|api[_-]?key|cookie)", re.I)
+_SECRET_KEY = re.compile(
+    r"(passw(or)?d|passwd|pwd|token|secret|authorization|api[_-]?key|cookie)", re.I
+)
 _EMAIL = re.compile(r"[\w.+-]+@[\w-]+(\.[\w-]+)+")
 _PHONE = re.compile(r"(?<!\d)(\+?\d[\d .-]{8,}\d)(?!\d)")
+_KV = re.compile(r"(?i)\b(passw(?:or)?d|pwd|token|secret|api[_-]?key|authorization)\s*[=:]\s*\S+")
 REDACTED = "[REDACTED]"
 
 
@@ -27,6 +30,7 @@ def redact(value: Any, key: str = "") -> Any:
     if isinstance(value, (list, tuple)):
         return [redact(v, key) for v in value]  # pyright: ignore[reportUnknownVariableType]
     if isinstance(value, str):
+        value = _KV.sub(lambda m: f"{m.group(1)}={REDACTED}", value)
         return _PHONE.sub(REDACTED, _EMAIL.sub(REDACTED, value))
     return value
 
