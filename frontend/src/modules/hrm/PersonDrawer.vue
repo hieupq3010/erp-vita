@@ -25,6 +25,7 @@ const emit = defineEmits<{ close: []; pick: [id: string] }>()
       <p v-if="manager">Quản lý trực tiếp: <button type="button" class="bbtn ghost" @click="emit('pick', manager.id)">{{ manager.name }}</button></p>
     </template>
     <template #footer>
+      <router-link v-if="person" :to="`/vita/hrm/profile/${person.id}`" class="bbtn">Xem hồ sơ</router-link>
       <router-link v-if="person" :to="{ path: '/vita/hrm/org', query: { focus: person.id } }" class="bbtn">Xem trên sơ đồ</router-link>
       <button type="button" class="bbtn primary" @click="emit('close')">Đóng</button>
     </template>
