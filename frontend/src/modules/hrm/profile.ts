@@ -27,7 +27,7 @@ export interface Profile {
   is_self: boolean
 }
 
-export interface ProfileEdit {
+interface ProfileEdit {
   employee_name: string
   designation: string
   cell_number: string

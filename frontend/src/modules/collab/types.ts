@@ -15,6 +15,22 @@ export interface ChatMessage {
   sender: string
   body: string
   creation: string
+  parent_seq: number
+  task_ref: string
+  replies: number
+}
+
+export interface ThreadItem {
+  channel: string
+  channel_title: string
+  kind: ChannelKind
+  root_seq: number
+  root_sender: string
+  root_body: string
+  replies: number
+  last_seq: number
+  unread: number
+  participants: string[]
 }
 
 export interface AgendaItem {

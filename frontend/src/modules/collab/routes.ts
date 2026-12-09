@@ -7,6 +7,11 @@ export const collabRoutes: RouteRecordRaw[] = [
     meta: { module: 'mod_collab', requires: 'read', title: 'Chat nội bộ' },
   },
   {
+    path: '/vita/chat/:kenh',
+    component: () => import('./ChatView.vue'),
+    meta: { module: 'mod_collab', requires: 'read', title: 'Chat nội bộ' },
+  },
+  {
     path: '/vita/meetings',
     component: () => import('./MeetingView.vue'),
     meta: { module: 'mod_collab', requires: 'read', title: 'Cuộc họp' },

@@ -12,6 +12,7 @@ import type {
   MeetingDetail,
   MeetingRole,
   MeetingSummary,
+  ThreadItem,
 } from './types'
 
 const p = (fn: string): string => methodPath('mod_collab', `collab.${fn}`)
@@ -28,8 +29,16 @@ export function messages(channel: string, afterSeq = 0): Promise<ChatMessage[]> 
   return callMethod<ChatMessage[]>(p('messages'), { channel, after_seq: afterSeq })
 }
 
-export function postMessage(channel: string, body: string): Promise<{ channel: string; seq: number }> {
-  return callMethod(p('post_message'), { channel, body })
+export function postMessage(channel: string, body: string, parentSeq = 0): Promise<{ channel: string; seq: number; parent_seq: number }> {
+  return callMethod(p('post_message'), { channel, body, parent_seq: parentSeq })
+}
+
+export function listThreads(): Promise<ThreadItem[]> {
+  return callMethod<ThreadItem[]>(p('list_threads'), {})
+}
+
+export function createTaskFromMessage(channel: string, seq: number, assignee = '', dueDate = ''): Promise<{ task: string; created: boolean }> {
+  return callMethod(p('create_task_from_message'), { channel, seq, assignee, due_date: dueDate })
 }
 
 export function markRead(channel: string, seq: number): Promise<{ last_read: number }> {

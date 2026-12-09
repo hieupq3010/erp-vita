@@ -52,8 +52,24 @@ def messages(channel: str, after_seq: Any = 0, limit: Any = 100) -> list[dict[st
 @frappe.whitelist(methods=["POST"])
 @module_guard(M)
 @map_errors
-def post_message(channel: str, body: str) -> dict[str, Any]:
-    return svc.post_message(channel, body)
+def post_message(channel: str, body: str, parent_seq: Any = 0) -> dict[str, Any]:
+    return svc.post_message(channel, body, int(parent_seq))
+
+
+@frappe.whitelist()
+@module_guard(M)
+@map_errors
+def list_threads() -> list[dict[str, Any]]:
+    return svc.list_threads()
+
+
+@frappe.whitelist(methods=["POST"])
+@module_guard(M)
+@map_errors
+def create_task_from_message(
+    channel: str, seq: Any, assignee: str = "", due_date: str = ""
+) -> dict[str, Any]:
+    return svc.create_task_from_message(channel, int(seq), assignee, due_date)
 
 
 @frappe.whitelist(methods=["POST"])

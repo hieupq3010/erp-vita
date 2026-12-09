@@ -31,6 +31,17 @@
    "label": "Body"
   },
   {
+   "fieldname": "parent_seq",
+   "fieldtype": "Int",
+   "label": "Tin gốc của luồng (0 = tin thường)",
+   "default": "0"
+  },
+  {
+   "fieldname": "task_ref",
+   "fieldtype": "Data",
+   "label": "Việc đã tạo từ tin này"
+  },
+  {
    "fieldname": "department",
    "fieldtype": "Link",
    "label": "Phòng ban",

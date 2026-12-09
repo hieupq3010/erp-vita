@@ -22,7 +22,7 @@ import { collabRoutes } from '../../modules/collab/routes'
 import type { ActionItem, CalendarEvent, Channel, ChatMessage } from '../../modules/collab/types'
 
 const chan = (over: Partial<Channel> = {}): Channel => ({ name: 'C1', title: 'Chung', kind: 'CHANNEL', members: ['a', 'b'], unread: 0, ...over })
-const msg = (seq: number, body = 'x'): ChatMessage => ({ name: `M${seq}`, seq, sender: 'a', body, creation: '' })
+const msg = (seq: number, body = 'x'): ChatMessage => ({ name: `M${seq}`, seq, sender: 'a', body, creation: '', parent_seq: 0, task_ref: '', replies: 0 })
 const ev = (id: string, start: string, end: string, busy = false): CalendarEvent => ({ id, title: `ev ${id}`, start, end, busy_only: busy })
 
 describe('chat logic', () => {
@@ -124,7 +124,7 @@ describe('calendar logic', () => {
 
 describe('collabRoutes', () => {
   it('khai báo module và quyền', () => {
-    expect(collabRoutes.length).toBe(3)
+    expect(collabRoutes.length).toBe(4)
     for (const r of collabRoutes) {
       expect(r.meta?.module).toBe('mod_collab')
       expect(r.meta?.requires).toBe('read')

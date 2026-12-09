@@ -1,4 +1,24 @@
-import type { ActionItem, AgendaItem, CalendarEvent, Channel, ChatMessage, Conflict } from './types'
+import type { ActionItem, AgendaItem, CalendarEvent, Channel, ChannelKind, ChatMessage, Conflict, ThreadItem } from './types'
+
+/** Tin cấp 1 của kênh (không phải trả lời trong luồng). */
+export function topLevel(msgs: readonly ChatMessage[]): ChatMessage[] {
+  return msgs.filter((m) => m.parent_seq === 0)
+}
+
+/** Trả lời của một luồng, theo seq tăng dần. */
+export function repliesOf(msgs: readonly ChatMessage[], rootSeq: number): ChatMessage[] {
+  return msgs.filter((m) => m.parent_seq === rootSeq)
+}
+
+/** Tổng chưa đọc của tab Threads. */
+export function threadUnread(items: readonly ThreadItem[]): number {
+  return items.reduce((s, t) => s + Math.max(0, t.unread), 0)
+}
+
+/** Nhãn badge: kênh 1-1 hiển thị "1-1", nhóm "Nhóm", kênh chung không nhãn. */
+export function kindBadge(kind: ChannelKind): string {
+  return kind === 'DM' ? '1-1' : kind === 'GROUP' ? 'Nhóm' : ''
+}
 
 export function totalUnread(channels: readonly Channel[]): number {
   return channels.reduce((s, c) => s + Math.max(0, c.unread), 0)

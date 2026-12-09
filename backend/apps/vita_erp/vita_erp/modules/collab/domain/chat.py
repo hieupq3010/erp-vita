@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 import hashlib
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from enum import Enum
 
@@ -88,3 +88,70 @@ def add_member(kind: Kind, members: frozenset[str], actor: str, new: str) -> fro
     if actor not in members:
         raise PermissionDeniedError("Chỉ thành viên mới thêm người được.")
     return members | {new}
+
+
+# ---- Threads và tạo việc từ tin nhắn
+def thread_parent(parent_seq: int, parent_of: Mapping[int, int]) -> int:
+    """Kiểm tra tin gốc của luồng: phải tồn tại trong kênh và là tin cấp 1 (không lồng luồng). 0 = tin thường."""
+    if parent_seq == 0:
+        return 0
+    if parent_seq not in parent_of:
+        raise InvalidArgumentError("Tin gốc của luồng không tồn tại.")
+    if parent_of[parent_seq] != 0:
+        raise InvalidArgumentError("Chỉ trả lời vào tin gốc, không lồng luồng.")
+    return parent_seq
+
+
+@dataclass(frozen=True)
+class ThreadMsg:
+    seq: int
+    sender: str
+    parent_seq: int
+    body: str
+
+
+@dataclass(frozen=True)
+class ThreadSummary:
+    root_seq: int
+    root_sender: str
+    root_body: str
+    replies: int
+    last_seq: int
+    unread: int
+    participants: tuple[str, ...]
+
+
+def thread_summaries(
+    msgs: Sequence[ThreadMsg], user: str, last_read_seq: int
+) -> tuple[ThreadSummary, ...]:
+    """Các luồng có ít nhất một trả lời; luồng hoạt động gần nhất xếp trước.
+    Chưa đọc = trả lời của người khác sau mốc đã đọc."""
+    roots = {m.seq: m for m in msgs if m.parent_seq == 0}
+    replies: dict[int, list[ThreadMsg]] = {}
+    for m in msgs:
+        if m.parent_seq and m.parent_seq in roots:
+            replies.setdefault(m.parent_seq, []).append(m)
+    out: list[ThreadSummary] = []
+    for rseq, rs in replies.items():
+        root = roots[rseq]
+        who = tuple(sorted({root.sender, *(r.sender for r in rs)}))
+        unread = sum(1 for r in rs if r.seq > last_read_seq and r.sender != user)
+        out.append(
+            ThreadSummary(
+                rseq, root.sender, root.body, len(rs), max(r.seq for r in rs), unread, who
+            )
+        )
+    return tuple(sorted(out, key=lambda t: -t.last_seq))
+
+
+def task_title(body: str) -> str:
+    """Tên việc lấy từ dòng đầu của tin nhắn, tối đa 140 ký tự."""
+    line = next((ln.strip() for ln in body.splitlines() if ln.strip()), "")
+    if not line:
+        raise InvalidArgumentError("Tin nhắn trống, không tạo việc được.")
+    return line[:140]
+
+
+def task_key(channel: str, seq: int) -> str:
+    """Khóa idempotent: một tin chỉ sinh một việc."""
+    return f"chat:{channel}:{seq}"
