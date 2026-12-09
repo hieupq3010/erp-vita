@@ -9,6 +9,7 @@ import frappe  # type: ignore[import-not-found]
 
 from vita_erp.vita_core.frappe_api import map_errors, module_guard
 
+from ..services import portfolio_service as portfolio
 from ..services import project_service as svc
 
 M = "mod_projects"
@@ -99,3 +100,63 @@ def decide_extension(name: str, approve: Any = 0) -> dict[str, Any]:
 @map_errors
 def counters() -> dict[str, int]:
     return svc.counters()
+
+
+@frappe.whitelist()
+@module_guard(M)
+@map_errors
+def overview() -> dict[str, Any]:
+    return portfolio.overview()
+
+
+@frappe.whitelist()
+@module_guard(M)
+@map_errors
+def project_detail(name: str) -> dict[str, Any]:
+    return portfolio.project_detail(name)
+
+
+@frappe.whitelist()
+@module_guard(M)
+@map_errors
+def wizard_options() -> dict[str, Any]:
+    return portfolio.wizard_options()
+
+
+@frappe.whitelist(methods=["POST"])
+@module_guard(M)
+@map_errors
+def create_from_template(
+    title: str,
+    template: str = "blank",
+    manager: str = "",
+    due_date: str = "",
+    description: str = "",
+    members: Any = None,
+    start_date: str = "",
+) -> dict[str, Any]:
+    return portfolio.create_from_template(
+        title, template, manager, due_date, description, _json(members, []), start_date
+    )
+
+
+@frappe.whitelist(methods=["POST"])
+@module_guard(M)
+@map_errors
+def add_risk(
+    project: str,
+    title: str,
+    probability: Any = 3,
+    impact: Any = 3,
+    description: str = "",
+    mitigation: str = "",
+    risk_owner: str = "",
+) -> dict[str, Any]:
+    return portfolio.add_risk(project, title, probability, impact, description, mitigation, risk_owner)
+
+
+@frappe.whitelist(methods=["POST"])
+@module_guard(M)
+@map_errors
+def set_risk_status(name: str, status: str) -> dict[str, Any]:
+    return portfolio.set_risk_status(name, status)

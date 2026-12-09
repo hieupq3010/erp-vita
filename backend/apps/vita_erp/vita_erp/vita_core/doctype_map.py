@@ -43,6 +43,7 @@ DOCTYPE_MODULE: dict[str, str] = {
     "Vita Timesheet Month": "mod_hrm_comp",
     "Vita Inventory Op": "mod_inventory_ops",
     "Vita Project": "mod_projects",
+    "Vita Project Risk": "mod_projects",
     "Vita Work Item": "mod_projects",
     "Vita Tender Package": "mod_tender_kanban",
     "Vita Tender Package Task": "mod_tender_kanban",
