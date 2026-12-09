@@ -2,7 +2,7 @@
 import { can, type Bootstrap, type ModuleId } from './access'
 import type { IconName } from '../design-system/icons'
 
-export interface MenuItem {
+interface MenuItem {
   readonly label: string
   readonly route: string
   readonly icon: IconName
@@ -10,12 +10,12 @@ export interface MenuItem {
   readonly requires?: string
 }
 
-export interface MenuGroup {
+interface MenuGroup {
   readonly title: string
   readonly items: readonly MenuItem[]
 }
 
-export interface AppDef {
+interface AppDef {
   readonly id: string
   readonly label: string
   readonly desc: string
@@ -32,7 +32,7 @@ export interface AppDef {
 const m = (label: string, route: string, icon: IconName, module: ModuleId, requires?: string): MenuItem =>
   requires === undefined ? { label, route, icon, module } : { label, route, icon, module, requires }
 
-export const HRM_MENU: readonly MenuGroup[] = [
+const HRM_MENU: readonly MenuGroup[] = [
   {
     title: 'Cá nhân',
     items: [m('Ngày của tôi', '/vita/hrm/my-day', 'sun', 'mod_hrm'), m('Nghỉ phép & Quỹ phép', '/vita/hrm/leave', 'calendar', 'mod_hrm'), m('Đơn từ & Công tác', '/vita/hrm/requests', 'trip', 'mod_hrm')],

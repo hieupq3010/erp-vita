@@ -1,5 +1,5 @@
 /** Ký hiệu ô công cho ma trận Bảng công (nhân viên x ngày). Chỉ là cách hiển thị; số liệu do server tính. */
-export interface Code {
+interface Code {
   readonly sym: string
   readonly tone: 'ok' | 'half' | 'warn' | 'leave' | 'trip' | 'bad' | 'off' | 'none'
   readonly label: string

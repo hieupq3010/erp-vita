@@ -12,7 +12,7 @@ from typing import Any
 
 import frappe  # type: ignore[import-not-found]
 
-from . import approver_queue, canary, matrix_admin, rbac, registry
+from . import approver_queue, canary, default_matrix, matrix_admin, rbac, registry
 from . import metrics as metrics_lib
 from .audit import format_audit
 from .doctype_map import (
@@ -616,6 +616,16 @@ def set_module(module: str, enabled: int | str) -> dict[str, bool]:
     )
     invalidate_module_cache()
     return registry.effective_state({**cur, module: on})
+
+
+@frappe.whitelist()
+def apply_position_template(position: str, template: str) -> dict[str, Any]:
+    """Áp mẫu quyền mặc định (vd `warehouse_keeper`) cho một Vị trí. Chỉ System Manager."""
+    import json
+
+    return upsert_position_role_matrix(
+        position, json.dumps(default_matrix.template_grants(template))
+    )
 
 
 @frappe.whitelist()

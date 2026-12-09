@@ -1,5 +1,5 @@
 /** Nhãn tiếng Việt cho mã trạng thái ngày công do server trả. */
-export const DAY_LABEL: Readonly<Record<string, string>> = {
+const DAY_LABEL: Readonly<Record<string, string>> = {
   NOT_APPLICABLE: 'Chưa áp dụng',
   HOLIDAY: 'Nghỉ lễ',
   WEEKEND: 'Cuối tuần',

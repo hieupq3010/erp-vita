@@ -1,6 +1,6 @@
 import { onBeforeUnmount, shallowRef } from 'vue'
 
-export interface PageAction {
+interface PageAction {
   readonly label: string
   readonly run: () => void
 }

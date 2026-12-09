@@ -1,6 +1,5 @@
 import type { Bootstrap } from './access'
 import { ApiError, extractCode } from './apiError'
-import { USER_KEY } from './mock/keys'
 import { csrfFrom, newRequestId } from './requestId'
 
 /** Mock chỉ bật khi chủ động đặt VITE_E2E_MOCK=1 (test cũ). Mặc định luôn gọi API thật; quyết định thật ở server. */
@@ -94,9 +93,3 @@ export async function logout(): Promise<void> {
   await fetch('/api/method/logout', { method: 'POST', headers: baseHeaders(), credentials: 'include' })
 }
 
-export function mockSetUser(user: string): void {
-  if (!MOCK) throw new Error('mockSetUser only available in mock mode')
-  localStorage.setItem(USER_KEY, user)
-}
-
-export const isMock = MOCK

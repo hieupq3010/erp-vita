@@ -33,7 +33,6 @@ CONF = _dict(
     {
         "vita_dev_live": 1,
         "db_type": "sqlite",
-        "vita_hrm_comp_ports": "dev_live.ports:build_ports",
     }
 )
 ERROR_LOG: list[dict[str, Any]] = []

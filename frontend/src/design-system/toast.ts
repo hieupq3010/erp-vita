@@ -1,6 +1,6 @@
 import { reactive } from 'vue'
 
-export interface ToastItem {
+interface ToastItem {
   readonly id: number
   readonly text: string
   readonly kind: 'ok' | 'error'

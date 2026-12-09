@@ -15,6 +15,8 @@ from vita_erp.vita_core.frappe_api import get_setting
 from ..domain.timesheet import AttendanceRules, OutsideMode
 from ..ports import PortSet, resolve_ports
 
+# Composition root (ngoài modules/): adapter Frappe ORM thật, nạp bằng importlib.
+DEFAULT_PORTS_FACTORY = "vita_erp.composition_hrm_comp:build_hrm_comp_ports"
 M = "mod_hrm_comp"
 TIMESHEET = "Vita Timesheet Month"
 RULE = "Vita Comp Rule"
@@ -25,7 +27,7 @@ POLICY_ACK = "Vita Policy Ack"
 
 
 def ports() -> PortSet:
-    return resolve_ports(str(frappe.conf.get("vita_hrm_comp_ports") or "") or None)
+    return resolve_ports(str(frappe.conf.get("vita_hrm_comp_ports") or "") or DEFAULT_PORTS_FACTORY)
 
 
 def parse_period(period: str) -> tuple[int, int]:

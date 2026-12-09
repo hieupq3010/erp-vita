@@ -1,7 +1,7 @@
 import { ref, type Ref } from 'vue'
 import { describeError, isForbidden } from '../../core/apiError'
 
-export interface Loader<T> {
+interface Loader<T> {
   readonly data: Ref<T | null>
   readonly loading: Ref<boolean>
   readonly error: Ref<string | null>

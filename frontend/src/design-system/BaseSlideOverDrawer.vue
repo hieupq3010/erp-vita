@@ -2,7 +2,7 @@
 import { nextTick, ref, useId, watch } from 'vue'
 import BaseIcon from './BaseIcon.vue'
 
-export interface ActivityEntry {
+interface ActivityEntry {
   readonly at: string
   readonly who: string
   readonly text: string

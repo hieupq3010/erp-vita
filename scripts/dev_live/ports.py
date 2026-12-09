@@ -1,80 +1,15 @@
-"""Adapter Port cho hrm_comp (bảng công): đọc bảng thật của hrm/approvals bằng ORM.
-
-vita_erp chưa có adapter Frappe cho các Port này (chỉ null-object), nên dev-live gắn qua
-`frappe.conf["vita_hrm_comp_ports"]`. Chỉ nạp dữ liệu; tính công vẫn do hrm_comp.domain.
-"""
+"""Adapter dev-live cho StockPort của inventory_ops (hrm_comp đã có adapter thật ở vita_erp.composition_hrm_comp)."""
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
-from datetime import date, datetime, timedelta
+from datetime import date, datetime
 from typing import Any
 
 from .shim import frappe
 
 
-class DevAttendance:
-    def checkins(self, employee: str, start: date, end: date) -> Mapping[date, Sequence[Any]]:
-        from vita_erp.modules.hrm_comp.domain.timesheet import Checkin  # noqa: PLC0415
-
-        rows = frappe.get_all(
-            "Vita Checkin", filters={"employee": employee, "time": ["between", [start, datetime.combine(end, datetime.max.time())]]},
-            fields=["time", "inside_geofence"], order_by="time asc", limit_page_length=100000,
-        )
-        out: dict[date, list[Any]] = {}
-        for r in rows:
-            t = r.time if isinstance(r.time, datetime) else datetime.fromisoformat(str(r.time))
-            out.setdefault(t.date(), []).append(Checkin(t.hour * 60 + t.minute, not bool(r.inside_geofence)))
-        return out
-
-    def add_supplement(self, employee: str, at: datetime, reason: str, _added_by: str) -> None:
-        frappe.get_doc({"doctype": "Vita Checkin", "employee": employee, "time": at, "inside_geofence": 1,
-                        "geofence": f"Bổ sung: {reason}"[:140]}).insert(ignore_permissions=True)
-
-
-class DevLeave:
-    def paid_leave(self, employee: str, start: date, end: date) -> Mapping[date, Any]:
-        from vita_erp.modules.hrm_comp.domain.timesheet import LeavePart  # noqa: PLC0415
-
-        rows = frappe.get_all(
-            "Vita Leave Request", filters={"employee": employee, "status": "Approved"},
-            fields=["leave_type", "from_date", "to_date", "from_half", "to_half"],
-        )
-        out: dict[date, Any] = {}
-        for r in rows:
-            if "không lương" in (r.leave_type or "").lower():
-                continue
-            a, b = _d(r.from_date), _d(r.to_date)
-            d = a
-            while d <= b:
-                if start <= d <= end:
-                    out[d] = LeavePart.PM if (d == a and r.from_half) else LeavePart.AM if (d == b and r.to_half) else LeavePart.FULL
-                d += timedelta(days=1)
-        return out
-
-
-class DevHolidays:
-    def holidays(self, start: date, end: date) -> frozenset[date]:
-        rows = frappe.get_all("Holiday", filters={"holiday_date": ["between", [start, end]]}, pluck="holiday_date")
-        return frozenset(_d(x) for x in rows)
-
-
-class DevExemption:
-    def is_exempt(self, employee: str, on: date) -> bool:
-        st = frappe.db.get_value("Employee", employee, "status")
-        row = frappe.db.get_value("Vita Leave Balance", {"employee": employee, "year": on.year}, "exempt_from_checkin")
-        return st == "Active" and bool(row)
-
-
 def _d(v: Any) -> date:
     return v.date() if isinstance(v, datetime) else v if isinstance(v, date) else date.fromisoformat(str(v)[:10])
-
-
-def build_ports() -> Any:
-    from vita_erp.modules.approvals.services.trip_service import business_trip_port  # noqa: PLC0415
-    from vita_erp.modules.hrm_comp.ports import PortSet  # noqa: PLC0415
-
-    return PortSet(attendance=DevAttendance(), leave=DevLeave(), trips=business_trip_port(), holidays=DevHolidays(), exemption=DevExemption())
 
 
 class DevStockPort:
