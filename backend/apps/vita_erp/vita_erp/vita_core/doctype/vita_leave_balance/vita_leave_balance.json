@@ -52,6 +52,12 @@
    "fieldtype": "Link",
    "label": "Chi nhánh",
    "options": "Branch"
+  },
+  {
+   "fieldname": "exempt_from_checkin",
+   "fieldtype": "Check",
+   "label": "Miễn chấm công",
+   "default": "0"
   }
  ],
  "permissions": [

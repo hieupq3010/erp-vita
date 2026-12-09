@@ -53,6 +53,18 @@
    "fieldname": "geocoder_base_url",
    "fieldtype": "Data",
    "label": "Geocoder Base Url"
+  },
+  {
+   "fieldname": "leave_types_track_balance",
+   "fieldtype": "Small Text",
+   "label": "Loại nghỉ trừ quỹ phép (JSON)",
+   "default": "{\"Phép năm\": true}"
+  },
+  {
+   "fieldname": "exempt_designations",
+   "fieldtype": "Small Text",
+   "label": "Vị trí miễn chấm công (JSON)",
+   "default": "[\"Giám đốc\",\"Tổng giám đốc\",\"CEO\",\"Phó giám đốc\"]"
   }
  ],
  "permissions": [

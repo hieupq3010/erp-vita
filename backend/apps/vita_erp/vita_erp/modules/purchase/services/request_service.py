@@ -7,7 +7,9 @@ from typing import Any
 
 import frappe
 
+from vita_erp.vita_core.frappe_api import get_setting
 from vita_erp.vita_core.ports_registry import get_ports
+from vita_erp.vita_core.settings_defaults import purchase_threshold
 
 from ..domain import request as dom
 
@@ -15,7 +17,8 @@ DOCTYPE = "Vita Purchase Request"
 
 
 def _threshold() -> Decimal:
-    return Decimal(str(frappe.conf.get("vita_purchase_approval_threshold", "0")))
+    """Ngưỡng từ Vita ERP Settings/site_config, mặc định 5.000.000 (từ ngưỡng trở lên qua duyệt)."""
+    return purchase_threshold(get_setting("vita_purchase_approval_threshold"))
 
 
 def create(title: str, supplier: str, lines_json: str) -> dict[str, Any]:

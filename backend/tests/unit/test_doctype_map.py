@@ -32,7 +32,7 @@ def test_every_mapped_doctype_has_json_and_valid_module():
 
 
 def test_every_vita_doctype_is_mapped_or_core():
-    core = {"Vita Module Config", "Vita Position Role Matrix"}
+    core = {"Vita Module Config", "Vita Position Role Matrix", "Vita ERP Settings"}
     unmapped = set(_doctypes()) - set(DOCTYPE_MODULE) - core
     assert not unmapped, unmapped
 

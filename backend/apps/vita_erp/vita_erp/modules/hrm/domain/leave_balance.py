@@ -2,13 +2,19 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
-from dataclasses import dataclass
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal
 
 from vita_erp.vita_core.errors import VitaError
 from vita_erp.vita_core.money import quantize
+
+ANNUAL_LEAVE = "Phép năm"
+# Vị trí ban giám đốc mặc định được miễn chấm công (ghi đè trong Vita HRM Settings).
+DEFAULT_EXEMPT_DESIGNATIONS: frozenset[str] = frozenset(
+    {"Giám đốc", "Tổng giám đốc", "CEO", "Phó giám đốc"}
+)
 
 
 class LeaveBalanceError(VitaError):
@@ -26,6 +32,43 @@ class LeaveSettings:
     carry_expiry_month: int = 3
     carry_expiry_day: int = 31
     include_probation_after_confirmed: bool = True
+    # loại nghỉ -> có trừ vào quỹ phép năm hay không; v1 chỉ "Phép năm"
+    track_balance: Mapping[str, bool] = field(default_factory=lambda: {ANNUAL_LEAVE: True})
+    exempt_designations: frozenset[str] = DEFAULT_EXEMPT_DESIGNATIONS
+
+
+def tracks_balance(s: LeaveSettings, leave_type: str) -> bool:
+    """Loại nghỉ có trừ quỹ không; loại không khai báo -> False (bật sau chỉ cần sửa cấu hình)."""
+    return bool(s.track_balance.get(leave_type, False))
+
+
+def is_exempt_designation(s: LeaveSettings, designation: str | None) -> bool:
+    return bool(designation) and designation in s.exempt_designations
+
+
+def month_entitled_ratio(
+    checkin_days: Decimal,
+    paid_leave_days: Decimal,
+    holiday_days: Decimal,
+    trip_days: Decimal,
+    standard_days: int,
+    exempt: bool = False,
+    active: bool = True,
+) -> Decimal:
+    """Tỷ lệ công hưởng phép của tháng, trong [0, 1].
+
+    Công hưởng = ngày chấm công + nghỉ có lương đã duyệt + lễ + công tác đã duyệt.
+    Miễn chấm công và đang làm việc -> tính đủ công chuẩn (1). Công chuẩn <= 0 -> 0.
+    """
+    if standard_days <= 0:
+        return Decimal(0)
+    if exempt and active:
+        return Decimal(1)
+    total = sum(
+        (max(Decimal(0), x) for x in (checkin_days, paid_leave_days, holiday_days, trip_days)),
+        Decimal(0),
+    )
+    return min(Decimal(1), total / Decimal(standard_days))
 
 
 @dataclass(frozen=True)

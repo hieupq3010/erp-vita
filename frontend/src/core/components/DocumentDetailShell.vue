@@ -1,0 +1,37 @@
+<script setup lang="ts">
+import TabList from './TabList.vue'
+import StatusBadge from './StatusBadge.vue'
+
+defineProps<{
+  title: string
+  subtitle: string
+  status: string
+  backTo: string
+  backLabel: string
+  tabs: readonly { id: string; label: string }[]
+  activeTab: string
+}>()
+const emit = defineEmits<{ 'update:activeTab': [id: string] }>()
+</script>
+
+<template>
+  <article class="detail-wrap" data-testid="doc-detail">
+    <router-link :to="backTo" class="crumb">&larr; {{ backLabel }}</router-link>
+    <div class="detail">
+      <div class="detail-main">
+        <header class="detail-head">
+          <h1>{{ title }}</h1>
+          <StatusBadge :status="status" />
+          <span class="hint">{{ subtitle }}</span>
+          <span class="page-actions no-print"><slot name="toolbar" /></span>
+        </header>
+        <div v-if="$slots['actions']" class="panel"><slot name="actions" /></div>
+        <TabList v-if="tabs.length > 1" :tabs="tabs" :model-value="activeTab" label="Phần chứng từ" @update:model-value="emit('update:activeTab', $event)" />
+        <section class="panel" role="tabpanel" :aria-label="tabs.find((t) => t.id === activeTab)?.label ?? title">
+          <slot :name="`tab-${activeTab}`" />
+        </section>
+      </div>
+      <aside class="detail-side no-print" aria-label="Lịch sử và ghi chú"><slot name="side" /></aside>
+    </div>
+  </article>
+</template>

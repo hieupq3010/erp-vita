@@ -65,3 +65,27 @@ def create_delegation(
     check(MOD, "create")
     name = svc.create_delegation(frappe.session.user, delegate, valid_from, valid_to, reason)
     return {"name": name}
+
+
+@frappe.whitelist()
+@module_guard(MOD)
+def submit_business_trip(trip_from: str, trip_to: str, levels: Any = None) -> dict[str, Any]:
+    """Tạo phiếu công tác BUSINESS_TRIP cho chính người gọi; cấp duyệt mặc định theo cấu hình."""
+    from datetime import date
+
+    from vita_erp.vita_core.frappe_api import get_setting
+    from vita_erp.vita_core.settings_defaults import as_levels
+
+    from ..services import trip_service
+
+    check(MOD, "create")
+    chosen = (
+        _levels(levels)
+        if levels
+        else as_levels(get_setting("vita_default_approval_levels"), "vita_default_approval_levels")
+    )
+    sla = int(get_setting("vita_approval_sla_hours"))
+    name = trip_service.submit_business_trip(
+        frappe.session.user, date.fromisoformat(trip_from), date.fromisoformat(trip_to), chosen, sla
+    )
+    return {"name": name}

@@ -57,3 +57,19 @@ def simulate_quotation(
 ) -> dict[str, Any]:
     check(MOD, "read")
     return {**svc.simulate_quotation(lines, bool(int(tax_inclusive))), "simulated": True}
+
+
+@frappe.whitelist()
+@module_guard(MOD)
+def confirm_quotation(name: str) -> dict[str, Any]:
+    check(
+        MOD, "submit"
+    )  # xác nhận đơn là hành động cấp submit; giữ chỗ tồn đi qua StockReservationPort
+    return svc.confirm_quotation(name)
+
+
+@frappe.whitelist()
+@module_guard(MOD)
+def cancel_quotation(name: str) -> dict[str, Any]:
+    check(MOD, "cancel")
+    return svc.cancel_quotation(name)

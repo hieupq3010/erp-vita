@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import calendar
-from collections.abc import Iterable, Mapping
+import json
+from collections.abc import Iterable, Mapping, Sequence
 from datetime import date
 from decimal import Decimal
 from typing import Any
@@ -12,16 +13,37 @@ from vita_erp.vita_core.invariants import assert_invariant
 
 from ..domain.geofence import Geofence, validate_coord
 from ..domain.leave import ChainConfig
-from ..domain.leave_balance import LeaveSettings
+from ..domain.leave_balance import LeaveSettings, tracks_balance
 
-# Chỉ "Phép năm" trừ vào quỹ phép năm; loại nghỉ có lương khác (việc riêng, ốm, thai sản)
-# theo chính sách riêng, không bị chặn bởi quỹ này.
-BALANCE_LEAVE_TYPES = ("Phép năm",)
 MAX_ACCURACY_M = 100_000.0
 
 
-def draws_balance(leave_type: str) -> bool:
-    return leave_type in BALANCE_LEAVE_TYPES
+def draws_balance(leave_type: str, s: LeaveSettings | None = None) -> bool:
+    """v1 chỉ "Phép năm" trừ quỹ; bật loại khác qua `leave_types_track_balance` trong Settings."""
+    return tracks_balance(s or LeaveSettings(), leave_type)
+
+
+def _json_value(v: Any) -> Any:
+    if isinstance(v, str):
+        try:
+            return json.loads(v) if v.strip() else None
+        except ValueError:
+            return None
+    return v
+
+
+def parse_track_map(v: Any, default: Mapping[str, bool]) -> dict[str, bool]:
+    data = _json_value(v)
+    if not isinstance(data, Mapping) or not data:
+        return dict(default)
+    return {str(k): bool(x) for k, x in data.items()}
+
+
+def parse_designations(v: Any, default: frozenset[str]) -> frozenset[str]:
+    data = _json_value(v)
+    if not isinstance(data, list | tuple) or not data:
+        return default
+    return frozenset(str(x).strip() for x in data if str(x).strip())
 
 
 def to_dec(v: Any) -> Decimal:
@@ -48,17 +70,28 @@ def leave_settings_from(row: Mapping[str, Any]) -> LeaveSettings:
         include_probation_after_confirmed=bool(
             pick("include_probation_after_confirmed", d.include_probation_after_confirmed)
         ),
+        track_balance=parse_track_map(row.get("leave_types_track_balance"), d.track_balance),
+        exempt_designations=parse_designations(
+            row.get("exempt_designations"), d.exempt_designations
+        ),
     )
 
 
-def chain_config_from(raw: Mapping[str, Any] | None) -> ChainConfig:
-    raw = raw or {}
+def chain_config_from(raw: Mapping[str, Any] | Sequence[str] | str | None) -> ChainConfig:
+    """Nhận dict {by_person, by_profile, by_group, default?} hoặc list = chuỗi mặc định."""
+    raw = _json_value(raw) if isinstance(raw, str) else raw
+    if isinstance(raw, list | tuple):
+        return ChainConfig({}, {}, {}, tuple(str(x) for x in raw))
+    if not isinstance(raw, Mapping):
+        raw = {}
+    default = raw.get("default")
 
     def tbl(key: str) -> dict[str, tuple[str, ...]]:
         t = raw.get(key) or {}
         return {str(k): tuple(str(x) for x in v) for k, v in t.items()}
 
-    return ChainConfig(tbl("by_person"), tbl("by_profile"), tbl("by_group"))
+    dflt = tuple(str(x) for x in default) if isinstance(default, list | tuple) else None
+    return ChainConfig(tbl("by_person"), tbl("by_profile"), tbl("by_group"), dflt)
 
 
 def select_fences(rows: Iterable[Mapping[str, Any]], branch: str | None) -> list[Geofence]:

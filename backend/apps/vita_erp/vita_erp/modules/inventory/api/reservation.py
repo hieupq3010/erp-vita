@@ -35,6 +35,6 @@ def reserve(item: str, warehouse: str, qty: str, reserved_for: str) -> dict[str,
 
 @frappe.whitelist()
 @module_guard("mod_inventory")
-def release(reserved_for: str) -> dict[str, int]:
+def release(reserved_for: str, reason: str = "MANUAL") -> dict[str, int]:
     check("mod_inventory", "write")
-    return {"released": svc.release(reserved_for)}
+    return {"released": svc.release_reservation(reserved_for, reason)}

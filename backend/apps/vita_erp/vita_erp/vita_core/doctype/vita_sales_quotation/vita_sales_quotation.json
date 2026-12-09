@@ -34,7 +34,7 @@
    "fieldname": "status",
    "fieldtype": "Select",
    "label": "Status",
-   "options": "Draft\nPending Approval\nApproved\nRejected",
+   "options": "Draft\nPending Approval\nApproved\nRejected\nConfirmed\nCancelled",
    "in_list_view": 1,
    "default": "Draft"
   },

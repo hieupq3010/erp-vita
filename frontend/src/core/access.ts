@@ -20,6 +20,10 @@ export interface Bootstrap {
   readonly modules: Readonly<Record<string, boolean>>
   /** module -> các action được phép (theo ma trận vị trí). */
   readonly permissions: Readonly<Record<string, readonly string[]>>
+  /** Vị trí (Designation) hiện tại, để hiển thị. */
+  readonly position?: readonly string[]
+  /** Tham số cấu hình server công khai cho FE (ví dụ ngưỡng duyệt mua hàng). Không hard-code ở FE. */
+  readonly settings?: Readonly<Record<string, string>>
 }
 
 export interface NavItem {

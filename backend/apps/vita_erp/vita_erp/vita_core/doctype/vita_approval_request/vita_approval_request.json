@@ -74,6 +74,22 @@
    "fieldtype": "Link",
    "label": "Chi nhánh",
    "options": "Branch"
+  },
+  {
+   "fieldname": "ticket_type",
+   "fieldtype": "Data",
+   "label": "Loại phiếu",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "trip_from",
+   "fieldtype": "Date",
+   "label": "Công tác từ"
+  },
+  {
+   "fieldname": "trip_to",
+   "fieldtype": "Date",
+   "label": "Công tác đến"
   }
  ],
  "permissions": [

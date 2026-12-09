@@ -36,6 +36,7 @@ TARGETS = [
     "vita_erp/modules/retail/domain/promo_stack.py",
     "vita_erp/modules/retail/domain/accumulation.py",
     "vita_erp/modules/hrm/domain/leave_balance.py",
+    "vita_erp/modules/inventory/domain/reservation_state.py",
 ]
 TESTS = [
     "tests/unit/test_core_domain.py",
@@ -44,6 +45,8 @@ TESTS = [
     "tests/unit/test_retail_hrm.py",
     "tests/unit/test_accounting_ports.py",
     "tests/unit/test_decisions_2026_12.py",
+    "tests/unit/test_hrm_trip_exempt.py",
+    "tests/unit/test_reservation_state.py",
     "tests/property",
 ]
 

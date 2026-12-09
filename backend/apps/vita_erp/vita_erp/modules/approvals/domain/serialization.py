@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from datetime import datetime, timedelta
 from typing import Any
 
-from vita_erp.vita_core.errors import ApprovalError
+from vita_erp.vita_core.errors import ApprovalError, NoApproverError
 
 from .delegation import PENDING_CEO_T5, AuditEntry, Delegation, find_seat, t5_state
 from .engine import Flow, Level, Mode, Status
@@ -67,6 +67,39 @@ def levels_from_spec(spec: Sequence[Any]) -> tuple[Level, ...]:
     if not out:
         raise ApprovalError("flow needs at least one level")
     return tuple(out)
+
+
+def resolve_level_specs(
+    spec: Sequence[Any],
+    requester: str,
+    resolve: Callable[[str, str], Collection[str]],
+    is_user: Callable[[str], bool],
+) -> list[dict[str, Any]]:
+    """Cấp duyệt cấu hình (tên vai trò/vị trí hoặc user id) -> danh sách user cụ thể mỗi cấp.
+
+    Mỗi phần tử spec: chuỗi (một tên), danh sách tên, hoặc {"approvers": [...], "quorum": n}.
+    Tên là user id (`is_user`) thì giữ nguyên; còn lại gọi `resolve(tên, requester)`. Người yêu cầu
+    luôn bị loại khỏi mọi cấp (cấp cuối T5 không bao giờ có chính người tạo). Cấp rỗng ->
+    NoApproverError: không tạo luồng không ai duyệt được. Quorum bị kẹp về số người tìm được.
+    """
+    out: list[dict[str, Any]] = []
+    for idx, item in enumerate(spec):
+        quorum = 1
+        if isinstance(item, Mapping):
+            names = [str(a) for a in item["approvers"]]  # pyright: ignore[reportUnknownVariableType, reportUnknownArgumentType]
+            quorum = int(item.get("quorum", 1))  # pyright: ignore[reportUnknownMemberType, reportUnknownArgumentType]
+        elif isinstance(item, str):
+            names = [item]
+        else:
+            names = [str(a) for a in item]
+        users: set[str] = set()
+        for name in names:
+            users.update([name] if is_user(name) else (str(u) for u in resolve(name, requester)))
+        users.discard(requester)
+        if not users:
+            raise NoApproverError(f"no approver for level {idx + 1} ({', '.join(names)})")
+        out.append({"approvers": sorted(users), "quorum": max(1, min(quorum, len(users)))})
+    return out
 
 
 def sla_deadline(now: datetime, sla_hours: int) -> datetime:

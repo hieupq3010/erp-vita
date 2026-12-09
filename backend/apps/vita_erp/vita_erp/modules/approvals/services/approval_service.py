@@ -9,6 +9,8 @@ import frappe  # type: ignore[import-not-found]
 
 from vita_erp.vita_core.contracts import ApprovalOutcome
 from vita_erp.vita_core.errors import ApprovalError
+from vita_erp.vita_core.frappe_api import get_setting
+from vita_erp.vita_core.settings_defaults import DEFAULTS, as_levels
 
 from ..domain import serialization as ser
 from ..domain.delegation import Delegation, decide_with_delegation
@@ -24,7 +26,7 @@ def _now() -> Any:
 
 
 def _allow_ceo_post_approval() -> bool:
-    return bool(frappe.conf.get("vita_allow_ceo_post_approval", False))
+    return bool(get_setting("vita_allow_ceo_post_approval"))
 
 
 def _dt(value: Any) -> Any:
@@ -41,6 +43,40 @@ def _active_delegations(now: Any, delegate: str | None = None) -> list[Delegatio
     return [Delegation(r.delegator, r.delegate, _dt(r.valid_from), _dt(r.valid_to)) for r in rows]
 
 
+DIRECT_MANAGER = "Direct Manager"
+_EXCLUDED_USERS = ("Administrator", "Guest")
+
+
+def _employee_user(filters: dict[str, Any]) -> list[str]:
+    rows = frappe.get_all("Employee", filters={**filters, "status": "Active"}, pluck="user_id")
+    return [str(u) for u in rows if u]
+
+
+def _enabled_only(users: list[str]) -> list[str]:
+    if not users:
+        return []
+    rows = frappe.get_all("User", filters={"name": ["in", users], "enabled": 1}, pluck="name")
+    return [str(u) for u in rows if u not in _EXCLUDED_USERS]
+
+
+def resolve_approvers(name: str, requester: str) -> list[str]:
+    """Tên cấp duyệt -> user: Direct Manager = reports_to của người yêu cầu; tên khác = người giữ
+    Role đó (Has Role) hoặc có Designation đó (Employee.designation). Chỉ user đang bật."""
+    if name == DIRECT_MANAGER:
+        manager = frappe.db.get_value("Employee", {"user_id": requester}, "reports_to")
+        found = _employee_user({"name": manager}) if manager else []
+    else:
+        by_role = frappe.get_all(
+            "Has Role", filters={"role": name, "parenttype": "User"}, pluck="parent"
+        )
+        found = [str(u) for u in by_role] + _employee_user({"designation": name})
+    return _enabled_only(found)
+
+
+def _is_user(name: str) -> bool:
+    return bool(frappe.db.exists("User", name))
+
+
 def submit(
     ref_doctype: str,
     ref_name: str,
@@ -50,7 +86,8 @@ def submit(
     sla_hours: int,
 ) -> str:
     now = _now()
-    flow = Flow(requester, ser.levels_from_spec(levels), Mode.SEQUENTIAL)
+    resolved = ser.resolve_level_specs(levels, requester, resolve_approvers, _is_user)
+    flow = Flow(requester, ser.levels_from_spec(resolved), Mode.SEQUENTIAL)
     deadline = ser.sla_deadline(now, sla_hours)
     doc = frappe.get_doc(
         {
@@ -156,13 +193,18 @@ def create_delegation(
 
 
 class FrappeApproval:
-    """ApprovalPort thật: cấp duyệt mặc định lấy từ site config `vita_default_approval_levels`."""
+    """ApprovalPort thật: cấp duyệt lấy từ `vita_default_approval_levels` (có mặc định)."""
 
     def request(self, doctype: str, name: str, amount: Decimal, requester: str) -> ApprovalOutcome:
-        levels = frappe.conf.get("vita_default_approval_levels")
-        if not levels:
-            raise ApprovalError("vita_default_approval_levels not configured")
-        sla = int(frappe.conf.get("vita_approval_sla_hours", 48))
+        levels = as_levels(
+            get_setting("vita_default_approval_levels"), "vita_default_approval_levels"
+        )
+        try:
+            sla = int(get_setting("vita_approval_sla_hours"))
+        except (TypeError, ValueError):
+            sla = int(DEFAULTS["vita_approval_sla_hours"])
+        if sla <= 0:
+            sla = int(DEFAULTS["vita_approval_sla_hours"])
         submit(doctype, name, amount, requester, levels, sla)
         return ApprovalOutcome(approved=False, pending=True, reason="approval requested")
 

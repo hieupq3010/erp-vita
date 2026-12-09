@@ -51,7 +51,7 @@ def _batch_rows(item: str) -> list[dict[str, Any]]:
 def _reserved(item: str) -> dict[str, Decimal]:
     rows = frappe.db.sql(
         f"select lot_id, warehouse, sum(qty) as qty from `tab{RESERVATION}` "  # noqa: S608
-        "where item=%s group by lot_id, warehouse",
+        "where item=%s and status='RESERVED' group by lot_id, warehouse",
         (item,),
         as_dict=True,
     )
@@ -91,6 +91,7 @@ def reserve_stock(
                     "lot_id": batch,
                     "expiry_date": expiry[lid],
                     "reserved_for": who,
+                    "status": "RESERVED",
                 }
             ).insert(ignore_permissions=True)  # quyền đã kiểm ở check()
         on_hand = _on_hand(item)  # bất biến SAU: không giữ vượt tồn lô

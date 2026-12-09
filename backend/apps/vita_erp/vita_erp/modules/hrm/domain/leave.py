@@ -46,6 +46,7 @@ class ChainConfig:
     by_person: Mapping[str, Sequence[str]]
     by_profile: Mapping[str, Sequence[str]]
     by_group: Mapping[str, Sequence[str]]
+    default: Sequence[str] | None = None  # chuỗi mặc định từ cấu hình; None -> DEFAULT_CHAIN
 
 
 def normalize_chain(steps: Sequence[str], requester: str) -> tuple[str, ...]:
@@ -67,4 +68,4 @@ def resolve_chain(requester: str, profile: str, group: str, cfg: ChainConfig) ->
     ):
         if key in table:
             return normalize_chain(table[key], requester)
-    return normalize_chain(DEFAULT_CHAIN, requester)
+    return normalize_chain(cfg.default or DEFAULT_CHAIN, requester)

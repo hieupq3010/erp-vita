@@ -10,7 +10,7 @@ import frappe  # type: ignore[import-not-found]
 
 from vita_erp.vita_core import rbac
 from vita_erp.vita_core.errors import PermissionDeniedError
-from vita_erp.vita_core.frappe_api import check
+from vita_erp.vita_core.frappe_api import check, get_setting
 from vita_erp.vita_core.invariants import assert_invariant
 from vita_erp.vita_core.ports_registry import get_ports
 
@@ -42,8 +42,8 @@ def load_settings() -> LeaveSettings:
 
 
 def load_chain_config() -> ChainConfig:
-    """Chuỗi duyệt đọc từ site_config `vita_leave_chain` (JSON), không hard-code email."""
-    return chain_config_from(frappe.conf.get("vita_leave_chain"))
+    """Chuỗi duyệt đọc từ `vita_leave_chain` qua get_setting (Settings -> conf -> mặc định)."""
+    return chain_config_from(get_setting("vita_leave_chain"))
 
 
 def balance_row(employee: str, year: int, *, lock: bool, create: bool) -> Any:
@@ -102,9 +102,10 @@ def plan_leave(
         raise ValueError("no working days in range")
     year = leave_year(fd, td)
     row = balance_row(emp.name, year, lock=lock, create=False)
-    nums = balance_numbers(row, load_settings(), frappe.utils.getdate(), year)
+    settings = load_settings()
+    nums = balance_numbers(row, settings, frappe.utils.getdate(), year)
     left = nums["remaining"]
-    if draws_balance(leave_type):
+    if draws_balance(leave_type, settings):
         left = check_request(
             nums["carryover"],
             nums["accrued_ytd"],
@@ -179,7 +180,7 @@ def request_leave(
     if overlap:
         raise ValueError(f"overlaps existing request {overlap[0]}")
     s = load_settings()
-    paid = draws_balance(leave_type)
+    paid = draws_balance(leave_type, s)
     if paid:  # tạo + khoá dòng quỹ trước khi đọc số dư
         balance_row(emp.name, year, lock=True, create=True)
     plan = plan_leave(emp, leave_type, from_date, to_date, from_half, to_half, lock=False)
@@ -216,7 +217,7 @@ def request_leave(
 
 def _finalize(req: Any, row: Any, action: str) -> str:
     """action: approve | reject. Chuyển quỹ (nếu nghỉ trừ quỹ) rồi đổi trạng thái."""
-    if row is not None and draws_balance(req.leave_type):
+    if row is not None and draws_balance(req.leave_type, load_settings()):
         _apply(row, to_dec(req.days), action)
     status = "Approved" if action == "approve" else "Rejected"
     req.db_set("status", status)
@@ -243,7 +244,7 @@ def cancel_leave(name: str) -> dict[str, Any]:
     check(MODULE, "cancel", rec)
     action = cancel_action(req.status)  # ValueError nếu trạng thái không huỷ được
     row = balance_row(req.employee, leave_year(req.from_date, req.to_date), lock=True, create=False)
-    if row is not None and draws_balance(req.leave_type):
+    if row is not None and draws_balance(req.leave_type, load_settings()):
         _apply(row, to_dec(req.days), action)
     req.db_set("status", "Rejected")  # DocType chưa có trạng thái Cancelled
     req.add_comment("Info", "Cancelled")

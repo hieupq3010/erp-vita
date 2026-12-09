@@ -46,3 +46,24 @@ Git remote URL, SSH target, deploy path, `.env` production, xác nhận cutover.
 - `vita_core/ports_registry.get_ports()` nạp composition bằng importlib để module không phụ thuộc chéo.
 - Giả định agent cần xác nhận: field custom trên Sales Order (vita_commission_json, shipping_fee, voucher_amount, company_promo_addback), custom field Batch (custom_co_status, custom_cq_status, custom_registration_number), site_config (vita_default_approval_levels, vita_leave_chain, vita_commission_rates, vita_purchase_approval_threshold).
 - verify_all --skip-mutation: PARTIAL (gate 4 chạy riêng, gate 5 skipped).
+
+## Checkpoint 4 (2026-12-09): backend A1-A4, frontend 4 module, verify_all
+Kết quả `scripts/verify_all.py` (đầy đủ, có mutation): VERDICT PARTIAL, failed=[], skipped=[5_integration_frappe].
+- Gate 1 static/boundary (ruff, pyright, lint-imports, vulture, vue-tsc, eslint, knip, depcruise): PASS.
+- Gate 2 Z3: PASS (17/17 mệnh đề, gồm Proof 4 hoàn trả tồn sau CANCEL). TLA+ chưa chạy vì máy thiếu Java.
+- Gate 3 pytest + vitest: PASS (vitest 35 test, Playwright 19 test).
+- Gate 4 mutation: PASS, 81.0% (353/436 mutant bị bắt, ngưỡng 80%).
+- Gate 5 FrappeTestCase: SKIPPED (không có bench/docker); chạy ở CI.
+- Gate 6 build + Playwright E2E: PASS.
+
+Đã làm theo quyết định đợt 2 (xem CLAUDE.md mục 6-10):
+- A1 custom field Sales Order/Batch tự tạo (`setup/custom_fields.py`, after_install + after_migrate), `custom_compliance_ready` tự tính ở doc_event Batch.
+- A2 cấu hình đọc `Vita ERP Settings` -> `frappe.conf` -> mặc định; ngưỡng duyệt mua 5.000.000.
+- A3 Vita Stock Reservation có status/released_at/release_reason; `release_reservation`/`consume_reservation` khoá FOR UPDATE; huỷ Sales Order/Báo giá nhả giữ chỗ; Z3 Proof 4.
+- A4 HRM: `track_balance` (chỉ Phép năm), miễn chấm công, công hưởng phép gồm công tác đã duyệt, `BUSINESS_TRIP` qua `BusinessTripPort`.
+- Bổ sung khi tích hợp: phân giải cấp duyệt theo vai trò thành người duyệt thật (`ERR_NO_APPROVER`), `confirm_quotation`/`cancel_quotation` giữ/nhả tồn qua `StockReservationPort`, bootstrap trả `position` và ngưỡng mua hàng.
+- Frontend: bộ component dùng chung (ModuleListPage, DocumentDetailShell, ApprovalActionBar, LineItemsTable, ChatterSidebar, PrintPreviewModal), 4 module cấu hình bằng config, guard bật/tắt module và RBAC.
+- `deploy/canary/rollout.sh`, `rollback.sh`: dry-run mặc định, chạy thật cần `CONFIRM_CUTOVER=yes`, luôn sao lưu DB trước.
+
+Chưa kiểm chứng được ở máy này: toàn bộ lớp Frappe (services, api, hook, DocType JSON, migrate), bản FE chạy với backend thật (E2E dùng mock). Còn thiếu: trạng thái PO của phiếu mua, endpoint hết hạn hợp đồng thủ công, huỷ báo giá chưa đóng phiếu duyệt đang mở, danh sách/chi tiết dùng `/api/resource` chưa thử với backend thật.
+Phase 5 chưa chạy: thiếu Git URL, SSH target, đường dẫn deploy và xác nhận cutover.

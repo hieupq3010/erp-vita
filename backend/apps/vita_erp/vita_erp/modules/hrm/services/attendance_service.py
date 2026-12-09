@@ -10,6 +10,7 @@ from typing import Any
 import frappe  # type: ignore[import-not-found]
 
 from vita_erp.vita_core.frappe_api import check
+from vita_erp.vita_core.ports_registry import get_ports
 
 from ..domain.attendance import DayInput, compute_day
 from ..domain.geofence import check_geofence
@@ -89,7 +90,7 @@ def my_day(day: Any = None) -> dict[str, Any]:
             day=d,
             punches=tuple(punches),
             holiday=is_holiday(emp, d),
-            on_trip=False,  # chưa có DocType công tác; thêm khi có nguồn dữ liệu
+            on_trip=d in get_ports().business_trip.approved_trip_days(emp.name, d, d),
             leave=day_leave_code(d, approved_leave_rows(emp.name, d)),
             now=now if d >= now.date() else None,
         )

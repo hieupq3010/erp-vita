@@ -3,6 +3,7 @@ import App from './App.vue'
 import './design-system/tokens.css'
 import './design-system/animations.css'
 import './design-system/vita.css'
+import './design-system/components.css'
 import { loadSession } from './core/session'
 import { router } from './router'
 

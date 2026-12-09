@@ -20,13 +20,13 @@ test('2. bật rồi tắt module: menu hiện/ẩn và route bị chặn khi t�
   await page.getByTestId('toggle-mod_sales').click()
   await expect(nav(page, 'sales')).toBeVisible()
   await nav(page, 'sales').click()
-  await expect(page.getByTestId('module-page')).toContainText('mod_sales')
+  await expect(page.getByTestId('module-list')).toBeVisible()
 
   await page.goto('/admin/modules')
   await page.getByTestId('toggle-mod_sales').click()
   await expect(nav(page, 'sales')).toHaveCount(0)
-  await page.goto('/sales')
-  await expect(page.getByTestId('forbidden')).toBeVisible()
+  await page.goto('/vita/sales')
+  await expect(page.getByTestId('forbidden-code')).toHaveText('ERR_MODULE_DISABLED')
 })
 
 test('3. phụ thuộc cứng: retail chỉ hiệu lực khi inventory bật', async ({ page }) => {

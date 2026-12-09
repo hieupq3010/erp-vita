@@ -30,3 +30,17 @@ class InvariantViolation(VitaError):
 class ApprovalError(VitaError):
     code = "ERR_APPROVAL"
     http_status = 409
+
+
+class NoApproverError(ApprovalError):
+    """Một cấp duyệt không có người duyệt cụ thể: không tạo luồng không ai duyệt được."""
+
+    code = "ERR_NO_APPROVER"
+    http_status = 409
+
+
+class InsufficientStockError(VitaError):
+    """Tồn khả dụng không đủ để giữ chỗ (không giữ một phần)."""
+
+    code = "ERR_INSUFFICIENT_STOCK"
+    http_status = 409

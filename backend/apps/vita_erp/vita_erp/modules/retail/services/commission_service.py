@@ -11,6 +11,7 @@ import frappe  # type: ignore[import-not-found]
 
 from vita_erp.modules.retail.domain import commission
 from vita_erp.vita_core.errors import VitaError
+from vita_erp.vita_core.frappe_api import get_setting
 
 
 class CommissionConfigError(VitaError):
@@ -23,9 +24,9 @@ def _d(v: Any) -> Decimal:
 
 
 def _rates() -> commission.Rates:
-    cfg = frappe.conf.get("vita_commission_rates")
-    if not cfg:
-        raise CommissionConfigError("site_config vita_commission_rates missing")
+    cfg = get_setting("vita_commission_rates")
+    if not isinstance(cfg, dict):  # thiếu/sai kiểu: mọi tỷ lệ = 0, không crash
+        cfg = {}
     share = cfg.get("seller_weekly_share")
     return commission.Rates(
         seller=_d(cfg.get("seller")),

@@ -11,6 +11,7 @@ import frappe  # type: ignore[import-not-found]
 
 from vita_erp.modules.sales.domain import quotation as q
 from vita_erp.vita_core.errors import VitaError
+from vita_erp.vita_core.frappe_api import get_setting
 from vita_erp.vita_core.ports_registry import get_ports
 
 DOCTYPE = "Vita Sales Quotation"
@@ -115,3 +116,36 @@ def submit_for_approval(name: str) -> dict[str, Any]:
         doc.status = q.APPROVED
     doc.save()
     return {"name": doc.name, "status": doc.status, "reason": outcome.reason}
+
+
+def _default_warehouse() -> str:
+    """Kho mặc định cho dòng thiếu `warehouse`: Vita ERP Settings, rồi Stock Settings."""
+    wh = get_setting("vita_default_warehouse")
+    if not wh:
+        wh = frappe.db.get_single_value("Stock Settings", "default_warehouse")
+    return str(wh or "")
+
+
+def confirm_quotation(name: str) -> dict[str, Any]:
+    """Approved -> Confirmed và giữ chỗ tồn từng dòng trong MỘT giao dịch.
+
+    Lỗi ở bất kỳ bước nào (thiếu tồn, mod_inventory tắt mà có dòng tồn kho) làm Frappe rollback,
+    nên không có giữ chỗ một phần và trạng thái không đổi.
+    """
+    doc = frappe.get_doc(DOCTYPE, name)
+    required = q.confirm_plan(doc.status, json.loads(doc.lines_json or "[]"), _default_warehouse())
+    get_ports().stock_reservation.reserve(doc.name, required)
+    doc.status = q.CONFIRMED
+    doc.save()
+    return {"name": doc.name, "status": doc.status}
+
+
+def cancel_quotation(name: str) -> dict[str, Any]:
+    """Chuyển Cancelled và trả giữ chỗ qua port (idempotent: huỷ lặp không lỗi, không đổi tồn)."""
+    doc = frappe.get_doc(DOCTYPE, name)
+    changed = q.cancel_plan(doc.status)
+    released = get_ports().stock_reservation.release(doc.name, q.CANCEL_REASON)
+    if changed:
+        doc.status = q.CANCELLED
+        doc.save()
+    return {"name": doc.name, "status": doc.status, "released": released}

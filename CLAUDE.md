@@ -29,3 +29,10 @@ Người dùng: phụ trách IT Novamed, xưng "anh", em xưng "em", trả lời
 3. Bậc tích luỹ tính bằng "Túi" qua `conversion_factor` của UOM Item; SKU không có quy đổi thì bỏ + log cảnh báo; cận dưới đóng (`>= tier_min_bags`); trả hàng/Credit Note trừ ngược.
 4. Chấm công: KHÔNG gọi Nominatim (`enable_external_geocoding = False`). Chỉ lưu (lat, lng); kiểm bán kính offline bằng Haversine với Geofence. Reverse-geocoding nếu bật: bất đồng bộ `frappe.enqueue`, cache lưới ~11m, `geocoder_base_url` tự host.
 5. Phép năm (BLLĐ 2019 Đ113–114), tham số trong `Vita HRM Settings`: gốc 12 ngày (14/16 theo nhóm), +1 ngày mỗi 5 năm thâm niên, tích luỹ tháng = năm/12 khi đủ >= 50% công chuẩn, thử việc tính gộp sau ký HĐLĐ, carry-over tối đa 5 ngày hết hạn 31/03. Bất biến `carryover + accrued_ytd - approved_used - pending_reserved >= 0`.
+
+## Quyết định bổ sung (2026-12-09, đợt 2)
+6. Custom field Sales Order/Batch tạo tự động trong `setup/custom_fields.py` (idempotent, gọi ở `after_install` + `after_migrate`). Không tạo tay trên site. `custom_compliance_ready` (Batch) chỉ đọc, tự tính từ CO=VERIFIED, CQ=VERIFIED và có số đăng ký.
+7. Cấu hình nghiệp vụ đọc theo thứ tự Vita ERP Settings -> `frappe.conf` -> mặc định trong Python (`vita_core/settings_defaults.py`, `frappe_api.get_setting`); thiếu cấu hình không được làm crash. Ngưỡng duyệt mua hàng mặc định 5.000.000 VND.
+8. Vita Stock Reservation có `status` RESERVED|CONSUMED|RELEASED; huỷ Sales Order/Báo giá nhả toàn bộ giữ chỗ (khoá hàng FOR UPDATE, idempotent).
+9. HRM v1: chỉ "Phép năm" trừ quỹ (`track_balance`); công hưởng phép = ngày chấm công + nghỉ phép có lương đã duyệt + ngày lễ + công tác đã duyệt; vị trí miễn chấm công (`exempt_from_checkin`) và đang Active tính đủ công chuẩn. Công tác là loại phiếu `BUSINESS_TRIP` trong mod_approvals, không có DocType riêng; hrm đọc qua `BusinessTripPort`.
+10. Phase 5 (push Git, canary) chỉ chạy khi người dùng cung cấp Git URL, SSH target, đường dẫn deploy và xác nhận cutover.

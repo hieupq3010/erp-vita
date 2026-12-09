@@ -153,8 +153,53 @@ def proof3_conservation() -> list[tuple[str, bool]]:
     return out
 
 
+# ------------------------------------------------------------------ Proof 4
+def proof4_reservation_release() -> list[tuple[str, bool]]:
+    """Trạng thái giữ chỗ: 0=RESERVED, 1=CONSUMED, 2=RELEASED. Một chứng từ có 3 dòng giữ chỗ.
+
+    Khớp inventory.domain.reservation_state: chỉ RESERVED chuyển được; CONSUMED/RELEASED là cuối;
+    available = on_hand - (giữ của chứng từ khác) - (dòng RESERVED của chứng từ này).
+    """
+    n = 3
+    st = [z3.Int(f"st{i}") for i in range(n)]
+    q = [z3.Int(f"q{i}") for i in range(n)]
+    on_hand, other = z3.Int("on_hand"), z3.Int("other")
+    dom = [z3.And(0 <= st[i], st[i] <= 2, q[i] >= 0) for i in range(n)]
+    held = lambda sts: z3.Sum(*[z3.If(sts[i] == 0, q[i], 0) for i in range(n)])  # noqa: E731
+    base = dom + [other >= 0, on_hand >= other + held(st)]  # bất biến trước: không giữ vượt tồn
+
+    release = lambda s: z3.If(s == 0, 2, s)  # noqa: E731  (RESERVED -> RELEASED, còn lại giữ nguyên)
+    consume = lambda s: z3.If(s == 0, 1, s)  # noqa: E731
+    st_rel = [release(st[i]) for i in range(n)]
+    before = on_hand - other - held(st)
+    after = on_hand - other - held(st_rel)
+    out: list[tuple[str, bool]] = []
+    out.append(("P4a cancel restores 100%: available_after == available_before + reserved_by_document",
+                _unsat(*base, after != before + held(st))))
+    out.append(("P4b cancel keeps available >= 0 and never exceeds on_hand - other",
+                _unsat(*base, z3.Or(after < 0, after > on_hand - other))))
+    out.append(("P4c release twice == release once (idempotent)",
+                _unsat(*base, z3.Or(*[release(st_rel[i]) != st_rel[i] for i in range(n)]))))
+    out.append(("P4d CONSUMED/RELEASED are terminal: neither action changes them",
+                _unsat(*base, z3.Or(*[z3.And(z3.Or(st[i] == 1, st[i] == 2),
+                                             z3.Or(release(st[i]) != st[i], consume(st[i]) != st[i]))
+                                      for i in range(n)]))))
+    out.append(("P4e a CONSUMED row never becomes RELEASED and a RELEASED row never becomes CONSUMED",
+                _unsat(*base, z3.Or(*[z3.Or(z3.And(st[i] == 1, release(st[i]) == 2),
+                                            z3.And(st[i] == 2, consume(st[i]) == 1))
+                                      for i in range(n)]))))
+    out.append(("P4f non-vacuous: a state with reserved_by_document > 0 exists",
+                not _unsat(*base, held(st) > 0)))
+    return out  # fmt: skip
+
+
 def run_all() -> list[tuple[str, bool]]:
-    return proof1_rbac_and_toggle() + proof2_approval_bmc() + proof3_conservation()
+    return (
+        proof1_rbac_and_toggle()
+        + proof2_approval_bmc()
+        + proof3_conservation()
+        + proof4_reservation_release()
+    )
 
 
 def main() -> int:

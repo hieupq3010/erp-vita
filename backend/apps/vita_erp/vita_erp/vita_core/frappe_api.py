@@ -15,6 +15,7 @@ from . import rbac, registry
 from .doctype_map import DOCTYPE_MODULE
 from .errors import ModuleDisabledError, PermissionDeniedError
 from .observability import aggregate_health, new_request_id
+from .settings_defaults import purchase_threshold, resolve
 
 _CACHE_KEY = "vita_module_flags"
 
@@ -32,6 +33,18 @@ def _requested_modules() -> dict[str, bool]:
 def requested_modules() -> dict[str, bool]:
     """Cờ module người dùng yêu cầu (đã cache), dùng cho composition/ports."""
     return _requested_modules()
+
+
+SETTINGS_DOCTYPE = "Vita ERP Settings"
+
+
+def get_setting(key: str) -> Any:
+    """Vita ERP Settings -> frappe.conf -> mặc định an toàn (không bao giờ ném lỗi vì thiếu cấu hình)."""
+    try:
+        from_doc = frappe.db.get_single_value(SETTINGS_DOCTYPE, key)
+    except Exception:  # DocType chưa migrate: dùng nguồn kế tiếp
+        from_doc = None
+    return resolve(key, from_doc, frappe.conf.get(key))
 
 
 def warm_module_cache() -> None:
@@ -122,7 +135,18 @@ def bootstrap() -> dict[str, Any]:
                 for a in rbac.ACTIONS
                 if rbac.decide(user, matrix, _requested_modules(), m, a).allowed
             ]
-    return {"modules": eff, "permissions": perms, "request_id": new_request_id(), "user": user.id}
+    return {
+        "modules": eff,
+        "permissions": perms,
+        "request_id": new_request_id(),
+        "user": user.id,
+        "position": sorted(user.positions),
+        "settings": {
+            "purchase_approval_threshold": str(
+                purchase_threshold(get_setting("vita_purchase_approval_threshold"))
+            )
+        },
+    }
 
 
 @frappe.whitelist(allow_guest=True)

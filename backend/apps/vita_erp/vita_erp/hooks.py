@@ -15,10 +15,26 @@ doc_events = {
     "Vita Module Config": {
         "on_update": "vita_erp.vita_core.frappe_api.on_module_config_change",
         "on_trash": "vita_erp.vita_core.frappe_api.warm_module_cache",
-    }
+    },
+    # Cờ đủ hồ sơ CO/CQ/số đăng ký của lô (hook tự kiểm cờ mod_tender_moq)
+    "Batch": {
+        "validate": "vita_erp.modules.tender_moq.services.batch_hooks.set_compliance_ready",
+    },
+    # Huỷ chứng từ thì trả 100% hàng đã giữ (hook tự kiểm cờ mod_inventory)
+    "Sales Order": {
+        "on_cancel": "vita_erp.modules.inventory.services.reservation_hooks.on_document_cancel",
+    },
+    "Vita Sales Quotation": {
+        "on_cancel": "vita_erp.modules.inventory.services.reservation_hooks.on_document_cancel",
+    },
 }
 
-after_migrate = ["vita_erp.vita_core.frappe_api.warm_module_cache"]
+# Custom Field trên Sales Order/Batch (idempotent)
+after_install = ["vita_erp.setup.custom_fields.ensure_custom_fields"]
+after_migrate = [
+    "vita_erp.setup.custom_fields.ensure_custom_fields",
+    "vita_erp.vita_core.frappe_api.warm_module_cache",
+]
 
 # Phan quyen theo vi tri + bat/tat module cho moi DocType Vita (deny by default)
 has_permission = dict.fromkeys(DOCTYPE_MODULE, HOOK_PERMISSION)

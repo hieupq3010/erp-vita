@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from decimal import Decimal
+from typing import Any
 
+from vita_erp.vita_core.contracts import StockRequest
 from vita_erp.vita_core.errors import VitaError
 from vita_erp.vita_core.invariants import assert_invariant
 from vita_erp.vita_core.money import quantize
@@ -16,12 +18,18 @@ DRAFT = "Draft"
 PENDING = "Pending Approval"
 APPROVED = "Approved"
 REJECTED = "Rejected"
+CONFIRMED = "Confirmed"
+CANCELLED = "Cancelled"
+
+CANCEL_REASON = "CANCELLED"  # khớp inventory.reservation_hooks.CANCEL_REASON
 
 TRANSITIONS: dict[str, frozenset[str]] = {
-    DRAFT: frozenset({PENDING}),
-    PENDING: frozenset({APPROVED, REJECTED}),
-    APPROVED: frozenset(),
+    DRAFT: frozenset({PENDING, CANCELLED}),
+    PENDING: frozenset({APPROVED, REJECTED, CANCELLED}),
+    APPROVED: frozenset({CONFIRMED, CANCELLED}),
     REJECTED: frozenset({DRAFT}),
+    CONFIRMED: frozenset({CANCELLED}),
+    CANCELLED: frozenset(),
 }
 
 
@@ -77,3 +85,48 @@ def assert_transition(current: str, target: str) -> None:
 
 def can_edit(status: str) -> bool:
     return status in (DRAFT, REJECTED)
+
+
+class MissingWarehouseError(VitaError):
+    code = "ERR_QUOTATION"
+    http_status = 400
+
+
+def stock_requirements(
+    lines: Sequence[Mapping[str, Any]], default_warehouse: str
+) -> tuple[StockRequest, ...]:
+    """Gộp các dòng tồn kho theo (item, warehouse). Dòng không có `item` là dịch vụ: bỏ qua.
+
+    Dòng thiếu `warehouse` dùng kho mặc định; cả hai đều trống thì lỗi rõ ràng (không đoán kho).
+    """
+    totals: dict[tuple[str, str], Decimal] = {}
+    for ln in lines:
+        item = str(ln.get("item") or "")
+        qty = Decimal(str(ln["qty"]))
+        if not item or qty <= 0:
+            continue
+        warehouse = str(ln.get("warehouse") or default_warehouse)
+        if not warehouse:
+            raise MissingWarehouseError(f"no warehouse for item {item}")
+        key = (item, warehouse)
+        totals[key] = totals.get(key, Decimal(0)) + qty
+    return tuple(StockRequest(i, w, t) for (i, w), t in sorted(totals.items()))
+
+
+def confirm_plan(
+    status: str, lines: Sequence[Mapping[str, Any]], default_warehouse: str
+) -> tuple[StockRequest, ...]:
+    """Xác nhận chỉ từ Approved (ném BadTransitionError nếu khác); trả các yêu cầu cần giữ chỗ."""
+    assert_transition(status, CONFIRMED)
+    return stock_requirements(lines, default_warehouse)
+
+
+def cancel_plan(status: str) -> bool:
+    """True nếu cần đổi trạng thái sang Cancelled; Cancelled rồi thì False (huỷ lặp = idempotent).
+
+    Dù thế nào service vẫn gọi release (idempotent) để dọn giữ chỗ còn sót.
+    """
+    if status == CANCELLED:
+        return False
+    assert_transition(status, CANCELLED)
+    return True

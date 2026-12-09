@@ -1,0 +1,166 @@
+import { expect, test, type Page } from '@playwright/test'
+import { api, apiOk, asUser, bigLines, expectStatus, M, seed } from './helpers'
+
+const nav = (page: Page, id: string) => page.locator(`[data-nav="${id}"]`)
+const act = (page: Page, id: string) => page.locator(`[data-action="${id}"]`)
+const code = (page: Page) => page.getByTestId('forbidden-code')
+
+async function purchase(page: Page, user = 'demo@vita'): Promise<string> {
+  const r = await apiOk(page, user, `${M.P}create_request`, { title: 'Mua găng tay', supplier: 'NCC A', lines_json: bigLines('10', '600000') })
+  return String(r['name'])
+}
+
+test('5. tắt module: menu biến mất, URL trực tiếp bị chặn ERR_MODULE_DISABLED, bật lại dữ liệu còn nguyên', async ({ page }) => {
+  await seed(page, { path: '/' })
+  const name = await purchase(page)
+  await page.goto('/vita/purchase')
+  await expect(nav(page, 'purchase')).toBeVisible()
+  await expect(page.getByTestId('list-row')).toHaveCount(1)
+
+  await page.goto('/admin/modules')
+  await page.getByTestId('toggle-mod_purchase').click()
+  await expect(nav(page, 'purchase')).toHaveCount(0)
+  await page.goto('/vita/purchase')
+  await expect(page.getByTestId('forbidden')).toBeVisible()
+  await expect(code(page)).toHaveText('ERR_MODULE_DISABLED')
+  await page.goto(`/vita/purchase/${name}`)
+  await expect(code(page)).toHaveText('ERR_MODULE_DISABLED')
+  const r = await api(page, 'demo@vita', `${M.P}submit_request`, { name })
+  expect(r).toMatchObject({ ok: false, code: 'ERR_MODULE_DISABLED' })
+
+  await page.goto('/admin/modules')
+  await page.getByTestId('toggle-mod_purchase').click()
+  await expect(nav(page, 'purchase')).toBeVisible()
+  await nav(page, 'purchase').click()
+  await expect(page.getByTestId('list-row')).toHaveCount(1)
+  await expect(page.getByTestId('list-row')).toContainText(name)
+})
+
+test('5b. lỗi 403 từ API khi đang mở trang hiện cùng màn hình forbidden', async ({ page }) => {
+  await seed(page)
+  const name = await purchase(page)
+  await page.goto(`/vita/purchase/${name}`)
+  await expect(act(page, 'submit')).toBeVisible()
+  await page.evaluate(() => localStorage.setItem('vita_mock_modules', JSON.stringify({ mod_core: true })))
+  await act(page, 'submit').click()
+  await expect(code(page)).toHaveText('ERR_MODULE_DISABLED')
+})
+
+test('6. vị trí thấp (chỉ đọc): không có nút tạo/duyệt/huỷ/in, route cấm bị chặn', async ({ page }) => {
+  await seed(page)
+  const name = await purchase(page)
+  await apiOk(page, 'demo@vita', `${M.P}submit_request`, { name })
+  await asUser(page, 'viewer@vita', '/vita/purchase')
+  await expect(page.getByTestId('list-row')).toHaveCount(1)
+  await expect(page.getByTestId('create-btn')).toHaveCount(0)
+  await expect(page.getByTestId('export-btn')).toHaveCount(0)
+
+  await page.goto(`/vita/purchase/${name}`)
+  await expectStatus(page, 'Chờ duyệt')
+  await expect(page.locator('[data-action]')).toHaveCount(0)
+  await expect(page.getByTestId('print-btn')).toHaveCount(0)
+
+  await page.goto('/vita/purchase/new')
+  await expect(code(page)).toHaveText('ERR_PERMISSION_DENIED')
+  await page.goto('/admin/modules')
+  await expect(code(page)).toHaveText('ERR_PERMISSION_DENIED')
+  await page.goto('/vita/approvals/delegation')
+  await expect(code(page)).toHaveText('ERR_PERMISSION_DENIED')
+  expect(await api(page, 'viewer@vita', `${M.P}create_request`, { title: 'x', supplier: 'y', lines_json: bigLines('1', '1') })).toMatchObject({ ok: false, code: 'ERR_PERMISSION_DENIED' })
+})
+
+test('6b. nhân viên: gửi duyệt được nhưng không có Duyệt/Huỷ; người tạo không duyệt được phiếu của mình (T5)', async ({ page }) => {
+  await seed(page, { user: 'staff@vita' })
+  const name = await purchase(page, 'staff@vita')
+  await page.goto(`/vita/purchase/${name}`)
+  await act(page, 'submit').click()
+  await expectStatus(page, 'Chờ duyệt')
+  await expect(act(page, 'approve')).toHaveCount(0)
+  await expect(act(page, 'cancel')).toHaveCount(0)
+  await expect(page.getByTestId('action-note')).toContainText('người tạo')
+
+  // cấp 1 do quản lý duyệt
+  await apiOk(page, 'manager@vita', `${M.A}approve`, { name: 'AR-0001' })
+  // cấp cuối T5 chờ CEO: nhắc SLA, không tự duyệt
+  await asUser(page, 'staff@vita', '/vita/approvals')
+  await page.locator('[data-tab="mine"]').click()
+  await expect(page.getByTestId('list-row').first()).toContainText('Chờ CEO (T5)')
+  await expect(page.getByTestId('list-row').first()).toContainText('AR-0001')
+  await page.getByTestId('list-row').first().locator('a').click()
+  await expect(page.getByTestId('t5-reminder')).toBeVisible()
+  await expect(page.locator('[data-action]')).toHaveCount(0)
+  // server từ chối người tạo duyệt (kể cả khi gọi thẳng)
+  expect(await api(page, 'staff@vita', `${M.A}approve`, { name: 'AR-0001' })).toMatchObject({ ok: false, code: 'ERR_PERMISSION_DENIED' })
+})
+
+test('6d. người tạo có quyền duyệt vẫn bị chặn ở cấp cuối; hàng đợi chỉ hiện phiếu của mình khi đúng cấp', async ({ page }) => {
+  await seed(page)
+  const name = await purchase(page, 'demo@vita')
+  await apiOk(page, 'demo@vita', `${M.P}submit_request`, { name })
+  await apiOk(page, 'manager@vita', `${M.A}approve`, { name: 'AR-0001' })
+  await asUser(page, 'demo@vita', '/vita/approvals/AR-0001')
+  await expect(page.getByTestId('approval-progress')).toContainText('CEO (T5)')
+  await expect(page.locator('[data-action]')).toHaveCount(0)
+  await expect(page.getByTestId('action-note')).toContainText('người tạo')
+  expect(await api(page, 'demo@vita', `${M.A}approve`, { name: 'AR-0001' })).toMatchObject({ ok: false, code: 'ERR_APPROVAL', message: 'requester cannot decide own document' })
+
+  await asUser(page, 'director@vita', '/vita/approvals')
+  await expect(page.getByTestId('list-row')).toHaveCount(1)
+  await asUser(page, 'demo@vita', '/vita/approvals')
+  await expect(page.getByTestId('list-empty')).toBeVisible()
+})
+
+test('ủy quyền T5: delegate khác người tạo (kiểm ở client và server)', async ({ page }) => {
+  await seed(page, { path: '/vita/approvals/delegation' })
+  await page.locator('[data-field="delegate"]').fill('demo@vita')
+  await page.locator('[data-field="validFrom"]').fill('2026-12-10T08:00')
+  await page.locator('[data-field="validTo"]').fill('2026-12-11T08:00')
+  await page.getByTestId('delegation-save').click()
+  await expect(page.getByRole('alert').filter({ hasText: 'chính mình' })).toBeVisible()
+  await page.locator('[data-field="delegate"]').fill('director@vita')
+  await page.locator('[data-field="validTo"]').fill('2026-12-09T08:00')
+  await page.getByTestId('delegation-save').click()
+  await expect(page.getByRole('alert').filter({ hasText: 'sau thời điểm bắt đầu' })).toBeVisible()
+  await page.locator('[data-field="validTo"]').fill('2026-12-11T08:00')
+  await page.getByTestId('delegation-save').click()
+  await expect(page.getByTestId('delegation-done')).toContainText('DEL-0001')
+})
+
+test('7. responsive: 1440 là bảng, 390 là thẻ và không tràn ngang', async ({ page }) => {
+  await seed(page)
+  const name = await purchase(page)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/vita/purchase')
+  await expect(page.getByTestId('list-table')).toBeVisible()
+  await expect(page.getByTestId('list-cards')).toBeHidden()
+
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect(page.getByTestId('list-cards')).toBeVisible()
+  await expect(page.getByTestId('list-table')).toBeHidden()
+  await expect(page.getByTestId('list-card')).toHaveCount(1)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
+
+  await page.goto(`/vita/purchase/${name}`)
+  await page.locator('[data-tab="lines"]').click()
+  await expect(page.getByTestId('line-row')).toHaveCount(1)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
+  await page.goto('/vita/purchase/new')
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
+})
+
+test('hộp thoại in: focus bẫy trong hộp, ESC đóng, trả focus về nút In', async ({ page }) => {
+  await seed(page)
+  const name = await purchase(page)
+  await page.goto(`/vita/purchase/${name}`)
+  await page.getByTestId('print-btn').click()
+  const dlg = page.getByRole('dialog')
+  await expect(dlg).toBeVisible()
+  await expect(page.getByTestId('print-go')).toBeFocused()
+  await page.keyboard.press('Tab')
+  await expect(page.getByTestId('print-close')).toBeFocused()
+  await page.keyboard.press('Tab')
+  await expect(page.getByTestId('print-go')).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(dlg).toBeHidden()
+  await expect(page.getByTestId('print-btn')).toBeFocused()
+})

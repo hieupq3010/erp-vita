@@ -5,7 +5,12 @@ Import frappe/services để trễ (trong hàm) để file này vẫn import đ�
 
 from __future__ import annotations
 
-from vita_erp.vita_core.contracts import ApprovalPort, Ports
+from vita_erp.vita_core.contracts import (
+    ApprovalPort,
+    BusinessTripPort,
+    Ports,
+    StockReservationPort,
+)
 
 
 def _approval() -> ApprovalPort:
@@ -14,7 +19,21 @@ def _approval() -> ApprovalPort:
     return approval_port()
 
 
+def _business_trip() -> BusinessTripPort:
+    from vita_erp.modules.approvals.services.trip_service import business_trip_port
+
+    return business_trip_port()
+
+
+def _stock_reservation() -> StockReservationPort:
+    from vita_erp.modules.inventory.services.reservation_port import stock_reservation_port
+
+    return stock_reservation_port()
+
+
 def build_ports(requested: dict[str, bool]) -> Ports:
     ports = Ports(requested)
     ports.register_approval(_approval)
+    ports.register_business_trip(_business_trip)
+    ports.register_stock_reservation(_stock_reservation)
     return ports
