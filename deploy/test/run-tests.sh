@@ -47,6 +47,8 @@ setup() {
   fi
   ln -sfn "$APP_SRC" apps/vita_erp
   ./env/bin/pip install -q -e apps/vita_erp
+  # apps.txt do bench tạo ra có thể thiếu xuống dòng cuối: thêm thẳng sẽ dính thành "erpnextvita_erp"
+  [ -z "$(tail -c1 sites/apps.txt)" ] || echo >> sites/apps.txt
   grep -qx vita_erp sites/apps.txt || echo vita_erp >> sites/apps.txt
 
   # 4. Site thử nghiệm dùng một lần
