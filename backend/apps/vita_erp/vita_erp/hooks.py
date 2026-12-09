@@ -79,5 +79,7 @@ scheduler_events = {
         "vita_erp.modules.projects.services.task_service.spawn_recurring",
     ],
     # 07:00 mỗi ngày: nhắc việc hạn hôm nay / quá hạn (chỉ nhắc)
-    "cron": {"0 7 * * *": ["vita_erp.modules.projects.services.task_service.send_morning_reminders"]},
+    "cron": {
+        "0 7 * * *": ["vita_erp.modules.projects.services.task_service.send_morning_reminders"]
+    },
 }

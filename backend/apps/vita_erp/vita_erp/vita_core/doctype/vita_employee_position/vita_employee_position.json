@@ -1,0 +1,67 @@
+{
+ "doctype": "DocType",
+ "name": "Vita Employee Position",
+ "module": "Vita Core",
+ "modified": "2026-12-09 00:00:00.000000",
+ "autoname": "hash",
+ "engine": "InnoDB",
+ "track_changes": 1,
+ "issingle": 0,
+ "istable": 0,
+ "fields": [
+  {
+   "fieldname": "employee",
+   "fieldtype": "Link",
+   "label": "Nhân viên",
+   "options": "Employee",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "user",
+   "fieldtype": "Data",
+   "label": "Tài khoản"
+  },
+  {
+   "fieldname": "designation",
+   "fieldtype": "Link",
+   "label": "Vị trí bổ nhiệm thêm",
+   "options": "Designation",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "department",
+   "fieldtype": "Data",
+   "label": "Department"
+  },
+  {
+   "fieldname": "branch",
+   "fieldtype": "Link",
+   "label": "Branch",
+   "options": "Branch"
+  },
+  {
+   "fieldname": "selected",
+   "fieldtype": "Check",
+   "label": "Đang dùng (thu hẹp quyền về vị trí này)",
+   "default": "0"
+  }
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1
+  },
+  {
+   "role": "Employee",
+   "read": 1,
+   "print": 1,
+   "export": 1,
+   "report": 1
+  }
+ ]
+}

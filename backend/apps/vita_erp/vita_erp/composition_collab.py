@@ -1,3 +1,4 @@
+# ruff: noqa: E501
 """Adapter Frappe ORM cho `WorkItemPort` của mod_collab, thuộc composition root.
 
 mod_collab không import mod_projects; file này (ngoài `modules/`) tạo/đọc `Vita Work Item`.
@@ -21,7 +22,13 @@ class FrappeWorkItems:
     ) -> str:  # fmt: skip
         import frappe
 
-        found = frappe.get_all(ITEM, filters={"source_key": key}, fields=["name"], limit_page_length=1, ignore_permissions=True)
+        found = frappe.get_all(
+            ITEM,
+            filters={"source_key": key},
+            fields=["name"],
+            limit_page_length=1,
+            ignore_permissions=True,
+        )
         if found:
             return str(found[0]["name"])
         doc = frappe.get_doc({
@@ -40,8 +47,11 @@ class FrappeWorkItems:
         if not names:
             return {}
         rows: list[dict[str, Any]] = frappe.get_all(
-            ITEM, filters={"name": ["in", names]}, fields=["name", "status"],
-            limit_page_length=len(names), ignore_permissions=True,
+            ITEM,
+            filters={"name": ["in", names]},
+            fields=["name", "status"],
+            limit_page_length=len(names),
+            ignore_permissions=True,
         )
         return {str(r["name"]): str(r["status"]) for r in rows}
 

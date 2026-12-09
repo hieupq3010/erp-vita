@@ -19,6 +19,7 @@ DOCTYPE_MODULE: dict[str, str] = {
     "Vita Leave Request": "mod_hrm",
     "Vita Leave Balance": "mod_hrm",
     "Vita Checkin": "mod_hrm",
+    "Vita Employee Position": "mod_hrm",
     "Vita Geofence": "mod_hrm",
     "Vita HRM Settings": "mod_hrm",
     "Vita Tender": "mod_tender_moq",

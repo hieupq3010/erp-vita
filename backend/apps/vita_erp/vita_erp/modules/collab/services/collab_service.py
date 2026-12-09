@@ -260,17 +260,28 @@ _EV_FIELDS = ["name", "title", "organizer", "starts_at", "ends_at", "visibility"
 def _as_date(v: Any) -> date | None:
     if not v:
         return None
-    return v if isinstance(v, date) and not isinstance(v, datetime) else date.fromisoformat(str(v)[:10])
+    return (
+        v
+        if isinstance(v, date) and not isinstance(v, datetime)
+        else date.fromisoformat(str(v)[:10])
+    )
 
 
-def _occurrences(rows: list[dict[str, Any]], lo: datetime, hi: datetime) -> list[tuple[dict[str, Any], datetime, datetime]]:
+def _occurrences(
+    rows: list[dict[str, Any]], lo: datetime, hi: datetime
+) -> list[tuple[dict[str, Any], datetime, datetime]]:
     """Mở rộng sự kiện lặp thành từng lần trong [lo, hi); bỏ sự kiện đã hủy."""
     out: list[tuple[dict[str, Any], datetime, datetime]] = []
     for r in rows:
         if r.get("status") == "CANCELLED":
             continue
         for s, e in cal.expand_occurrences(
-            r["starts_at"], r["ends_at"], r.get("recurrence") or "NONE", _as_date(r.get("recur_until")), lo, hi
+            r["starts_at"],
+            r["ends_at"],
+            r.get("recurrence") or "NONE",
+            _as_date(r.get("recur_until")),
+            lo,
+            hi,
         ):
             out.append((r, s, e))
     return out
@@ -326,7 +337,10 @@ def free_busy(users: list[str], start: str, end: str) -> dict[str, list[dict[str
     for r, s, e in _occurrences(_rows_in(lo, hi), lo, hi):
         for u in _event_of(r).participants & set(wanted):
             spans[u].append((s, e))
-    return {u: [{"start": a.isoformat(), "end": b.isoformat()} for a, b in cal.merge_busy(v)] for u, v in spans.items()}
+    return {
+        u: [{"start": a.isoformat(), "end": b.isoformat()} for a, b in cal.merge_busy(v)]
+        for u, v in spans.items()
+    }
 
 
 def my_reminders(now: str | None = None) -> list[dict[str, Any]]:
@@ -342,9 +356,22 @@ def my_reminders(now: str | None = None) -> list[dict[str, Any]]:
             continue
         key = f"{r['name']}#{s.isoformat()}"
         items.append((key, s, int(r.get("remind_minutes") or 0)))
-        meta[key] = {"id": r["name"], "title": r["title"], "start": s.isoformat(), "room": r.get("room") or ""}
+        meta[key] = {
+            "id": r["name"],
+            "title": r["title"],
+            "start": s.isoformat(),
+            "room": r.get("room") or "",
+        }
     due = cal.due_reminders(items, at)
-    return [{**meta[k], "minutes_left": int((datetime.fromisoformat(meta[k]["start"]) - at).total_seconds() // 60)} for k in due]
+    return [
+        {
+            **meta[k],
+            "minutes_left": int(
+                (datetime.fromisoformat(meta[k]["start"]) - at).total_seconds() // 60
+            ),
+        }
+        for k in due
+    ]
 
 
 def _draft(

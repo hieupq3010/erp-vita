@@ -38,7 +38,12 @@ def task_detail(name: str) -> dict[str, Any]:
     role = ps._role(doc, me)
     status = ps._status(doc)
     ext = json.loads(doc.deadline_request_json) if doc.deadline_request_json else None
-    kids = frappe.get_all(ITEM, filters={"parent_item": name}, fields=["name", "title", "status", "assignee", "due_date"], limit_page_length=200)
+    kids = frappe.get_all(
+        ITEM,
+        filters={"parent_item": name},
+        fields=["name", "title", "status", "assignee", "due_date"],
+        limit_page_length=200,
+    )
     project = frappe.db.get_value(PROJECT, doc.project, "title") if doc.project else None
     today = date.today()
     due = _d(doc.due_date)
@@ -116,7 +121,12 @@ def spawn_recurring(today: date | None = None) -> int:
     if not _enabled():
         return 0
     at = today or date.today()
-    rows = frappe.get_all(ITEM, filters={"recurrence": ["in", ["DAILY", "WEEKLY", "MONTHLY"]]}, fields=["name"], limit_page_length=1000)
+    rows = frappe.get_all(
+        ITEM,
+        filters={"recurrence": ["in", ["DAILY", "WEEKLY", "MONTHLY"]]},
+        fields=["name"],
+        limit_page_length=1000,
+    )
     made = 0
     for r in rows:
         doc = frappe.get_doc(ITEM, r["name"], for_update=True)
@@ -125,7 +135,9 @@ def spawn_recurring(today: date | None = None) -> int:
             continue
         if not tk.should_spawn(due, doc.recurrence, until, at):
             continue
-        nxt = tk.next_occurrence(_d(doc.start_date), due, doc.recurrence, until, max(due, at) if doc.recurrence else due)
+        nxt = tk.next_occurrence(
+            _d(doc.start_date), due, doc.recurrence, until, max(due, at) if doc.recurrence else due
+        )
         if nxt is None:
             doc.recurrence = "NONE"
             doc.save()

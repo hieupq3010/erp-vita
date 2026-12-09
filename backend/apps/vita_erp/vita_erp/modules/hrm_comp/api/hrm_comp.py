@@ -82,7 +82,7 @@ def timesheet_export(period: str) -> dict[str, Any]:
 @module_guard(M)
 @map_errors
 def timesheet_export_xlsx(period: str) -> dict[str, Any]:
-    """XLSX khổ ngang (base64): STT, Mã NV, họ tên, phòng, cột ngày (cuối tuần xám), dòng Cộng, khung ký."""
+    """XLSX khổ ngang (base64): cột ngày (cuối tuần xám), dòng Cộng, khung ký."""
     return ts.export_xlsx(period)
 
 

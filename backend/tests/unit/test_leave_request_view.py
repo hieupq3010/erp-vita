@@ -12,7 +12,11 @@ def states(status: str, approved: int = 0) -> list[str]:
 
 
 def test_chain_labels_and_states() -> None:
-    assert [s.label for s in rv.chain_progress(CHAIN, "Draft")] == ["Trưởng phòng/nhóm", "HC-NS", "Tổng giám đốc"]
+    assert [s.label for s in rv.chain_progress(CHAIN, "Draft")] == [
+        "Trưởng phòng/nhóm",
+        "HC-NS",
+        "Tổng giám đốc",
+    ]
     assert states("Draft") == ["todo"] * 3
     assert states("Pending Approval", 0) == ["current", "todo", "todo"]
     assert states("Pending Approval", 2) == ["done", "done", "current"]
@@ -34,10 +38,20 @@ def test_draft_actions_only_for_owner() -> None:
 def test_pending_cannot_self_approve() -> None:
     own = rv.request_actions("Pending Approval", is_owner=True, can_approve=True, can_cancel=True)
     assert not own.approve and own.cancel and not own.delete and not own.edit
-    boss = rv.request_actions("Pending Approval", is_owner=False, can_approve=True, can_cancel=False)
+    boss = rv.request_actions(
+        "Pending Approval", is_owner=False, can_approve=True, can_cancel=False
+    )
     assert boss.approve and not boss.cancel
 
 
 def test_rejected_has_no_actions_and_delete_only_draft() -> None:
-    assert not any(vars(rv.request_actions("Rejected", is_owner=True, can_approve=True, can_cancel=True)).values())
-    assert rv.can_delete_draft("Draft", True) and not rv.can_delete_draft("Pending Approval", True) and not rv.can_delete_draft("Draft", False)
+    assert not any(
+        vars(
+            rv.request_actions("Rejected", is_owner=True, can_approve=True, can_cancel=True)
+        ).values()
+    )
+    assert (
+        rv.can_delete_draft("Draft", True)
+        and not rv.can_delete_draft("Pending Approval", True)
+        and not rv.can_delete_draft("Draft", False)
+    )

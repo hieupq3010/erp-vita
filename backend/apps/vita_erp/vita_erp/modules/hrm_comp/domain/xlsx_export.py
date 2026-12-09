@@ -1,3 +1,4 @@
+# ruff: noqa: E501
 """Ghi bảng công ra XLSX bằng OOXML thuần (zipfile): khổ ngang, cột cuối tuần xám, dòng Cộng, khung ký."""
 
 from __future__ import annotations
@@ -93,7 +94,9 @@ def build_xlsx(
     r = 1
     out.append(f'<row r="{r}">{_cell(f"A{r}", title, 4, False)}</row>')
     r += 2
-    hdr = "".join(_cell(f"{col_letter(c)}{r}", h, 3 if c in wk else 1, False) for c, h in enumerate(header))
+    hdr = "".join(
+        _cell(f"{col_letter(c)}{r}", h, 3 if c in wk else 1, False) for c, h in enumerate(header)
+    )
     out.append(f'<row r="{r}">{hdr}</row>')
     for row in rows:
         r += 1
@@ -110,14 +113,17 @@ def build_xlsx(
     out.append(f'<row r="{r}">{tot}</row>')
     r += 3
     step = max(1, len(header) // max(1, len(signatures)))
-    sig = "".join(_cell(f"{col_letter(min(len(header) - 1, i * step))}{r}", s, 4, False) for i, s in enumerate(signatures))
+    sig = "".join(
+        _cell(f"{col_letter(min(len(header) - 1, i * step))}{r}", s, 4, False)
+        for i, s in enumerate(signatures)
+    )
     out.append(f'<row r="{r}">{sig}</row>')
     sheet = (
         '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
         '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
         '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>'
         '<sheetViews><sheetView workbookViewId="0"><pane xSplit="4" ySplit="3" topLeftCell="E4" state="frozen"/></sheetView></sheetViews>'
-        f'<sheetData>{"".join(out)}</sheetData>'
+        f"<sheetData>{''.join(out)}</sheetData>"
         f'<pageSetup orientation="{"landscape" if landscape else "portrait"}" fitToWidth="1" fitToHeight="0"/>'
         "</worksheet>"
     )

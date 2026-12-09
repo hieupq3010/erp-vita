@@ -32,7 +32,7 @@ class Action:
     needs_reason: bool = False
 
 
-def available_actions(
+def available_actions(  # noqa: C901
     status: Status, role: Role, require_review: bool, has_extension_request: bool
 ) -> tuple[Action, ...]:
     """Nút nào được hiện cho vai trò hiện tại. Máy chủ vẫn kiểm lại từng thao tác."""
@@ -50,7 +50,10 @@ def available_actions(
         if status is Status.OPEN and col is Column.OPEN:
             continue
         out.append(Action(aid, label, col.value))
-    if role in (Role.ASSIGNER, Role.ASSIGNEE, Role.CO_WORKER) and status in (Status.OPEN, Status.WORKING):
+    if role in (Role.ASSIGNER, Role.ASSIGNEE, Role.CO_WORKER) and status in (
+        Status.OPEN,
+        Status.WORKING,
+    ):
         out.append(Action("checklist", "Cập nhật checklist"))
     if status in (Status.OPEN, Status.WORKING):
         if can_set_due_directly(role):
@@ -76,7 +79,9 @@ def split_assignees(assignees: Sequence[str]) -> tuple[str, tuple[str, ...]]:
     return (seen[0], tuple(seen[1:])) if seen else ("", ())
 
 
-def validate_task(title: str, start: date | None, due: date | None, recurrence: str, until: date | None) -> None:
+def validate_task(
+    title: str, start: date | None, due: date | None, recurrence: str, until: date | None
+) -> None:
     if not title.strip():
         raise InvalidArgumentError("Tên việc bắt buộc.")
     if start and due and due < start:
@@ -137,7 +142,9 @@ class ReminderRow:
     reminded_on: date | None
 
 
-def due_for_morning_reminder(rows: Sequence[ReminderRow], today: date) -> tuple[tuple[str, str], ...]:
+def due_for_morning_reminder(
+    rows: Sequence[ReminderRow], today: date
+) -> tuple[tuple[str, str], ...]:
     """(mã việc, loại) cần nhắc lúc 07:00: 'today' hạn hôm nay, 'overdue' đã quá hạn. Mỗi việc nhắc tối đa 1 lần/ngày;
     việc xong/hủy hoặc không có hạn hoặc không còn người nhận thì bỏ qua."""
     out: list[tuple[str, str]] = []

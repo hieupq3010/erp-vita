@@ -1,3 +1,4 @@
+# ruff: noqa: E501
 """Đơn nghỉ phép: nhãn chuỗi duyệt, tiến trình duyệt, nút được phép theo trạng thái/vai trò. Hàm thuần."""
 
 from __future__ import annotations
@@ -46,12 +47,22 @@ class RequestActions:
     cancel: bool
 
 
-def request_actions(status: str, *, is_owner: bool, can_approve: bool, can_cancel: bool) -> RequestActions:
+def request_actions(
+    status: str, *, is_owner: bool, can_approve: bool, can_cancel: bool
+) -> RequestActions:
     """Nháp: chủ sửa/xóa/gửi. Chờ duyệt: người có quyền duyệt (không phải chủ) duyệt; chủ huỷ. Đã duyệt: chủ huỷ nếu quyền."""
     if status == DRAFT:
-        return RequestActions(edit=is_owner, delete=is_owner, submit=is_owner, approve=False, cancel=False)
+        return RequestActions(
+            edit=is_owner, delete=is_owner, submit=is_owner, approve=False, cancel=False
+        )
     if status == PENDING:
-        return RequestActions(False, False, False, approve=can_approve and not is_owner, cancel=is_owner and can_cancel)
+        return RequestActions(
+            False,
+            False,
+            False,
+            approve=can_approve and not is_owner,
+            cancel=is_owner and can_cancel,
+        )
     if status == APPROVED:
         return RequestActions(False, False, False, False, cancel=is_owner and can_cancel)
     return RequestActions(False, False, False, False, False)

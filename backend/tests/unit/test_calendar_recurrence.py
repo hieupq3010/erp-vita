@@ -1,4 +1,3 @@
-# ruff: noqa: E501
 """Lặp sự kiện, nhắc trước giờ, gộp dải bận (hàm thuần)."""
 
 from __future__ import annotations
@@ -6,7 +5,6 @@ from __future__ import annotations
 from datetime import date, datetime
 
 import pytest
-
 from vita_erp.modules.collab.domain import calendar as cal
 from vita_erp.vita_core.errors import InvalidArgumentError
 
@@ -16,7 +14,9 @@ def dt(d: int, h: int = 9, m: int = 0, mo: int = 12) -> datetime:
 
 
 def test_none_returns_self_only_if_overlapping() -> None:
-    assert cal.expand_occurrences(dt(9), dt(9, 10), "NONE", None, dt(9, 0), dt(10, 0)) == ((dt(9), dt(9, 10)),)
+    assert cal.expand_occurrences(dt(9), dt(9, 10), "NONE", None, dt(9, 0), dt(10, 0)) == (
+        (dt(9), dt(9, 10)),
+    )
     assert cal.expand_occurrences(dt(9), dt(9, 10), "NONE", None, dt(11, 0), dt(12, 0)) == ()
 
 
@@ -33,7 +33,14 @@ def test_weekly_keeps_weekday() -> None:
 
 def test_monthly_skips_missing_day() -> None:
     start = datetime(2026, 1, 31, 9)
-    occ = cal.expand_occurrences(start, datetime(2026, 1, 31, 10), "MONTHLY", None, datetime(2026, 1, 1), datetime(2026, 5, 1))
+    occ = cal.expand_occurrences(
+        start,
+        datetime(2026, 1, 31, 10),
+        "MONTHLY",
+        None,
+        datetime(2026, 1, 1),
+        datetime(2026, 5, 1),
+    )
     assert [(s.month, s.day) for s, _ in occ] == [(1, 31), (3, 31)]  # 2/4 không có ngày 31
 
 
@@ -43,7 +50,10 @@ def test_overnight_occurrence_overlaps_window_start() -> None:
 
 
 def test_cap_and_bad_rule() -> None:
-    assert len(cal.expand_occurrences(dt(1), dt(1, 10), "DAILY", None, dt(1, 0), datetime(2030, 1, 1))) == cal.MAX_OCCURRENCES
+    assert (
+        len(cal.expand_occurrences(dt(1), dt(1, 10), "DAILY", None, dt(1, 0), datetime(2030, 1, 1)))
+        == cal.MAX_OCCURRENCES
+    )
     with pytest.raises(InvalidArgumentError):
         cal.expand_occurrences(dt(1), dt(1, 10), "YEARLY", None, dt(1, 0), dt(2, 0))
 
@@ -64,5 +74,10 @@ def test_due_reminders() -> None:
 
 
 def test_merge_busy() -> None:
-    spans = [(dt(9, 10), dt(9, 11)), (dt(9, 8), dt(9, 9)), (dt(9, 9), dt(9, 9, 30)), (dt(9, 9, 15), dt(9, 9, 45))]
+    spans = [
+        (dt(9, 10), dt(9, 11)),
+        (dt(9, 8), dt(9, 9)),
+        (dt(9, 9), dt(9, 9, 30)),
+        (dt(9, 9, 15), dt(9, 9, 45)),
+    ]
     assert cal.merge_busy(spans) == ((dt(9, 8), dt(9, 9, 45)), (dt(9, 10), dt(9, 11)))

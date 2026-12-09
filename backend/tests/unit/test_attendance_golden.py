@@ -66,7 +66,12 @@ def test_too_short() -> None:
 
 def test_morning_leave_needs_half_day() -> None:
     r = _day(_p(13, 30), _p(17, 30), leave="MORNING")
-    assert (r.status, r.cong, r.cong_leave, r.late_min) == ("Đủ công", Decimal("0.5"), Decimal("0.5"), 0)
+    assert (r.status, r.cong, r.cong_leave, r.late_min) == (
+        "Đủ công",
+        Decimal("0.5"),
+        Decimal("0.5"),
+        0,
+    )
 
 
 def test_afternoon_leave_needs_morning() -> None:

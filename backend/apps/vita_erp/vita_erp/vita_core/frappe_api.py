@@ -12,7 +12,7 @@ from typing import Any
 
 import frappe  # type: ignore[import-not-found]
 
-from . import approver_queue, canary, default_matrix, matrix_admin, rbac, registry
+from . import approver_queue, canary, default_matrix, matrix_admin, positions, rbac, registry
 from . import metrics as metrics_lib
 from .audit import format_audit
 from .doctype_map import (
@@ -271,13 +271,26 @@ def active_employee(user_id: str, fields: list[str]) -> Any:
     return emp
 
 
+def _positions_of(uid: str, emp: Any) -> frozenset[str]:
+    """Vị trí hiệu lực: chức danh chính + vị trí bổ nhiệm thêm (hợp quyền); nếu người dùng đã chuyển vị trí
+    thì thu hẹp về đúng vị trí đó. Nhân viên không còn Active thì không có vị trí nào."""
+    if not emp:
+        return frozenset()
+    rows = frappe.get_all(
+        "Vita Employee Position", filters={"user": uid}, fields=["designation", "selected"]
+    )
+    held = positions.held_positions(emp.designation, [r["designation"] for r in rows])
+    chosen = next((r["designation"] for r in rows if r["selected"]), None)
+    return positions.effective_positions(held, chosen)
+
+
 def _current_user(user_id: str | None = None) -> rbac.User:
     # Vị trí/phòng ban/chi nhánh lấy từ Employee (không dùng Role của Frappe làm Vị trí).
     uid = user_id or frappe.session.user
     emp = active_employee(uid, ["designation", "department", "branch"])
     return rbac.User(
         id=uid,
-        positions=frozenset([emp.designation]) if emp and emp.designation else frozenset(),
+        positions=_positions_of(uid, emp),
         departments=frozenset([emp.department]) if emp and emp.department else frozenset(),
         branches=frozenset([emp.branch]) if emp and emp.branch else frozenset(),
     )

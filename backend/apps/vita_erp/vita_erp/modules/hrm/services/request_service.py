@@ -1,3 +1,4 @@
+# ruff: noqa: E501
 """Đơn nghỉ phép: danh sách theo tab, chi tiết, nháp (tạo/sửa/xóa), tùy chọn. Quyết định ở `domain/request_view`."""
 
 from __future__ import annotations
@@ -13,7 +14,13 @@ from vita_erp.vita_core.frappe_api import check, write_audit
 from ..domain import request_view as rv
 from ..domain.leave import LEAVE_TYPES, leave_days, resolve_chain
 from .common import MODULE, current_employee, own_record, parse_date, to_flag
-from .leave_service import REQUEST_DT, balance_numbers, balance_row, load_chain_config, load_settings
+from .leave_service import (
+    REQUEST_DT,
+    balance_numbers,
+    balance_row,
+    load_chain_config,
+    load_settings,
+)
 from .logic import draws_balance, leave_year
 
 APPROVAL_DT = "Vita Approval Request"
@@ -52,8 +59,12 @@ def leave_options() -> dict[str, Any]:
     check(MODULE, "read", own_record(emp))
     s = load_settings()
     year = frappe.utils.getdate().year
-    nums = balance_numbers(balance_row(emp.name, year, lock=False, create=False), s, frappe.utils.getdate(), year)
-    chain = resolve_chain(emp.name, emp.designation or "", emp.department or "", load_chain_config())
+    nums = balance_numbers(
+        balance_row(emp.name, year, lock=False, create=False), s, frappe.utils.getdate(), year
+    )
+    chain = resolve_chain(
+        emp.name, emp.designation or "", emp.department or "", load_chain_config()
+    )
     return {
         "leave_types": [{"value": t, "draws_balance": draws_balance(t, s)} for t in LEAVE_TYPES],
         "remaining": str(nums["remaining"]), "year": year,
@@ -68,8 +79,12 @@ def list_requests(scope: str = "mine") -> dict[str, Any]:
         raise InvalidArgumentError("Tab không hợp lệ.")
     check(MODULE, "read")
     me = frappe.session.user
-    filters: dict[str, Any] = {"owner": me} if scope == "mine" else ({"status": rv.PENDING} if scope == "waiting" else {})
-    rows = frappe.get_all(REQUEST_DT, filters=filters, fields=_FIELDS, order_by="modified desc", limit_page_length=300)
+    filters: dict[str, Any] = (
+        {"owner": me} if scope == "mine" else ({"status": rv.PENDING} if scope == "waiting" else {})
+    )
+    rows = frappe.get_all(
+        REQUEST_DT, filters=filters, fields=_FIELDS, order_by="modified desc", limit_page_length=300
+    )
     out: list[dict[str, Any]] = []
     for r in rows:
         if scope == "waiting":
@@ -90,9 +105,16 @@ def request_detail(name: str) -> dict[str, Any]:
     if r["owner"] != me:
         check(MODULE, "read", _record(r))
     emp = frappe.get_doc("Employee", r["employee"])
-    chain = resolve_chain(emp.name, emp.designation or "", emp.department or "", load_chain_config())
+    chain = resolve_chain(
+        emp.name, emp.designation or "", emp.department or "", load_chain_config()
+    )
     approved = 0
-    appr = frappe.get_all(APPROVAL_DT, filters={"ref_doctype": REQUEST_DT, "ref_name": name}, fields=["current_level"], limit_page_length=1)
+    appr = frappe.get_all(
+        APPROVAL_DT,
+        filters={"ref_doctype": REQUEST_DT, "ref_name": name},
+        fields=["current_level"],
+        limit_page_length=1,
+    )
     if appr:
         approved = min(len(chain), int(appr[0].get("current_level") or 0))
     act = rv.request_actions(
@@ -106,14 +128,23 @@ def request_detail(name: str) -> dict[str, Any]:
     }  # fmt: skip
 
 
-def save_draft(leave_type: str, from_date: Any, to_date: Any, from_half: Any = 0, to_half: Any = 0, name: str = "") -> dict[str, Any]:
+def save_draft(
+    leave_type: str,
+    from_date: Any,
+    to_date: Any,
+    from_half: Any = 0,
+    to_half: Any = 0,
+    name: str = "",
+) -> dict[str, Any]:
     """Tạo hoặc sửa đơn nháp của chính mình. Không giữ chỗ quỹ phép; chỉ kiểm khoảng ngày và loại nghỉ."""
     emp = current_employee()
     check(MODULE, "create", own_record(emp))
     if leave_type not in LEAVE_TYPES:
         raise InvalidArgumentError("Loại nghỉ không hợp lệ.")
     fd, td = parse_date(from_date), parse_date(to_date)
-    days = leave_days(fd, td, to_flag(from_half), to_flag(to_half))  # ValueError -> 400 qua map_errors
+    days = leave_days(
+        fd, td, to_flag(from_half), to_flag(to_half)
+    )  # ValueError -> 400 qua map_errors
     if days <= 0:
         raise InvalidArgumentError("Khoảng ngày không có ngày làm việc.")
     values = {"leave_type": leave_type, "from_date": fd, "to_date": td, "from_half": int(to_flag(from_half)),
@@ -138,7 +169,9 @@ def delete_draft(name: str) -> dict[str, Any]:
     doc = frappe.get_doc(REQUEST_DT, name, for_update=True)
     if not rv.can_delete_draft(doc.status, doc.owner == frappe.session.user):
         raise PermissionDeniedError("Chỉ xóa được đơn nháp của chính bạn.")
-    check(MODULE, "create", rbac.Record(owner=doc.owner, department=doc.department, branch=doc.branch))
+    check(
+        MODULE, "create", rbac.Record(owner=doc.owner, department=doc.department, branch=doc.branch)
+    )
     frappe.delete_doc(REQUEST_DT, name, ignore_permissions=True, force=True)
     write_audit(REQUEST_DT, name, "delete_draft")
     return {"name": name, "deleted": True}

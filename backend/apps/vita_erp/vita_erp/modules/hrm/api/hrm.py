@@ -8,7 +8,13 @@ import frappe  # type: ignore[import-not-found]
 
 from vita_erp.vita_core.frappe_api import module_guard
 
-from ..services import attendance_service, leave_service, punch_service, request_service
+from ..services import (
+    attendance_service,
+    leave_service,
+    profile_service,
+    punch_service,
+    request_service,
+)
 from ..services.errors import map_errors
 
 M = "mod_hrm"
@@ -41,7 +47,12 @@ def import_punches(rows: Any, source: str = "MAY_CHAM_CONG") -> dict[str, Any]:
 @module_guard(M)
 @map_errors
 def request_leave(
-    leave_type: str, from_date: str, to_date: str, from_half: Any = 0, to_half: Any = 0, draft: str = ""
+    leave_type: str,
+    from_date: str,
+    to_date: str,
+    from_half: Any = 0,
+    to_half: Any = 0,
+    draft: str = "",
 ) -> dict[str, Any]:
     return leave_service.request_leave(leave_type, from_date, to_date, from_half, to_half, draft)
 
@@ -102,7 +113,12 @@ def request_detail(name: str) -> dict[str, Any]:
 @module_guard(M)
 @map_errors
 def save_draft(
-    leave_type: str, from_date: str, to_date: str, from_half: Any = 0, to_half: Any = 0, name: str = ""
+    leave_type: str,
+    from_date: str,
+    to_date: str,
+    from_half: Any = 0,
+    to_half: Any = 0,
+    name: str = "",
 ) -> dict[str, Any]:
     return request_service.save_draft(leave_type, from_date, to_date, from_half, to_half, name)
 
@@ -112,3 +128,44 @@ def save_draft(
 @map_errors
 def delete_draft(name: str) -> dict[str, Any]:
     return request_service.delete_draft(name)
+
+
+@frappe.whitelist()
+@module_guard(M)
+@map_errors
+def my_profile() -> dict[str, Any]:
+    return profile_service.my_profile()
+
+
+@frappe.whitelist()
+@module_guard(M)
+@map_errors
+def employee_profile(employee: str) -> dict[str, Any]:
+    return profile_service.employee_profile(employee)
+
+
+@frappe.whitelist(methods=["POST"])
+@module_guard(M)
+@map_errors
+def update_employee_profile(
+    employee: str, employee_name: str, designation: str, cell_number: str = ""
+) -> dict[str, Any]:
+    return profile_service.update_employee_profile(
+        employee, employee_name, designation, cell_number
+    )
+
+
+@frappe.whitelist(methods=["POST"])
+@module_guard(M)
+@map_errors
+def switch_position(designation: str = "") -> dict[str, Any]:
+    return profile_service.switch_position(designation)
+
+
+@frappe.whitelist(methods=["POST"])
+@module_guard(M)
+@map_errors
+def assign_position(employee: str, designation: str, remove: Any = 0) -> dict[str, Any]:
+    return profile_service.assign_position(
+        employee, designation, str(remove).lower() in ("1", "true")
+    )
