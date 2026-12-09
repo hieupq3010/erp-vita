@@ -3,12 +3,13 @@ import { computed, onMounted, ref, watch } from 'vue'
 import BaseChatterThread, { type ThreadEntry } from '../../design-system/BaseChatterThread.vue'
 import { toastError } from '../../design-system/toast'
 import { describeError } from '../apiError'
+import { formatDate } from '../format'
 import { deleteNote, editNote, listNotes, postNote, type NoteEntry } from '../shellApi'
 
 const props = defineProps<{ refDoctype: string; refName: string }>()
 const notes = ref<NoteEntry[]>([])
 const busy = ref(false)
-const entries = computed<ThreadEntry[]>(() => notes.value.map((n) => ({ id: n.name, author: n.author, content: n.content, at: n.at, mine: n.mine })))
+const entries = computed<ThreadEntry[]>(() => notes.value.map((n) => ({ id: n.name, author: n.author, content: n.content, at: formatDate(n.at, true), mine: n.mine })))
 
 async function load(): Promise<void> {
   try {

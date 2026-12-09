@@ -72,3 +72,20 @@ export interface TrashRow {
   deleted_by: string
   deleted_at: string
 }
+
+export interface OverdueScan {
+  dry_run: boolean
+  grace_days: number
+  candidates: { name: string; stage: string; days_over: number }[]
+  closed: string[]
+}
+
+export interface ImportResult {
+  dry_run: boolean
+  total: number
+  ok: number
+  duplicate: number
+  invalid: number
+  created: number
+  rows: { line: number; status: 'OK' | 'DUPLICATE' | 'INVALID'; reason: string; lead_name: string }[]
+}

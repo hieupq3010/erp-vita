@@ -1,10 +1,14 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
+import { can } from '../../core/access'
 import { describeError } from '../../core/apiError'
 import { formatVnd } from '../../core/money'
+import { session } from '../../core/session'
+import BaseConfirmModal from '../../design-system/BaseConfirmModal.vue'
 import BasePageHeader from '../../design-system/BasePageHeader.vue'
-import { funnel } from './wapi'
-import type { Funnel } from './wtypes'
+import { toastError, toastOk } from '../../design-system/toast'
+import { funnel, scanOverdueDeals } from './wapi'
+import type { Funnel, OverdueScan } from './wtypes'
 
 const data = ref<Funnel | null>(null)
 const scopeAll = ref(false)
@@ -25,6 +29,28 @@ async function load(): Promise<void> {
     error.value = null
   } catch (e) {
     error.value = describeError(e, 'Không tải được phễu.')
+  }
+}
+// Quét deal quá hạn SLA: người có quyền duyệt xem danh sách (dry-run) rồi mới đóng; server kiểm lại quyền.
+const canScan = computed(() => session.data !== null && can(session.data, 'mod_crm', 'approve'))
+const scan = ref<OverdueScan | null>(null)
+const closing = ref(false)
+async function runScan(): Promise<void> {
+  try {
+    scan.value = await scanOverdueDeals(true)
+  } catch (e) {
+    toastError(describeError(e, 'Không quét được deal quá hạn.'))
+  }
+}
+async function closeOverdue(): Promise<void> {
+  closing.value = false
+  try {
+    const r = await scanOverdueDeals(false)
+    toastOk(`Đã đóng ${r.closed.length} deal quá hạn`)
+    scan.value = null
+    await load()
+  } catch (e) {
+    toastError(describeError(e, 'Không đóng được deal quá hạn.'))
   }
 }
 watch(scopeAll, () => void load())
@@ -59,6 +85,21 @@ onMounted(() => void load())
           </tbody>
         </table>
       </div>
+      <template v-if="canScan">
+        <h3 class="blabel">Deal quá hạn SLA</h3>
+        <p class="hint">Deal đang mở quá hạn bước đủ ngày ân hạn sẽ được đóng thành Thua (có lý do, ghi nhật ký, báo người phụ trách). Chạy tự động mỗi ngày.</p>
+        <div><button type="button" class="bbtn" @click="runScan">Quét deal quá hạn</button></div>
+        <template v-if="scan">
+          <p v-if="scan.candidates.length === 0" class="bnote">Không có deal nào quá hạn trên {{ scan.grace_days }} ngày.</p>
+          <template v-else>
+            <ul>
+              <li v-for="c in scan.candidates" :key="c.name"><router-link :to="`/vita/crm/deals/${encodeURIComponent(c.name)}`">{{ c.name }}</router-link> ở bước {{ c.stage }}, quá {{ c.days_over }} ngày</li>
+            </ul>
+            <div><button type="button" class="bbtn danger" @click="closing = true">Đóng {{ scan.candidates.length }} deal quá hạn</button></div>
+          </template>
+        </template>
+      </template>
     </template>
+    <BaseConfirmModal :open="closing" title="Đóng deal quá hạn" message="Các deal trong danh sách sẽ chuyển sang Thua; có thể mở lại từng deal sau đó." confirm-label="Đóng deal" danger @confirm="closeOverdue" @cancel="closing = false" />
   </div>
 </template>

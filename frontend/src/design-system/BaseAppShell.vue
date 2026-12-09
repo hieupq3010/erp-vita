@@ -28,7 +28,7 @@ const props = defineProps<{
   bottomNav?: readonly ShellMenuItem[] | undefined
   remoteSearch?: ((q: string) => Promise<ShellSearchItem[]>) | undefined
 }>()
-const emit = defineEmits<{ logout: [] }>()
+const emit = defineEmits<{ logout: []; noticeOpen: [id: string] }>()
 
 const route = useRoute()
 const router = useRouter()
@@ -151,7 +151,7 @@ function runCreate(c: ShellCreate): void {
               </button>
               <div v-if="bell" class="bmenu" role="menu" style="min-width: 300px">
                 <p v-if="notices.length === 0" class="bmenu-empty">Không có việc nào đang chờ bạn.</p>
-                <button v-for="n in notices.slice(0, 8)" :key="n.id" type="button" role="menuitem" @click="go(n.route)">{{ n.text }}</button>
+                <button v-for="n in notices.slice(0, 8)" :key="n.id" type="button" role="menuitem" @click="emit('noticeOpen', n.id); go(n.route)">{{ n.text }}</button>
               </div>
             </div>
             <button v-if="pageAction" type="button" class="btn-cta" data-testid="cta" @click="pageAction?.run()"><BaseIcon name="plus" /><span>{{ pageAction.label }}</span></button>

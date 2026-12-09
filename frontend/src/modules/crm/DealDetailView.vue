@@ -13,7 +13,7 @@ import BaseStatusPill from '../../design-system/BaseStatusPill.vue'
 import { toastError, toastOk } from '../../design-system/toast'
 import { moveDeal } from './api'
 import { needsLostReason } from './logic'
-import { getDeal, softDelete } from './wapi'
+import { getDeal, reopenDeal, softDelete } from './wapi'
 import type { DealDetail } from './wtypes'
 
 const route = useRoute()
@@ -62,6 +62,19 @@ async function confirmMove(): Promise<void> {
   }
 }
 
+async function doReopen(): Promise<void> {
+  busy.value = true
+  try {
+    await reopenDeal(name.value)
+    toastOk('Đã mở lại deal')
+    await load()
+  } catch (e) {
+    toastError(describeError(e, 'Không mở lại được deal.'))
+  } finally {
+    busy.value = false
+  }
+}
+
 async function doDelete(): Promise<void> {
   busy.value = true
   try {
@@ -102,6 +115,7 @@ onMounted(() => void load())
       <SeenChip ref-doctype="Vita Deal" :ref-name="name" />
       <p v-if="d['lost_reason']" class="bnote">Lý do thua: {{ d['lost_reason'] }}</p>
 
+      <div v-if="canWrite && d['status'] !== 'Open'" class="bchips"><button type="button" class="bchip" :disabled="busy" @click="doReopen">Mở lại deal</button></div>
       <div v-if="canWrite && data.reachable.length > 0" class="bchips" role="group" aria-label="Chuyển bước">
         <button v-for="s in data.reachable" :key="s" type="button" class="bchip" @click="startMove(s)">Chuyển tới {{ s }}</button>
       </div>

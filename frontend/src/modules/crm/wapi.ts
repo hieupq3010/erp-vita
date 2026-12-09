@@ -1,6 +1,6 @@
 import { callMethod } from '../../core/api'
 import { methodPath } from '../../core/docConfig'
-import type { ContactRow, CustomerRow, CustomerTabs, DealDetail, Funnel, LeadDetail, TrashKind, TrashRow } from './wtypes'
+import type { ContactRow, CustomerRow, CustomerTabs, DealDetail, Funnel, ImportResult, LeadDetail, OverdueScan, TrashKind, TrashRow } from './wtypes'
 
 const w = (fn: string): string => methodPath('mod_crm', `workspace.${fn}`)
 const p = (fn: string): string => methodPath('mod_crm', `crm.${fn}`)
@@ -55,4 +55,16 @@ export function restoreTrash(kind: TrashKind, name: string): Promise<{ name: str
 
 export function purgeTrash(kind: TrashKind, name: string): Promise<{ name: string }> {
   return callMethod(w('purge'), { kind, name })
+}
+
+export function reopenDeal(name: string): Promise<{ name: string; stage: string }> {
+  return callMethod(w('reopen_deal'), { name })
+}
+
+export function scanOverdueDeals(dryRun: boolean): Promise<OverdueScan> {
+  return callMethod<OverdueScan>(w('scan_overdue_deals'), { dry_run: dryRun ? 1 : 0 })
+}
+
+export function importLeads(rows: Record<string, string>[], dryRun: boolean): Promise<ImportResult> {
+  return callMethod<ImportResult>(w('import_leads'), { rows: JSON.stringify(rows), dry_run: dryRun ? 1 : 0 })
 }

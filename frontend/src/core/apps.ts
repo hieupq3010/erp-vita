@@ -55,7 +55,7 @@ export const APPS: readonly AppDef[] = [
     prefixes: ['/vita/sales', '/vita/crm', '/vita/omnichannel', '/vita/portal'],
     menu: [
       { title: 'Bán hàng', items: [m('Báo giá và đơn bán', '/vita/sales', 'cart', 'mod_sales')] },
-      { title: 'Khách hàng', items: [m('Deal (Kanban)', '/vita/crm', 'people', 'mod_crm'), m('Lead', '/vita/crm/leads', 'person', 'mod_crm'), m('Phễu bán hàng', '/vita/crm/funnel', 'chart', 'mod_crm'), m('Khách hàng', '/vita/crm/customers', 'org', 'mod_crm'), m('Liên hệ', '/vita/crm/contacts', 'people', 'mod_crm'), m('Khách hàng 360', '/vita/crm/customer360', 'person', 'mod_crm'), m('Thùng rác CRM', '/vita/crm/trash', 'close', 'mod_crm', 'delete'), m('Hộp thư đa kênh', '/vita/omnichannel', 'chat', 'mod_omnichannel'), m('Cổng tri thức', '/vita/portal/kb', 'doc', 'mod_portal_miniapp'), m('Mini App', '/vita/portal/miniapp', 'apps', 'mod_portal_miniapp')] },
+      { title: 'Khách hàng', items: [m('Deal (Kanban)', '/vita/crm', 'people', 'mod_crm'), m('Lead', '/vita/crm/leads', 'person', 'mod_crm'), m('Phễu bán hàng', '/vita/crm/funnel', 'chart', 'mod_crm'), m('Khách hàng', '/vita/crm/customers', 'org', 'mod_crm'), m('Liên hệ', '/vita/crm/contacts', 'people', 'mod_crm'), m('Khách hàng 360', '/vita/crm/customer360', 'person', 'mod_crm'), m('Thùng rác CRM', '/vita/crm/trash', 'close', 'mod_crm', 'delete'), m('Nhập lead', '/vita/crm/import', 'doc', 'mod_crm', 'create'), m('Hộp thư đa kênh', '/vita/omnichannel', 'chat', 'mod_omnichannel'), m('Cổng tri thức', '/vita/portal/kb', 'doc', 'mod_portal_miniapp'), m('Mini App', '/vita/portal/miniapp', 'apps', 'mod_portal_miniapp')] },
     ],
   },
   { id: 'purchase', label: 'Mua hàng', desc: 'Yêu cầu mua hàng', category: 'Kinh doanh', icon: 'tag', color: '--theme-6-primary', home: '/vita/purchase', prefixes: ['/vita/purchase'], menu: [{ title: 'Mua hàng', items: [m('Yêu cầu mua hàng', '/vita/purchase', 'tag', 'mod_purchase')] }] },
@@ -73,7 +73,7 @@ export const APPS: readonly AppDef[] = [
     prefixes: ['/vita/accounting', '/vita/accounting-reports', '/vita/treasury', '/vita/einvoice'],
     menu: [
       { title: 'Kế toán', items: [m('Hoá đơn nháp', '/vita/accounting', 'doc', 'mod_accounting'), m('Phân bổ thanh toán', '/vita/accounting/payments', 'money', 'mod_accounting'), m('Báo cáo kế toán', '/vita/accounting-reports', 'chart', 'mod_accounting_reports')] },
-      { title: 'Quỹ & hóa đơn', items: [m('Sổ quỹ', '/vita/treasury', 'money', 'mod_treasury'), m('Ca quỹ kho', '/vita/treasury/shift', 'clock', 'mod_treasury'), m('Hóa đơn điện tử', '/vita/einvoice', 'doc', 'mod_einvoice')] },
+      { title: 'Quỹ & hóa đơn', items: [m('Sổ quỹ', '/vita/treasury', 'money', 'mod_treasury'), m('Ca quỹ kho', '/vita/treasury/shift', 'clock', 'mod_treasury'), m('Bàn giao tiền kho', '/vita/treasury/handover', 'money', 'mod_treasury'), m('Hóa đơn điện tử', '/vita/einvoice', 'doc', 'mod_einvoice')] },
     ],
   },
   {

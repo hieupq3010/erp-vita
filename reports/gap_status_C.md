@@ -1,51 +1,52 @@
 # Gap status - Agent C (branch worktree-agent-ac866885c779796f8)
 
-Trạng thái theo từng ID. READY_FOR_LIVE_VERIFY = code + test xong, đã smoke qua dev-live (cổng 8103); chưa chạy CI tích hợp.
+READY_FOR_LIVE_VERIFY = code + test xong, đã smoke qua dev-live (cổng 8103), chưa chạy CI tích hợp (FrappeTestCase).
 
 ## Shell
-- G001 READY_FOR_LIVE_VERIFY | /vita/login, bootstrap guest-safe (0 request 401) | vita_core/frappe_api.py, core/api.ts
-- G002 BLOCKED | Web Push cần khoá VAPID và thư viện push, không có offline
+- G001 READY_FOR_LIVE_VERIFY | /vita/login logged out: 0 console.error, bootstrap guest-safe (đếm thật bằng trình duyệt) | vita_core/frappe_api.py, core/api.ts
+- G002 BLOCKED | Web Push cần khoá VAPID và thư viện push, không có offline. Chuông trong ứng dụng đã chạy (G095).
 - G003 READY_FOR_LIVE_VERIFY | Ctrl+K tìm kiếm toàn cục | vita_core/shell_api.py, design-system/CommandPalette.vue
-- G004 READY_FOR_LIVE_VERIFY | trang chủ có khối việc cần làm, duyệt 2 bước, lý do từ chối | core/views/HomeView.vue
-- G005 READY_FOR_LIVE_VERIFY | chip đã-xem | core/components/SeenChip.vue, Vita Seen Record
+- G004 READY_FOR_LIVE_VERIFY | trang chủ: khối việc, duyệt 2 bước, lý do từ chối | core/views/HomeView.vue
+- G005 READY_FOR_LIVE_VERIFY | chip đã-xem | core/components/SeenChip.vue
 - G006 READY_FOR_LIVE_VERIFY | ghim ứng dụng | shell_api.get_pins/set_pins
 - G007 READY_FOR_LIVE_VERIFY (một phần) | BaseBottomNav; chưa có PWA/keep-alive
-- G008 BLOCKED | bộ component chung mới có BaseKanbanBoard, BaseBottomNav; phần còn lại chưa làm
+- G008 READY_FOR_LIVE_VERIFY | BaseBottomSheet, BaseComboSelect (tìm không dấu, bàn phím), BaseMoneyInput (chuỗi số, không float), BaseChatterThread | design-system/*, dùng trong /vita/treasury/handover
 - G009 READY_FOR_LIVE_VERIFY | /vita/account | core/views/AccountView.vue
-- G010 BLOCKED | CRUD chatter chưa làm
+- G010 READY_FOR_LIVE_VERIFY | luồng trao đổi thêm/sửa/xoá (chỉ của mình) trên Deal, Lead và mọi chứng từ Mua/Bán/Hợp đồng | shell_api.list_notes/post_note/edit_note/delete_note, core/components/NotesThread.vue. Việc/HRM của Agent A chưa gắn (có thể dùng NotesThread).
 - G011 BLOCKED | phụ thuộc Web Push như G002
 
 ## CRM
-- G054-G064 READY_FOR_LIVE_VERIFY | /vita/crm, /crm/leads, /crm/leads/:id, /crm/deals/:id, /crm/funnel, /crm/customers, /crm/contacts, /crm/customers/:id, /crm/trash | modules/crm/*, crm/services/workspace_service.py, seed_C.py
+- G054-G064 READY_FOR_LIVE_VERIFY | /vita/crm, /leads, /leads/:id, /deals/:id, /funnel, /customers, /contacts, /customers/:id, /trash | modules/crm/*
 
-## Duyệt / Cài đặt / Hệ thống
-- G086 READY_FOR_LIVE_VERIFY | lý do từ chối được ghi Audit Log | approvals/api/endpoints.py
-- G090 READY_FOR_LIVE_VERIFY | /vita/admin (ma trận quyền theo module x hành động x scope) | admin/RbacMatrix.vue, vita_core/matrix_read_api.py
-- G091 BLOCKED | cài đặt HRM thuộc phạm vi Agent A
-- G093 BLOCKED | job SLA deal chưa làm
-- G094 BLOCKED | importer chưa làm
-- G095 BLOCKED | notification hub chưa làm
-- Menu theo vị trí: /vita/admin/menu READY_FOR_LIVE_VERIFY | admin/MenuConfigView.vue, Vita Menu Config
+## Duyệt / Mua / Bán / Hợp đồng
+- G085, G087, G088, G089 READY_FOR_LIVE_VERIFY | danh sách mở chi tiết trong BaseSlideOverDrawer (ApprovalActionBar, nút In -> PrintPreviewModal, tab, NotesThread), nút "Mở toàn trang", Ctrl/Cmd+click vẫn điều hướng | core/views/DocListView.vue, DocDetailView.vue (cờ `peek` trong config 4 module)
+- G086 READY_FOR_LIVE_VERIFY | lý do từ chối ghi Audit Log | approvals/api/endpoints.py
 
-## Chưa làm (hết ngân sách)
-G085, G087-G089 (nâng lên chuẩn Base: drawer + ApprovalBar + Chatter + Print Preview), Kế toán, Quỹ, Bán lẻ.
+## Cài đặt / Hệ thống
+- G090 READY_FOR_LIVE_VERIFY | /vita/admin ma trận quyền + /vita/admin/menu | admin/RbacMatrix.vue, vita_core/matrix_read_api.py
+- G091 BLOCKED | thuộc phạm vi Agent A (HRM)
+- G093 READY_FOR_LIVE_VERIFY | job daily đóng deal quá hạn SLA (ân hạn `vita_crm_deal_grace_days`=30), quét dry-run + đóng ở /vita/crm/funnel (quyền approve), nút "Mở lại deal" | crm/domain/deal_sla.py, services/sla_service.py, hooks.py
+- G094 READY_FOR_LIVE_VERIFY | nhập lead CSV Bitrix/Odoo, dry-run bắt buộc trước commit, báo trùng SĐT | /vita/crm/import, crm/domain/lead_import.py, services/import_service.py
+- G095 READY_FOR_LIVE_VERIFY | vita_core.notify + Vita Notification, chuông gộp phiếu duyệt + thông báo | vita_core/notify.py, notify_api.py, core/notifications.ts
 
-## Kết quả kiểm
-- pytest backend/tests: pass (0 lỗi)
-- ruff check/format: sạch
-- lint-imports: 5 kept, 0 broken
-- z3_verify: 29/29 proved
-- vue-tsc: sạch; eslint: sạch; vitest: 215/215; knip: không báo lỗi
-- Live smoke dev-live 8103: guest bootstrap, search, lead/deal/customer, seen, pins, account, trash (quyền), matrix, menu config đều đúng; kiểm quyền phạm vi OK.
+## Kế toán / Quỹ / Bán lẻ
+- G082 (Quỹ, KhoTien) READY_FOR_LIVE_VERIFY | /vita/treasury/handover: lập phiếu, người nhận xác nhận kèm ảnh phiếu ký, trừ phí ship ứng, tổng theo chủ hàng | treasury/domain/handover.py, services/handover_service.py, api/handover.py, Vita Cash Handover
+- Sổ quỹ, Hóa đơn/Công nợ, báo cáo kế toán, khuyến mại compounding, tích lũy túi, hoa hồng: matrix không còn dòng thiếu (COMPLETE sẵn), không đổi.
+
+## Kết quả kiểm (lần cuối)
+- pytest backend/tests: pass; ruff check/format: sạch; lint-imports: 5 kept, 0 broken; z3_verify: 29/29 proved
+- vue-tsc sạch; eslint sạch; knip sạch; vitest 220/220
+- web-design-guidelines đã rà các file mới: bổ sung aria-autocomplete, spellcheck=false, overscroll-behavior, touch-action
+- Live dev-live 8103 + Vite 5203: /vita/login chưa đăng nhập 0 console.error; drawer Mua hàng (ApprovalBar, In, trao đổi đăng được); handover; SLA quét/đóng/mở lại; import; thông báo; quyền từ chối đúng (403)
 
 ## Quyết định
-1. Web Push để BLOCKED, không giả lập.
-2. Bootstrap cho phép guest và trả `{guest: true}` để /login không sinh lỗi 401 trong console.
-3. Danh sách lead/deal lọc theo `action_predicate(read)` ở server (theo scope ma trận); lead/deal mới ghi department/branch của người tạo.
-4. Thùng rác CRM dùng action `delete`. Seed cấp `mod_crm.delete` COMPANY_ALL cho vị trí Trưởng phòng qua API ma trận thật (chỉ môi trường dev-live).
-5. `/vita/account` không phụ thuộc ma trận module (mọi người dùng đăng nhập).
-6. Phễu có chip phạm vi hiển thị cho mọi người; server quyết định dữ liệu trả về.
-7. Menu theo vị trí chỉ áp lên mục menu đã có, route kiểm bằng regex `/vita/...`, tối đa số mục cố định.
-8. Lý do từ chối ghi vào Audit Log từ endpoint vì service `act` không nhận lý do.
+1. Web Push BLOCKED, không giả lập.
+2. Bootstrap cho guest trả `{guest: true}`.
+3. Danh sách lead/deal lọc theo scope ma trận ở server; bản ghi mới ghi department/branch người tạo.
+4. Thùng rác CRM dùng action `delete`; seed cấp `mod_crm.delete` cho Trưởng phòng (chỉ dev-live).
+5. Quét SLA cần `mod_crm.approve` (CEO có, Trưởng phòng không); job daily chạy bằng hệ thống, bỏ qua khi module tắt.
+6. Ghi chú trao đổi cần quyền đọc bản ghi; chỉ sửa/xoá của chính mình; văn bản thuần (gỡ thẻ HTML), tối đa 2000 ký tự.
+7. Vita Cash Handover chỉ System Manager qua REST (quyết định 12), mọi thao tác đi qua service; người giao không tự xác nhận; ảnh phiếu ký là đường dẫn /files hoặc /private/files (chưa có tải tệp trong dev-live).
+8. Nhập lead không bao giờ ghi khi dry-run; tối đa 2000 dòng.
 9. `vite.config.ts` đọc `VITE_API_TARGET` để chạy dev-live cổng khác 8000.
-10. Chưa chạy `web-design-guidelines` review đầy đủ.
+10. E2E Playwright mock không chạy được ở đây: các spec click dòng danh sách vẫn giữ nguyên test-id, nhưng URL sau click ở Mua/Bán/Hợp đồng/Duyệt nay là danh sách + ngăn trượt.

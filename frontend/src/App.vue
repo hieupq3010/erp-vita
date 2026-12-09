@@ -5,7 +5,7 @@ import { can } from './core/access'
 import { APPS, appForPath, visibleApps, visibleMenu } from './core/apps'
 import { logout } from './core/api'
 import { menuConfig, reloadMenuConfig } from './core/menuConfig'
-import { notices, refreshNotices } from './core/notifications'
+import { notices, openNotice, refreshNotices } from './core/notifications'
 import { globalSearch } from './core/shellApi'
 import { session } from './core/session'
 import BaseAppShell from './design-system/BaseAppShell.vue'
@@ -90,6 +90,7 @@ onBeforeUnmount(() => clearInterval(timer))
     :bottom-nav="bottomNav"
     :remote-search="remoteSearch"
     @logout="doLogout"
+    @notice-open="openNotice"
   >
     <router-view />
   </BaseAppShell>

@@ -122,6 +122,28 @@ def seed_shell() -> None:
                             "mobile_pins_json": json.dumps(["/vita/crm", "/vita/crm/leads"])}).insert(ignore_permissions=True)
 
 
+@step("agent C: notes, handovers, overdue deal")
+def seed_more_c() -> None:
+    acc, ceo = email("acc"), email("ceo")
+    deal = frappe.get_all("Vita Deal", filters={"status": "Open"}, pluck="name", limit=1, order_by="creation asc")
+    if deal and not frappe.db.exists("Comment", {"reference_name": deal[0], "comment_type": "Comment"}):
+        note = "vita_erp.vita_core.shell_api.post_note"
+        api(SALES, note, ref_doctype="Vita Deal", ref_name=deal[0], content="Khách yêu cầu báo giá lại theo số lượng 300 hộp.")
+        api(SMGR, note, ref_doctype="Vita Deal", ref_name=deal[0], content="Đã duyệt mức chiết khấu 5%, gửi báo giá trong tuần.")
+    if not frappe.db.count("Vita Cash Handover"):
+        base = M + "treasury.api.handover."
+        for owner, job, amount, adv in (("Bệnh viện Chợ Rẫy", "JOB-0101", "12500000", "250000"), ("Nhà thuốc Long Châu Q1", "JOB-0102", "4800000", "0")):
+            r = api(acc, base + "handover_create", warehouse="Kho HCM", owner_party=owner, ship_advance=adv, receiver=ceo,
+                    items=json.dumps([{"job": job, "amount": amount}]), note="Bàn giao cuối ngày")
+            if r and owner == "Bệnh viện Chợ Rẫy":
+                api(ceo, base + "handover_confirm", name=r["name"], photo_ref="/private/files/phieu-ky-0101.jpg")
+    stale = frappe.get_all("Vita Deal", filters={"status": "Open", "is_deleted": 0}, pluck="name", limit=1, order_by="creation desc")
+    if stale:
+        frappe.db.set_value("Vita Deal", stale[0], "stage_since", "2026-08-01")  # quá SLA: để job SLA có việc
+        frappe.db.commit()
+
+
 def run_c() -> None:
     seed_crm_rich()
     seed_shell()
+    seed_more_c()
