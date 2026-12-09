@@ -6,4 +6,4 @@ Kết quả seed và bước nào lỗi ghi ở `.local/seed_report.json`; test 
 
 Sai lệch so với Frappe thật (cần biết khi đọc kết quả):
 1. Shim cho phép ghi doctype `Vita *` qua `/api/method/vita_erp.*` mà không kiểm DocPerm (check() của vita_erp vẫn chạy). Frappe thật sẽ chặn vì nhiều service gọi `doc.insert()` không `ignore_permissions` còn DocPerm Employee chỉ đọc; `/api/resource` vẫn siết DocPerm. Đây là sai lệch có chủ ý của dev-live, không phải hành vi production.
-2. vita_erp chưa có adapter Frappe cho Port của hrm_comp (chấm công, nghỉ phép, ngày lễ, miễn chấm công) và StockPort của inventory_ops; dev-live gắn adapter riêng trong `scripts/dev_live/ports.py` (chỉ đọc/ghi bảng, không tính nghiệp vụ). Khi lên production cần adapter thật, nếu không bảng công trống và nhập kho trả 503.
+2. Port của hrm_comp và StockPort của inventory_ops dùng adapter Frappe thật ở composition root (`vita_erp.composition_hrm_comp`, `vita_erp.composition_inventory_ops`); dev-live chạy chính các adapter đó trên shim.
