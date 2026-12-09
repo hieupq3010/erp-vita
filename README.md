@@ -10,7 +10,7 @@ Một hệ ERP thống nhất cho Novamed: bán lẻ, nhân sự, đấu thầu 
 [![Python](https://img.shields.io/badge/python-3.11%2B-3776ab?logo=python&logoColor=white)](backend/pyproject.toml)
 [![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178c6?logo=typescript&logoColor=white)](frontend/tsconfig.json)
 [![Z3](https://img.shields.io/badge/Z3-29%2F29%20proved-8b5cf6)](formal/z3_verify.py)
-[![Mutation](https://img.shields.io/badge/mutation-89.9%25-22c55e)](reports/mutation.json)
+[![Mutation](https://img.shields.io/badge/mutation-85.4%25-22c55e)](reports/mutation.json)
 [![E2E](https://img.shields.io/badge/Playwright-127%20passed-2ead33?logo=playwright&logoColor=white)](frontend/tests/e2e)
 [![Canary](https://img.shields.io/badge/canary-dry--run%20tested-f97316)](deploy/canary)
 
