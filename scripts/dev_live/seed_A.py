@@ -352,6 +352,34 @@ def seed_collab_more() -> None:
         )
 
 
+def seed_hr_edit_profile() -> None:
+    """HC-NS được sửa hồ sơ nhân viên (action edit_profile, toàn công ty); đi qua API ma trận thật."""
+    pos = frappe.db.get_value("Employee", {"user_id": HR}, "designation")
+    if not pos:
+        return
+    rows = frappe.get_all("Vita Position Role Matrix", filters={"position": pos},
+                          fields=["module_id", "action", "scopes"], limit_page_length=5000)  # fmt: skip
+    grants = [
+        {
+            "module": r["module_id"],
+            "action": r["action"],
+            "scopes": [x for x in (r["scopes"] or "").split(",") if x],
+        }
+        for r in rows
+    ]
+    if any(g["module"] == "mod_hrm" and g["action"] == "edit_profile" for g in grants):
+        return
+    grants.append(
+        {"module": "mod_hrm", "action": "edit_profile", "scopes": ["COMPANY_ALL"]}
+    )
+    api(
+        "Administrator",
+        "vita_erp.vita_core.frappe_api.upsert_position_role_matrix",
+        position=pos,
+        grants_json=json.dumps(grants),
+    )
+
+
 def seed_hrm_punches() -> None:
     emps = frappe.get_all(
         "Employee", filters={"status": "Active"}, pluck="name", limit_page_length=8
@@ -378,7 +406,13 @@ def seed_hrm_punches() -> None:
 
 
 def run_a() -> None:
-    for fn in (seed_projects, seed_collab, seed_collab_more, seed_hrm_punches):
+    for fn in (
+        seed_projects,
+        seed_collab,
+        seed_collab_more,
+        seed_hr_edit_profile,
+        seed_hrm_punches,
+    ):
         frappe.set_user("Administrator")
         try:
             fn()
