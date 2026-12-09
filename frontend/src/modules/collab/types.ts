@@ -64,6 +64,11 @@ export interface CalendarEvent {
   end: string
   /** Riêng tư và người xem không được mời: chỉ thấy "Bận". */
   busy_only: boolean
+  /** MEETING | BUSY | TASK | OTHER; BUSY khi người xem chỉ thấy "Bận". */
+  kind?: string
+  /** Người xem là chủ trì hoặc được mời. */
+  mine?: boolean
+  room?: string
 }
 
 export interface Conflict {

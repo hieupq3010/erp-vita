@@ -64,8 +64,12 @@ def test_gantt_empty_and_late() -> None:
 
 def test_risk_score_level_transitions() -> None:
     assert pf.risk_score(9, 0) == 5  # kẹp 1..5
-    assert pf.risk_level(15) == "high" and pf.risk_level(8) == "medium" and pf.risk_level(7) == "low"
-    assert pf.can_change_risk("Open", "Mitigating") and not pf.can_change_risk("Closed", "Mitigating")
+    assert (
+        pf.risk_level(15) == "high" and pf.risk_level(8) == "medium" and pf.risk_level(7) == "low"
+    )
+    assert pf.can_change_risk("Open", "Mitigating") and not pf.can_change_risk(
+        "Closed", "Mitigating"
+    )
 
 
 def test_milestone_flags_and_card() -> None:

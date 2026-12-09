@@ -32,7 +32,8 @@ describe('parity_routes', () => {
     const byPath = new Map(parityRoutes.map((r) => [r.path, String(r.meta?.['module'])]))
     for (const i of PARITY_NAV) expect(byPath.get(i.route)).toBe(i.module)
     const navPaths = new Set(PARITY_NAV.map((i) => i.route))
-    for (const p of byPath.keys()) expect(navPaths.has(p)).toBe(true)
+    // Route có tham số (:name) hoặc màn tạo (/new) không có mục menu riêng.
+    for (const p of byPath.keys()) expect(navPaths.has(p) || p.includes(':') || p.endsWith('/new')).toBe(true)
   })
   it('menu thuộc 4 nhóm đúng thứ tự', () => {
     expect(groupParityNav(PARITY_NAV).map((g) => g.category)).toEqual([...PARITY_CATEGORIES])

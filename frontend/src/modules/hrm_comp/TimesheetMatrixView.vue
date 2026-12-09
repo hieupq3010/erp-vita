@@ -282,7 +282,8 @@ const tone = (s: PeriodState): 'success' | 'warning' | 'neutral' => (s === 'OPEN
 .t-off, .t-none { color: var(--color-text-faint); }
 .mx-cards { display: none; list-style: none; margin: 0; padding: 0; }
 .mx-cards button { display: flex; flex-direction: column; gap: var(--space-4); width: 100%; text-align: left; border: 0; border-bottom: 1px solid var(--color-border-subtle); background: none; padding: var(--space-12) 0; font: inherit; font-size: var(--font-size-13); cursor: pointer; }
-.strip { display: flex; flex-wrap: wrap; gap: 2px; }
+.strip { display: grid; grid-template-columns: repeat(auto-fill, 22px); gap: 2px; }
+.strip .code { width: 22px; min-width: 0; }
 .mx-legend { margin-top: var(--space-12); font-size: var(--font-size-13); }
 .mx-legend ul { list-style: none; margin: var(--space-8) 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-8) var(--space-16); }
 @media (max-width: 768px) {

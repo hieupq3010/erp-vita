@@ -8,7 +8,7 @@ import frappe  # type: ignore[import-not-found]
 
 from vita_erp.vita_core.frappe_api import module_guard
 
-from ..services import attendance_service, leave_service
+from ..services import attendance_service, leave_service, punch_service
 from ..services.errors import map_errors
 
 M = "mod_hrm"
@@ -26,6 +26,15 @@ def checkin(lat: Any, lng: Any, accuracy: Any = None) -> dict[str, Any]:
 @map_errors
 def my_day(date: str | None = None) -> dict[str, Any]:
     return attendance_service.my_day(date)
+
+
+@frappe.whitelist(methods=["POST"])
+@module_guard(M)
+@map_errors
+def import_punches(rows: Any, source: str = "MAY_CHAM_CONG") -> dict[str, Any]:
+    """Nhận dữ liệu máy chấm công (tối đa 2000 dòng); chạy lại không tạo trùng."""
+    data = frappe.parse_json(rows) if isinstance(rows, str) else rows
+    return punch_service.import_punches(list(data or []), source)
 
 
 @frappe.whitelist(methods=["POST"])

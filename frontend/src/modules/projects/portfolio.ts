@@ -138,7 +138,7 @@ export const RISK_STATUS_LABEL: Readonly<Record<string, string>> = { Open: 'Mở
 export const ITEM_STATUS_LABEL: Readonly<Record<string, string>> = { Open: 'Mở', Working: 'Đang làm', 'Pending Review': 'Chờ duyệt', Completed: 'Xong', Cancelled: 'Đã hủy' }
 
 /** Số ngày chênh (due - today) để ghi nhãn "còn n ngày"/"trễ n ngày". */
-export function daysFrom(today: Date, iso: string): number {
+function daysFrom(today: Date, iso: string): number {
   const d = new Date(`${iso.slice(0, 10)}T00:00:00`)
   const t = new Date(today.getFullYear(), today.getMonth(), today.getDate())
   return Math.round((d.getTime() - t.getTime()) / 86_400_000)

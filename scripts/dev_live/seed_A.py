@@ -7,7 +7,7 @@ import json
 from typing import Any
 
 from .seed import REPORT, api
-from .seed_modules import ACC, CEO, HR, KEEPER, SALES, SMGR, TENDER, TODAY, M, _iso
+from .seed_modules import ACC, CEO, HR, KEEPER, SALES, SMGR, TENDER, TODAY, M, _iso  # noqa: F401
 from .shim import frappe
 
 P = M + "projects.api.projects."
@@ -65,8 +65,74 @@ def seed_projects() -> None:
         frappe.db.commit()
 
 
+C = M + "collab.api.collab."
+
+
+def _at(day: int, hh: int, mm: int = 0) -> str:
+    return dt.datetime.combine(TODAY + dt.timedelta(days=day), dt.time(hh, mm)).isoformat(sep=" ")
+
+
+def seed_collab() -> None:
+    if not _exists("Vita Calendar Event", title="Giao ban kinh doanh"):
+        rows = (
+            (CEO, "Giao ban kinh doanh", 0, 9, 10, "MEETING", "PUBLIC", [SMGR, SALES], "Phòng họp A"),
+            (CEO, "Họp ban giám đốc", 1, 14, 16, "MEETING", "PUBLIC", [SMGR, ACC], "Phòng họp B"),
+            (SMGR, "Làm việc với Bệnh viện Chợ Rẫy", 2, 10, 12, "MEETING", "PUBLIC", [SALES], ""),
+            (HR, "Phỏng vấn ứng viên kế toán", 3, 9, 11, "MEETING", "PRIVATE", [ACC], "Phòng họp A"),
+            (KEEPER, "Kiểm kê kho tổng", 4, 8, 17, "TASK", "PUBLIC", [], ""),
+            (ACC, "Chốt sổ cuối tháng", 6, 13, 17, "TASK", "PUBLIC", [], ""),
+            (CEO, "Công tác Hà Nội", 8, 7, 18, "BUSY", "PUBLIC", [], ""),
+            (SALES, "Nhắc nộp báo giá Tâm Anh", -2, 15, 16, "TASK", "PUBLIC", [], ""),
+            (HR, "Tập huấn an toàn lao động", -5, 8, 11, "OTHER", "PUBLIC", [KEEPER, SALES, ACC], "Phòng đào tạo"),
+        )
+        for who, title, d, h1, h2, kind, vis, att, room in rows:
+            api(who, C + "create_event", title=title, starts_at=_at(d, h1), ends_at=_at(d, h2), kind=kind,
+                visibility=vis, attendees=json.dumps(att), room=room, force=1)
+        # Sự kiện qua đêm.
+        api(CEO, C + "create_event", title="Chuyến công tác Đà Nẵng", starts_at=_at(10, 20), ends_at=_at(11, 6),
+            kind="BUSY", visibility="PUBLIC", attendees="[]", room="", force=1)
+    if not _exists("Vita Meeting", title="Họp rà soát tiến độ ERP"):
+        past = api(CEO, C + "create_meeting", title="Họp rà soát tiến độ ERP", starts_at=_at(-3, 9), ends_at=_at(-3, 10, 30),
+                   participants=json.dumps({SMGR: "ATTENDEE", HR: "SECRETARY", SALES: "PRESENTER", KEEPER: "ATTENDEE"}),
+                   agenda=json.dumps([{"title": "Tiến độ nhập liệu", "presenter": SALES, "minutes": 20, "conclusion": ""},
+                                      {"title": "Kế hoạch đào tạo", "presenter": HR, "minutes": 15, "conclusion": ""}]),
+                   room="Phòng họp A")
+        if past:
+            api(CEO, C + "finalize_minutes", name=past["name"],
+                minutes="Thống nhất chốt dữ liệu nền trước thứ Sáu và mở đào tạo tuần sau.",
+                action_items=json.dumps([
+                    {"id": "a1", "text": "Chốt danh mục sản phẩm", "assignee": KEEPER, "due": _day(-1)},
+                    {"id": "a2", "text": "Gửi lịch đào tạo cho phòng ban", "assignee": HR, "due": _day(5)},
+                    {"id": "a3", "text": "Báo cáo tiến độ nhập liệu", "assignee": SALES, "due": _day(7)},
+                ]))
+    if not _exists("Vita Chat Channel", title="Kinh doanh"):
+        ch = api(SMGR, C + "create_channel", title="Kinh doanh", kind="GROUP", members=json.dumps([SALES, ACC]))
+        if ch:
+            for who, text in ((SMGR, "Tuần này ưu tiên chốt báo giá Tâm Anh."), (SALES, "Em đã gửi bản nháp, chờ anh duyệt."),
+                              (ACC, "Bên kế toán xác nhận công nợ khách rồi nhé.")):
+                api(who, C + "post_message", channel=ch["name"], body=text)
+        dm = api(CEO, C + "find_or_create_dm", other=SMGR)
+        if dm:
+            api(CEO, C + "post_message", channel=dm["name"], body="Anh gửi em kế hoạch kho Hà Nội, xem giúp anh.")
+            api(SMGR, C + "post_message", channel=dm["name"], body="Dạ em nhận, chiều nay em phản hồi.")
+
+
+def seed_hrm_punches() -> None:
+    emps = frappe.get_all("Employee", filters={"status": "Active"}, pluck="name", limit_page_length=8)
+    rows: list[dict[str, str]] = []
+    for back in range(1, 8):
+        day = TODAY - dt.timedelta(days=back)
+        if day.weekday() >= 5:
+            continue
+        for i, e in enumerate(emps):
+            rows.append({"employee": e, "time": f"{day.isoformat()} 08:{20 + i:02d}:00"})
+            rows.append({"employee": e, "time": f"{day.isoformat()} 17:{35 + i:02d}:00"})
+    if rows:
+        api(HR, M + "hrm.api.hrm.import_punches", rows=json.dumps(rows), source="MAY_CHAM_CONG")
+
+
 def run_a() -> None:
-    for fn in (seed_projects,):
+    for fn in (seed_projects, seed_collab, seed_hrm_punches):
         frappe.set_user("Administrator")
         try:
             fn()
@@ -78,4 +144,3 @@ def run_a() -> None:
             pass
 
 
-_UNUSED = (HR, ACC, KEEPER, SALES)

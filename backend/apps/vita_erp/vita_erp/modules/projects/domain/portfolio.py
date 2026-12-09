@@ -1,3 +1,4 @@
+# ruff: noqa: E501
 """Danh mục dự án, cây WBS, Gantt và rủi ro: hàm thuần, Decimal, không I/O."""
 
 from __future__ import annotations
@@ -173,7 +174,10 @@ def milestone_flags(due: date | None, status: str, today: date) -> tuple[bool, b
 
 
 def project_card(
-    *, milestones: Sequence[tuple[str, date | None, str]], risks: Sequence[tuple[str, int]], today: date
+    *,
+    milestones: Sequence[tuple[str, date | None, str]],
+    risks: Sequence[tuple[str, int]],
+    today: date,
 ) -> dict[str, object]:
     """Số liệu một dự án: mốc kế tiếp, số mốc chậm, số rủi ro cao còn mở."""
     live = sorted(

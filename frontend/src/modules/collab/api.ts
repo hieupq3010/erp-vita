@@ -9,6 +9,7 @@ import type {
   CreateEventResult,
   FinalizeResult,
   MeetingDetail,
+  MeetingRole,
   MeetingSummary,
 } from './types'
 
@@ -38,6 +39,17 @@ export function listMeetings(): Promise<MeetingSummary[]> {
   return callMethod<MeetingSummary[]>(p('list_meetings'), {})
 }
 
+export function createMeeting(m: {
+  title: string
+  startsAt: string
+  endsAt: string
+  room: string
+  participants: Record<string, MeetingRole>
+  agenda: { title: string; presenter: string; minutes: number; conclusion: string }[]
+}): Promise<{ name: string }> {
+  return callMethod(p('create_meeting'), { title: m.title, starts_at: m.startsAt, ends_at: m.endsAt, room: m.room, participants: m.participants, agenda: m.agenda })
+}
+
 export function getMeeting(name: string): Promise<MeetingDetail> {
   return callMethod<MeetingDetail>(p('get_meeting'), { name })
 }
@@ -64,9 +76,10 @@ export function createEvent(
   title: string,
   startsAt: string,
   endsAt: string,
-  opts: { visibility: 'PRIVATE' | 'PUBLIC'; attendees: string[]; room: string; force: boolean },
+  opts: { visibility: 'PRIVATE' | 'PUBLIC'; attendees: string[]; room: string; force: boolean; kind?: string },
 ): Promise<CreateEventResult> {
   return callMethod<CreateEventResult>(p('create_event'), {
+    kind: opts.kind ?? 'MEETING',
     title,
     starts_at: startsAt,
     ends_at: endsAt,

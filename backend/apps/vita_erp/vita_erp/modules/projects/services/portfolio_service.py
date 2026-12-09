@@ -1,3 +1,4 @@
+# ruff: noqa: E501
 """Dịch vụ danh mục dự án: tổng quan, chi tiết (WBS/Gantt/mốc/rủi ro), rủi ro, tạo dự án theo mẫu."""
 
 from __future__ import annotations
@@ -65,7 +66,9 @@ def overview() -> dict[str, Any]:
     cards: list[dict[str, Any]] = []
     for p in base.list_projects():
         mine = [r for r in items.values() if r.get("project") == p["name"]]
-        ms = [(r["title"], _d(r.get("due_date")), r["status"]) for r in mine if r.get("is_milestone")]
+        ms = [
+            (r["title"], _d(r.get("due_date")), r["status"]) for r in mine if r.get("is_milestone")
+        ]
         rk = [(r.get("status") or "Open", int(r.get("score") or 0)) for r in _risk_rows(p["name"])]
         doc_members = _members(frappe.db.get_value(PROJECT, p["name"], "members_json"))
         involved = user in (p.get("manager"), p.get("owner"), *doc_members) or any(
@@ -91,7 +94,11 @@ def overview() -> dict[str, Any]:
 
 def project_detail(name: str) -> dict[str, Any]:
     doc = base._get(PROJECT, name)
-    check(MODULE, "read", rbac.Record(owner=doc.owner, department=getattr(doc, "department", None), branch=None))
+    check(
+        MODULE,
+        "read",
+        rbac.Record(owner=doc.owner, department=getattr(doc, "department", None), branch=None),
+    )
     today = date.today()
     rows = base._fetch_items(name)
     kids = base._children_map(rows)

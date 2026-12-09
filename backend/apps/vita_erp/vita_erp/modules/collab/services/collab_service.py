@@ -255,9 +255,23 @@ def _events_between(start: datetime, end: datetime) -> list[cal.Event]:
 
 def list_events(start: str, end: str) -> list[dict[str, Any]]:
     check(MODULE, "read")
-    evs = _events_between(datetime.fromisoformat(start), datetime.fromisoformat(end))
-    return [{"id": v.id, "title": v.title, "start": v.start.isoformat(), "end": v.end.isoformat(), "busy_only": v.busy_only}
-            for v in cal.visible_events(evs, frappe.session.user)]  # fmt: skip
+    lo, hi = datetime.fromisoformat(start), datetime.fromisoformat(end)
+    rows = frappe.get_all(EVENT, filters={"starts_at": ["<", hi], "ends_at": [">", lo]},
+                          fields=_EV_FIELDS, limit_page_length=1000)  # fmt: skip
+    meta = {r["name"]: r for r in rows}
+    me = frappe.session.user
+    out: list[dict[str, Any]] = []
+    for v in cal.visible_events([_event_of(r) for r in rows], me):
+        r = meta[v.id]
+        mine = me == r["organizer"] or me in _jload(r.get("attendees_json"), [])
+        out.append({
+            "id": v.id, "title": v.title, "start": v.start.isoformat(), "end": v.end.isoformat(),
+            "busy_only": v.busy_only, "mine": mine,
+            # Người ngoài phạm vi chỉ thấy "Bận": ẩn loại và phòng.
+            "kind": "BUSY" if v.busy_only else (r.get("kind") or "MEETING"),
+            "room": "" if v.busy_only else (r.get("room") or ""),
+        })  # fmt: skip
+    return out
 
 
 def _draft(

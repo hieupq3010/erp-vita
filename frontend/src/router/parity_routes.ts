@@ -79,6 +79,8 @@ export const PARITY_NAV: readonly ParityNavItem[] = [
   { id: 'hrm-comp', label: 'Lương thưởng', module: 'mod_hrm_comp', route: '/vita/hrm-comp/comp', category: NS },
   { id: 'hrm-policy', label: 'Chính sách', module: 'mod_hrm_comp', route: '/vita/hrm-comp/policy', category: NS },
   { id: 'projects', label: 'Dự án', module: 'mod_projects', route: '/vita/projects', category: NS },
+  { id: 'projects-portfolio', label: 'Danh mục dự án', module: 'mod_projects', route: '/vita/projects/portfolio', category: NS },
+  { id: 'projects-board', label: 'Bảng việc', module: 'mod_projects', route: '/vita/projects/board', category: NS },
   { id: 'projects-list', label: 'Danh sách việc', module: 'mod_projects', route: '/vita/projects/list', category: NS },
   { id: 'chat', label: 'Chat', module: 'mod_collab', route: '/vita/chat', category: NS },
   { id: 'meetings', label: 'Cuộc họp', module: 'mod_collab', route: '/vita/meetings', category: NS },

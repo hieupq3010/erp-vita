@@ -152,7 +152,9 @@ def add_risk(
     mitigation: str = "",
     risk_owner: str = "",
 ) -> dict[str, Any]:
-    return portfolio.add_risk(project, title, probability, impact, description, mitigation, risk_owner)
+    return portfolio.add_risk(
+        project, title, probability, impact, description, mitigation, risk_owner
+    )
 
 
 @frappe.whitelist(methods=["POST"])

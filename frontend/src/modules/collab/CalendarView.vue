@@ -1,137 +1,246 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { can } from '../../core/access'
 import { describeError, isForbidden } from '../../core/apiError'
+import ForbiddenView from '../../core/ForbiddenView.vue'
 import { session } from '../../core/session'
+import BasePageHeader from '../../design-system/BasePageHeader.vue'
+import BaseSlideOverDrawer from '../../design-system/BaseSlideOverDrawer.vue'
+import { toastError, toastOk } from '../../design-system/toast'
 import { checkConflicts, createEvent, listEvents } from './api'
-import { conflictText, eventTitle, groupByDay, timeRange } from './logic'
+import {
+  addDays, eventsOnDay, filterEvents, isoDate, KIND_LABEL, monthGrid, parseDay, periodLabel, placeDay, rangeFor, shiftAnchor, weekDays,
+  type CalendarMode, type KindFilter,
+} from './calendarGrid'
+import { conflictText, eventTitle, timeRange } from './logic'
 import type { CalendarEvent, Conflict } from './types'
 
-function isoDay(d: Date): string {
-  return d.toISOString().slice(0, 10)
-}
+const MODES: readonly { id: CalendarMode; label: string }[] = [{ id: 'month', label: 'Tháng' }, { id: 'week', label: 'Tuần' }, { id: 'day', label: 'Ngày' }]
+const KINDS = Object.keys(KIND_LABEL) as KindFilter[]
+const HOURS = Array.from({ length: 24 }, (_, h) => h)
+const HOUR_PX = 48
+const WEEKDAY = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN']
 
+const mode = ref<CalendarMode>('month')
+const anchor = ref(new Date())
+const kind = ref<KindFilter>('ALL')
+const mineOnly = ref(false)
 const events = ref<CalendarEvent[]>([])
-const from = ref(isoDay(new Date()))
-const to = ref(isoDay(new Date(Date.now() + 14 * 86_400_000)))
-const loading = ref(false)
+const loading = ref(true)
+const forbidden = ref<string | null>(null)
 const error = ref<string | null>(null)
-const notice = ref<string | null>(null)
-
-const form = ref({ title: '', start: '', end: '', visibility: 'PUBLIC' as 'PRIVATE' | 'PUBLIC', attendees: '', room: '' })
-const conflicts = ref<Conflict[]>([])
+const todayIso = isoDate(new Date())
 
 const canCreate = computed(() => session.data !== null && can(session.data, 'mod_collab', 'create'))
-const days = computed(() => groupByDay(events.value))
-
-function attendeeList(): string[] {
-  return form.value.attendees.split(',').map((s) => s.trim()).filter((s) => s !== '')
-}
-
-function fail(e: unknown): void {
-  error.value = isForbidden(e) ? 'Bạn không có quyền xem lịch.' : describeError(e, 'Thao tác lịch thất bại.')
-}
+const shown = computed(() => filterEvents(events.value, kind.value, mineOnly.value))
+const grid = computed(() => monthGrid(anchor.value))
+const week = computed(() => weekDays(anchor.value))
+const dayCols = computed(() => (mode.value === 'day' ? [anchor.value] : week.value))
+const label = computed(() => periodLabel(mode.value, anchor.value))
+const agenda = computed(() => dayCols.value.map((d) => ({ date: isoDate(d), rows: eventsOnDay(shown.value, isoDate(d)) })))
 
 async function load(): Promise<void> {
   loading.value = true
   error.value = null
   try {
-    events.value = await listEvents(`${from.value}T00:00:00`, `${to.value}T23:59:59`)
+    const r = rangeFor(mode.value, anchor.value)
+    events.value = await listEvents(`${r.from}T00:00:00`, `${isoDate(addDays(parseDay(r.to), 1))}T00:00:00`)
   } catch (e) {
-    fail(e)
+    if (isForbidden(e)) forbidden.value = 'ERR_PERMISSION_DENIED'
+    else error.value = describeError(e, 'Không tải được lịch.')
   } finally {
     loading.value = false
   }
 }
+onMounted(() => void load())
+watch([mode, anchor], () => void load())
+const go = (dir: -1 | 1): void => void (anchor.value = shiftAnchor(mode.value, anchor.value, dir))
+const goToday = (): void => void (anchor.value = new Date())
+const openDay = (d: Date): void => {
+  anchor.value = d
+  mode.value = 'day'
+}
+const chip = (e: CalendarEvent): string => `${e.start.slice(11, 16)} ${eventTitle(e)}`
 
-async function check(): Promise<void> {
+// ---- Tạo sự kiện
+const open = ref(false)
+const busy = ref(false)
+const form = ref({ title: '', start: '', end: '', visibility: 'PUBLIC' as 'PRIVATE' | 'PUBLIC', attendees: '', room: '', kind: 'MEETING' })
+const conflicts = ref<Conflict[]>([])
+const attendeeList = (): string[] => form.value.attendees.split(',').map((s) => s.trim()).filter((s) => s !== '')
+async function checkForm(): Promise<void> {
   if (form.value.start === '' || form.value.end === '') return
   try {
     conflicts.value = await checkConflicts(form.value.start, form.value.end, attendeeList(), form.value.room)
   } catch (e) {
-    fail(e)
+    toastError(describeError(e, 'Không kiểm tra được trùng lịch.'))
   }
 }
-
 async function save(force: boolean): Promise<void> {
-  error.value = null
-  notice.value = null
+  if (form.value.title.trim() === '' || form.value.start === '' || form.value.end === '') return void toastError('Nhập tiêu đề, giờ bắt đầu và kết thúc.')
+  busy.value = true
   try {
     const f = form.value
-    const r = await createEvent(f.title, f.start, f.end, { visibility: f.visibility, attendees: attendeeList(), room: f.room, force })
+    const r = await createEvent(f.title.trim(), f.start, f.end, { visibility: f.visibility, attendees: attendeeList(), room: f.room, force, kind: f.kind })
     conflicts.value = r.conflicts
     if (r.created) {
-      notice.value = 'Đã tạo sự kiện.'
+      toastOk('Đã tạo sự kiện.')
+      open.value = false
+      form.value = { title: '', start: '', end: '', visibility: 'PUBLIC', attendees: '', room: '', kind: 'MEETING' }
       await load()
     }
   } catch (e) {
-    fail(e)
+    toastError(describeError(e, 'Không tạo được sự kiện.'))
+  } finally {
+    busy.value = false
   }
 }
-
-onMounted(() => void load())
 </script>
 
 <template>
-  <section aria-labelledby="cal-h">
-    <header class="page-head">
-      <h1 id="cal-h">Lịch dùng chung</h1>
-      <div class="head-actions">
-        <label class="field"><span class="hint">Từ</span><input v-model="from" type="date" @change="load" /></label>
-        <label class="field"><span class="hint">Đến</span><input v-model="to" type="date" @change="load" /></label>
-      </div>
-    </header>
-    <p v-if="error" class="state error" role="alert">{{ error }}</p>
-    <p v-if="notice" class="notice" role="status">{{ notice }}</p>
-    <div v-if="loading" class="skeleton" role="status" aria-label="Đang tải…"><i /><i /><i /></div>
+  <ForbiddenView v-if="forbidden" :code="forbidden" />
+  <div v-else class="bpage" data-testid="calendar">
+    <BasePageHeader eyebrow="Công việc" title="Lịch dùng chung" subtitle="Họp, lịch bận và nhắc việc của phòng ban, công ty">
+      <template #actions>
+        <button v-if="canCreate" type="button" class="bbtn primary" @click="open = true">Tạo sự kiện</button>
+      </template>
+    </BasePageHeader>
 
-    <div v-else class="days" data-testid="calendar-days">
-      <p v-if="days.length === 0" class="state">Không có sự kiện trong khoảng này.</p>
-      <section v-for="[day, rows] in days" :key="day" class="day">
-        <h2>{{ day }}</h2>
-        <ul>
-          <li v-for="e in rows" :key="e.id" :data-busy="e.busy_only">
-            <span class="time">{{ timeRange(e) }}</span>
-            <span>{{ eventTitle(e) }}</span>
-          </li>
-        </ul>
-      </section>
+    <div class="cal-bar">
+      <div class="cal-nav">
+        <button type="button" class="bbtn" aria-label="Kỳ trước" @click="go(-1)">‹</button>
+        <button type="button" class="bbtn" @click="goToday">Hôm nay</button>
+        <button type="button" class="bbtn" aria-label="Kỳ sau" @click="go(1)">›</button>
+        <strong class="cal-label" aria-live="polite">{{ label }}</strong>
+      </div>
+      <div class="btabs cal-modes" role="tablist" aria-label="Chế độ xem">
+        <button v-for="m in MODES" :key="m.id" type="button" role="tab" class="btab" :aria-selected="mode === m.id" @click="mode = m.id">{{ m.label }}</button>
+      </div>
+    </div>
+    <div class="cal-filters">
+      <label class="bfield"><span class="visually-hidden">Loại sự kiện</span>
+        <select v-model="kind" aria-label="Loại sự kiện"><option v-for="k in KINDS" :key="k" :value="k">{{ KIND_LABEL[k] }}</option></select>
+      </label>
+      <label class="bcheck"><input v-model="mineOnly" type="checkbox" /> Chỉ của tôi</label>
     </div>
 
-    <form v-if="canCreate" class="new" @submit.prevent="save(false)">
-      <h2>Tạo sự kiện</h2>
-      <label class="field"><span>Tiêu đề</span><input v-model="form.title" required /></label>
-      <label class="field"><span>Bắt đầu</span><input v-model="form.start" type="datetime-local" required @change="check" /></label>
-      <label class="field"><span>Kết thúc</span><input v-model="form.end" type="datetime-local" required @change="check" /></label>
-      <label class="field"><span>Người tham dự (phân tách bằng dấu phẩy)</span><input v-model="form.attendees" @change="check" /></label>
-      <label class="field"><span>Phòng</span><input v-model="form.room" @change="check" /></label>
-      <label class="field">
-        <span>Hiển thị</span>
-        <select v-model="form.visibility">
-          <option value="PUBLIC">Công khai</option>
-          <option value="PRIVATE">Riêng tư</option>
-        </select>
-      </label>
-      <ul v-if="conflicts.length > 0" class="conf" role="alert">
-        <li v-for="(c, i) in conflicts" :key="i">{{ conflictText(c) }}</li>
-      </ul>
-      <div class="actions">
-        <button type="submit" class="btn">Tạo</button>
-        <button v-if="conflicts.length > 0" type="button" class="btn" @click="save(true)">Vẫn tạo dù trùng lịch</button>
+    <p v-if="error" class="bnote error" role="alert">{{ error }} <button type="button" class="bbtn" @click="load">Thử lại</button></p>
+    <div v-else-if="loading && events.length === 0" aria-busy="true"><span v-for="n in 4" :key="n" class="bskel" style="height: 40px; margin-bottom: 8px" /></div>
+
+    <template v-else>
+      <!-- Tháng -->
+      <div v-if="mode === 'month'" class="cal-month" data-testid="cal-month">
+        <div v-for="w in WEEKDAY" :key="w" class="cal-wd" aria-hidden="true">{{ w }}</div>
+        <template v-for="row in grid" :key="isoDate(row[0] ?? anchor)">
+          <div v-for="d in row" :key="isoDate(d)" class="cal-cell" :class="{ out: d.getMonth() !== anchor.getMonth(), today: isoDate(d) === todayIso }">
+            <button type="button" class="cal-num" :aria-label="`Xem ngày ${isoDate(d)}`" @click="openDay(d)">{{ d.getDate() }}</button>
+            <ul>
+              <li v-for="e in eventsOnDay(shown, isoDate(d)).slice(0, 3)" :key="e.id" :class="`k-${(e.kind ?? 'MEETING').toLowerCase()}`" :title="`${timeRange(e)} ${eventTitle(e)}`">{{ chip(e) }}</li>
+              <li v-if="eventsOnDay(shown, isoDate(d)).length > 3" class="more">+{{ eventsOnDay(shown, isoDate(d)).length - 3 }} nữa</li>
+            </ul>
+          </div>
+        </template>
       </div>
-    </form>
-  </section>
+
+      <!-- Tuần / Ngày -->
+      <div v-else class="cal-time" data-testid="cal-time">
+        <div class="cal-scroll" tabindex="0" role="region" aria-label="Lịch theo giờ">
+          <div class="cal-head" :style="{ '--cols': dayCols.length }">
+            <span />
+            <button v-for="d in dayCols" :key="isoDate(d)" type="button" class="cal-dh" :class="{ today: isoDate(d) === todayIso }" @click="openDay(d)">{{ WEEKDAY[(d.getDay() + 6) % 7] }} {{ d.getDate() }}</button>
+          </div>
+          <div class="cal-body" :style="{ '--cols': dayCols.length, '--hpx': `${HOUR_PX}px` }">
+            <div class="cal-hours"><span v-for="h in HOURS" :key="h">{{ String(h).padStart(2, '0') }}:00</span></div>
+            <div v-for="d in dayCols" :key="isoDate(d)" class="cal-col">
+              <i v-for="h in HOURS" :key="h" class="cal-line" :style="{ top: `${h * HOUR_PX}px` }" />
+              <article
+                v-for="p in placeDay(shown, isoDate(d))" :key="p.event.id" class="cal-ev" :class="`k-${(p.event.kind ?? 'MEETING').toLowerCase()}`"
+                :style="{ top: `${(p.top * HOUR_PX) / 60}px`, height: `${(p.height * HOUR_PX) / 60}px`, left: `${(p.col * 100) / p.cols}%`, width: `${100 / p.cols}%` }"
+              >
+                <strong>{{ eventTitle(p.event) }}</strong>
+                <span>{{ timeRange(p.event) }}<template v-if="p.event.room"> · {{ p.event.room }}</template></span>
+              </article>
+            </div>
+          </div>
+        </div>
+        <!-- Điện thoại: danh sách theo ngày -->
+        <div class="cal-agenda">
+          <section v-for="a in agenda" :key="a.date">
+            <h3>{{ a.date }}</h3>
+            <p v-if="a.rows.length === 0" class="sub">Không có sự kiện.</p>
+            <ul><li v-for="e in a.rows" :key="e.id"><span class="t">{{ timeRange(e) }}</span> {{ eventTitle(e) }}<span v-if="e.room" class="sub"> · {{ e.room }}</span></li></ul>
+          </section>
+        </div>
+      </div>
+      <p v-if="shown.length === 0" class="bnote">Không có sự kiện nào trong khoảng này với bộ lọc hiện tại.</p>
+    </template>
+
+    <BaseSlideOverDrawer :open="open" title="Tạo sự kiện" @close="open = false">
+      <div class="bform">
+        <div class="bfield full"><label for="ev-t">Tiêu đề</label><input id="ev-t" v-model="form.title" autocomplete="off" /></div>
+        <div class="bfield"><label for="ev-s">Bắt đầu</label><input id="ev-s" v-model="form.start" type="datetime-local" @change="checkForm" /></div>
+        <div class="bfield"><label for="ev-e">Kết thúc</label><input id="ev-e" v-model="form.end" type="datetime-local" @change="checkForm" /></div>
+        <div class="bfield">
+          <label for="ev-k">Loại</label>
+          <select id="ev-k" v-model="form.kind"><option value="MEETING">Họp</option><option value="BUSY">Bận</option><option value="TASK">Việc/nhắc</option><option value="OTHER">Khác</option></select>
+        </div>
+        <div class="bfield">
+          <label for="ev-v">Hiển thị</label>
+          <select id="ev-v" v-model="form.visibility"><option value="PUBLIC">Công khai</option><option value="PRIVATE">Riêng tư</option></select>
+        </div>
+        <div class="bfield full"><label for="ev-a">Người tham dự (email, cách nhau bằng dấu phẩy)</label><input id="ev-a" v-model="form.attendees" autocomplete="off" @change="checkForm" /></div>
+        <div class="bfield full"><label for="ev-r">Phòng</label><input id="ev-r" v-model="form.room" autocomplete="off" @change="checkForm" /></div>
+      </div>
+      <ul v-if="conflicts.length > 0" class="bnote warn" role="alert"><li v-for="(c, i) in conflicts" :key="i">{{ conflictText(c) }}</li></ul>
+      <template #footer>
+        <button type="button" class="bbtn" @click="open = false">Hủy</button>
+        <button v-if="conflicts.length > 0" type="button" class="bbtn" :disabled="busy" @click="save(true)">Vẫn tạo dù trùng lịch</button>
+        <button type="button" class="bbtn primary" :disabled="busy" @click="save(false)">Tạo sự kiện</button>
+      </template>
+    </BaseSlideOverDrawer>
+  </div>
 </template>
 
 <style scoped>
-.days { display: flex; flex-direction: column; gap: var(--space-12); }
-.day h2 { font-size: var(--font-size-13); font-weight: var(--font-weight-bold); margin: 0 0 var(--space-4); }
-.day ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-4); }
-.day li { display: flex; gap: var(--space-8); }
-.day li[data-busy='true'] { color: var(--color-text-muted); }
-.time { min-width: 96px; }
-.field { display: flex; flex-direction: column; gap: var(--space-2); }
-.new { display: flex; flex-direction: column; gap: var(--space-8); margin-top: var(--space-16); max-width: 480px; }
-.conf { color: var(--color-semantic-danger-text); margin: 0; padding-left: var(--space-16); }
-.actions { display: flex; gap: var(--space-8); }
+.cal-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-8) var(--space-16); }
+.cal-nav { display: flex; align-items: center; gap: var(--space-8); flex-wrap: wrap; }
+.cal-label { margin-left: var(--space-8); color: var(--color-text-strong); text-transform: capitalize; }
+.cal-modes { margin: 0; }
+.cal-filters { display: flex; align-items: center; gap: var(--space-16); margin: var(--space-8) 0 var(--space-12); flex-wrap: wrap; }
+.sub { color: var(--color-text-subtle); font-size: var(--font-size-13); }
+.k-meeting { background: var(--color-brand-primary-tint10); border-left: 3px solid var(--color-brand-primary-strong); }
+.k-busy { background: var(--color-surface-chip); border-left: 3px solid var(--color-text-faint); }
+.k-task { background: var(--color-semantic-warning-bg); border-left: 3px solid var(--color-semantic-warning-border); }
+.k-other { background: var(--color-semantic-success-bg); border-left: 3px solid var(--color-semantic-success-text); }
+.cal-month { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border-top: 1px solid var(--color-border-subtle); border-left: 1px solid var(--color-border-subtle); }
+.cal-wd { padding: var(--space-6); font-size: var(--font-size-12); color: var(--color-text-subtle); text-align: center; border-right: 1px solid var(--color-border-subtle); border-bottom: 1px solid var(--color-border-subtle); }
+.cal-cell { min-height: 104px; padding: var(--space-4); border-right: 1px solid var(--color-border-subtle); border-bottom: 1px solid var(--color-border-subtle); min-width: 0; }
+.cal-cell.out { background: var(--color-surface-muted); color: var(--color-text-faint); }
+.cal-num { border: 0; background: none; font: inherit; font-size: var(--font-size-13); cursor: pointer; padding: var(--space-2) var(--space-6); border-radius: var(--radius-card); }
+.cal-cell.today .cal-num { background: var(--color-brand-primary-strong); color: var(--color-surface-page); }
+.cal-cell ul { list-style: none; margin: var(--space-2) 0 0; padding: 0; display: grid; gap: var(--space-2); }
+.cal-cell li { font-size: var(--font-size-11); padding: 1px var(--space-4); border-radius: var(--radius-card); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cal-cell li.more { background: none; border: 0; color: var(--color-text-subtle); }
+.cal-scroll { overflow: auto; max-height: calc(100dvh - 300px); border: 1px solid var(--color-border-subtle); border-radius: var(--radius-card); }
+.cal-head, .cal-body { display: grid; grid-template-columns: 56px repeat(var(--cols), minmax(120px, 1fr)); min-width: 640px; }
+.cal-head { position: sticky; top: 0; z-index: 3; background: var(--color-surface-page); border-bottom: 1px solid var(--color-border-subtle); }
+.cal-dh { border: 0; background: none; font: inherit; font-size: var(--font-size-13); padding: var(--space-8); cursor: pointer; border-left: 1px solid var(--color-border-subtle); }
+.cal-dh.today { color: var(--color-brand-primary-strong); font-weight: var(--font-weight-bold); }
+.cal-hours span { display: block; height: var(--hpx); font-size: var(--font-size-11); color: var(--color-text-subtle); text-align: right; padding-right: var(--space-6); }
+.cal-col { position: relative; height: calc(var(--hpx) * 24); border-left: 1px solid var(--color-border-subtle); }
+.cal-line { position: absolute; left: 0; right: 0; border-top: 1px solid var(--color-border-subtle); }
+.cal-ev { position: absolute; padding: var(--space-2) var(--space-4); border-radius: var(--radius-card); font-size: var(--font-size-12); overflow: hidden; display: flex; flex-direction: column; box-sizing: border-box; border-right: 1px solid var(--color-surface-page); }
+.cal-ev span { color: var(--color-text-subtle); }
+.cal-agenda { display: none; }
+@media (max-width: 768px) {
+  .cal-month { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+  .cal-cell { min-height: 56px; }
+  .cal-cell li { display: none; }
+  .cal-cell:has(li) .cal-num { font-weight: var(--font-weight-bold); text-decoration: underline; }
+  .cal-scroll { display: none; }
+  .cal-agenda { display: block; }
+  .cal-agenda h3 { margin: var(--space-12) 0 var(--space-4); font-size: var(--font-size-13); }
+  .cal-agenda ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-4); }
+  .cal-agenda .t { font-variant-numeric: tabular-nums; color: var(--color-text-subtle); margin-right: var(--space-6); }
+}
 </style>
