@@ -1,0 +1,16 @@
+import type { RouteRecordRaw } from 'vue-router'
+
+const MODULE = 'mod_treasury'
+
+export const treasuryRoutes: RouteRecordRaw[] = [
+  {
+    path: '/vita/treasury',
+    component: () => import('./CashbookView.vue'),
+    meta: { module: MODULE, requires: 'read', title: 'Sổ quỹ' },
+  },
+  {
+    path: '/vita/treasury/shift',
+    component: () => import('./ShiftView.vue'),
+    meta: { module: MODULE, requires: 'read', title: 'Quỹ tiền kho theo ca' },
+  },
+]

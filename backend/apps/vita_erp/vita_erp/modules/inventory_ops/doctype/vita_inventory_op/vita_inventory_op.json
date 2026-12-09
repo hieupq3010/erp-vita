@@ -1,0 +1,20 @@
+{
+	"doctype": "DocType",
+	"name": "Vita Inventory Op",
+	"module": "Vita Inventory Ops",
+	"modified": "2026-12-09 00:00:00.000000",
+	"autoname": "hash",
+	"engine": "InnoDB",
+	"track_changes": 1,
+	"issingle": 0,
+	"is_submittable": 0,
+	"fields": [
+		{"fieldname": "op_type", "fieldtype": "Select", "label": "Op Type", "reqd": 1, "in_list_view": 1, "options": "RECEIPT\nISSUE\nTRANSFER\nWAVE\nSTOCKTAKE\nJOB"},
+		{"fieldname": "status", "fieldtype": "Data", "label": "Status", "in_list_view": 1},
+		{"fieldname": "idempotency_key", "fieldtype": "Data", "label": "Idempotency Key", "unique": 1},
+		{"fieldname": "payload", "fieldtype": "Long Text", "label": "Payload Json"}
+	],
+	"permissions": [
+		{"role": "System Manager", "read": 1, "write": 1, "create": 1}
+	]
+}
