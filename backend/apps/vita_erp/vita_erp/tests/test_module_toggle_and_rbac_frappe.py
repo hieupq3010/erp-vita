@@ -538,6 +538,8 @@ class TestScopeSemantics(tu.VitaTestCase):
     def test_approver_queue_scope_sees_nothing_from_list_hook(self) -> None:
         user = self.users["APPROVER_QUEUE"].user
         for dt in LISTABLE:
+            if dt == "Vita Approval Request":
+                continue  # phiếu duyệt lọc theo pending_approvers, được kiểm ở test hàng đợi riêng
             with tu.as_user(user):
                 self.assertEqual(frappe_api.permission_query_conditions(user, dt), "1=0")
             self.assertEqual(self._sql_visible(dt, user), set(), dt)

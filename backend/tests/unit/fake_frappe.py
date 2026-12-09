@@ -136,6 +136,10 @@ class FakeDb:
         self.savepoints: list[tuple[str, str]] = []
 
     def sql(self, query: str, values: Any = None, as_dict: bool = False) -> Any:
+        if "`tabSingles`" in query:  # đọc cấu hình Single: không tiêu thụ hàng đợi kết quả của test
+            doctype, field = values
+            hit = self.single.get((doctype, field))
+            return [] if hit is None else [(hit,)]
         self.sql_calls.append((" ".join(query.split()), values))
         return self.sql_results.pop(0) if self.sql_results else []
 
