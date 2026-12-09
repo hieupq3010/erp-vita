@@ -11,7 +11,8 @@ interface Dec {
 
 const DECIMAL_RE = /^-?\d+(\.\d+)?$/
 
-export function parseDec(text: string): Dec | null {
+export function parseDec(raw: string | number | null | undefined): Dec | null {
+  const text = String(raw ?? '')
   const t = text.trim()
   if (!DECIMAL_RE.test(t)) return null
   const neg = t.startsWith('-')
