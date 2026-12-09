@@ -8,7 +8,7 @@ import frappe  # type: ignore[import-not-found]
 
 from vita_erp.vita_core.frappe_api import module_guard
 
-from ..services import attendance_service, leave_service, punch_service
+from ..services import attendance_service, leave_service, punch_service, request_service
 from ..services.errors import map_errors
 
 M = "mod_hrm"
@@ -41,9 +41,9 @@ def import_punches(rows: Any, source: str = "MAY_CHAM_CONG") -> dict[str, Any]:
 @module_guard(M)
 @map_errors
 def request_leave(
-    leave_type: str, from_date: str, to_date: str, from_half: Any = 0, to_half: Any = 0
+    leave_type: str, from_date: str, to_date: str, from_half: Any = 0, to_half: Any = 0, draft: str = ""
 ) -> dict[str, Any]:
-    return leave_service.request_leave(leave_type, from_date, to_date, from_half, to_half)
+    return leave_service.request_leave(leave_type, from_date, to_date, from_half, to_half, draft)
 
 
 @frappe.whitelist(methods=["POST"])
@@ -75,3 +75,40 @@ def simulate_leave_request(
 ) -> dict[str, Any]:
     """Không ghi DB: trả số ngày, quỹ còn lại sau khi giữ chỗ và chuỗi duyệt."""
     return leave_service.simulate_leave_request(leave_type, from_date, to_date, from_half, to_half)
+
+
+@frappe.whitelist()
+@module_guard(M)
+@map_errors
+def leave_options() -> dict[str, Any]:
+    return request_service.leave_options()
+
+
+@frappe.whitelist()
+@module_guard(M)
+@map_errors
+def list_requests(scope: str = "mine") -> dict[str, Any]:
+    return request_service.list_requests(scope)
+
+
+@frappe.whitelist()
+@module_guard(M)
+@map_errors
+def request_detail(name: str) -> dict[str, Any]:
+    return request_service.request_detail(name)
+
+
+@frappe.whitelist(methods=["POST"])
+@module_guard(M)
+@map_errors
+def save_draft(
+    leave_type: str, from_date: str, to_date: str, from_half: Any = 0, to_half: Any = 0, name: str = ""
+) -> dict[str, Any]:
+    return request_service.save_draft(leave_type, from_date, to_date, from_half, to_half, name)
+
+
+@frappe.whitelist(methods=["POST"])
+@module_guard(M)
+@map_errors
+def delete_draft(name: str) -> dict[str, Any]:
+    return request_service.delete_draft(name)

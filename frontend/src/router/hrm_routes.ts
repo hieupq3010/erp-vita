@@ -14,7 +14,9 @@ export const hrmRoutes: RouteRecordRaw[] = [
   r('/vita/hrm/org', 'mod_hrm', 'Sơ đồ tổ chức', () => import('../modules/hrm/OrgChartView.vue')),
   r('/vita/hrm/timesheet', 'mod_hrm_comp', 'Bảng công tháng', () => import('../modules/hrm_comp/TimesheetMatrixView.vue')),
   r('/vita/hrm/leave', 'mod_hrm', 'Nghỉ phép & Quỹ phép', () => import('../modules/hrm/LeaveView.vue')),
-  r('/vita/hrm/requests', 'mod_hrm', 'Đơn từ & Công tác', () => import('../modules/hrm/RequestsView.vue')),
+  r('/vita/hrm/leave-requests', 'mod_hrm', 'Đơn từ (nghỉ phép, công tác)', () => import('../modules/hrm/LeaveRequestsView.vue')),
+  r('/vita/hrm/leave-requests/:name', 'mod_hrm', 'Chi tiết đơn', () => import('../modules/hrm/LeaveRequestDetailView.vue')),
+  r('/vita/hrm/requests', 'mod_hrm', 'Phiếu duyệt công tác', () => import('../modules/hrm/RequestsView.vue')),
   r('/vita/hrm/contracts', 'mod_hrm', 'Hợp đồng lao động', () => import('../modules/hrm/ContractsView.vue')),
   r('/vita/hrm/pay', 'mod_hrm_comp', 'Lương & Chính sách', () => import('../modules/hrm_comp/PayPolicyView.vue')),
 ]

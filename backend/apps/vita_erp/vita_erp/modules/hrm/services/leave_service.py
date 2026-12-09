@@ -160,8 +160,14 @@ def _assert_balance(row: Any, s: LeaveSettings, year: int) -> None:
 
 
 def request_leave(
-    leave_type: str, from_date: Any, to_date: Any, from_half: Any = 0, to_half: Any = 0
+    leave_type: str,
+    from_date: Any,
+    to_date: Any,
+    from_half: Any = 0,
+    to_half: Any = 0,
+    draft: str = "",
 ) -> dict[str, Any]:
+    """Gửi đơn. Có `draft` thì gửi chính đơn nháp đó (cùng mã) thay vì tạo đơn mới."""
     emp = current_employee()
     check(MODULE, "create", own_record(emp))
     fd, td = parse_date(from_date), parse_date(to_date)
@@ -188,22 +194,28 @@ def request_leave(
     if row is not None:
         _assert_balance(row, s, year)  # bất biến TRƯỚC khi ghi
         _apply(row, plan["days"], "reserve")
-    req = frappe.get_doc(
-        {
-            "doctype": REQUEST_DT,
-            "employee": emp.name,
-            "leave_type": leave_type,
-            "from_date": plan["from_date"],
-            "to_date": plan["to_date"],
-            "from_half": int(plan["from_half"]),
-            "to_half": int(plan["to_half"]),
-            "days": float(plan["days"]),
-            "status": "Pending Approval",
-            "department": emp.department,
-            "branch": emp.branch,
-        }
-    )
-    req.insert(ignore_permissions=True)
+    values = {
+        "employee": emp.name,
+        "leave_type": leave_type,
+        "from_date": plan["from_date"],
+        "to_date": plan["to_date"],
+        "from_half": int(plan["from_half"]),
+        "to_half": int(plan["to_half"]),
+        "days": float(plan["days"]),
+        "status": "Pending Approval",
+        "department": emp.department,
+        "branch": emp.branch,
+    }
+    if draft:
+        req = frappe.get_doc(REQUEST_DT, draft, for_update=True)
+        if req.status != "Draft" or req.owner != frappe.session.user:
+            raise ValueError("only your own draft can be submitted")
+        for k, v in values.items():
+            setattr(req, k, v)
+        req.save(ignore_permissions=True)
+    else:
+        req = frappe.get_doc({"doctype": REQUEST_DT, **values})
+        req.insert(ignore_permissions=True)
     outcome = get_ports().approval.request(REQUEST_DT, req.name, plan["days"], frappe.session.user)
     status = req.status
     if outcome.approved and not outcome.pending:

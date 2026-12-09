@@ -35,7 +35,7 @@ const m = (label: string, route: string, icon: IconName, module: ModuleId, requi
 const HRM_MENU: readonly MenuGroup[] = [
   {
     title: 'Cá nhân',
-    items: [m('Ngày của tôi', '/vita/hrm/my-day', 'sun', 'mod_hrm'), m('Nghỉ phép & Quỹ phép', '/vita/hrm/leave', 'calendar', 'mod_hrm'), m('Đơn từ & Công tác', '/vita/hrm/requests', 'trip', 'mod_hrm')],
+    items: [m('Ngày của tôi', '/vita/hrm/my-day', 'sun', 'mod_hrm'), m('Nghỉ phép & Quỹ phép', '/vita/hrm/leave', 'calendar', 'mod_hrm'), m('Đơn từ', '/vita/hrm/leave-requests', 'doc', 'mod_hrm'), m('Phiếu duyệt công tác', '/vita/hrm/requests', 'trip', 'mod_hrm')],
   },
   {
     title: 'Tổ chức',
