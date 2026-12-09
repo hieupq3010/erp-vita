@@ -2,7 +2,7 @@
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import type { ShellSearchItem } from './shellTypes'
 
-const props = defineProps<{ items: readonly ShellSearchItem[] }>()
+const props = defineProps<{ items: readonly ShellSearchItem[]; remote?: ((q: string) => Promise<ShellSearchItem[]>) | undefined }>()
 const emit = defineEmits<{ close: []; go: [route: string] }>()
 const q = ref('')
 const sel = ref(0)
@@ -11,11 +11,46 @@ const input = ref<HTMLInputElement | null>(null)
 function fold(s: string): string {
   return s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').toLowerCase()
 }
+const found = ref<readonly ShellSearchItem[]>([])
+const searching = ref(false)
+const failed = ref(false)
 const results = computed(() => {
   const n = fold(q.value.trim())
-  return props.items.filter((i) => n === '' || fold(i.label).includes(n) || fold(i.group).includes(n)).slice(0, 30)
+  const local = props.items.filter((i) => n === '' || fold(i.label).includes(n) || fold(i.group).includes(n)).slice(0, 12)
+  return [...local, ...found.value].slice(0, 40)
 })
-watch(q, () => (sel.value = 0))
+let timer: ReturnType<typeof setTimeout> | undefined
+let seq = 0
+watch(q, (v) => {
+  sel.value = 0
+  clearTimeout(timer)
+  const text = v.trim()
+  if (props.remote === undefined || text.length < 2) {
+    found.value = []
+    searching.value = false
+    return
+  }
+  searching.value = true
+  const mine = ++seq
+  timer = setTimeout(() => {
+    void props.remote?.(text).then(
+      (r) => {
+        if (mine === seq) {
+          found.value = r
+          failed.value = false
+          searching.value = false
+        }
+      },
+      () => {
+        if (mine === seq) {
+          found.value = []
+          failed.value = true
+          searching.value = false
+        }
+      },
+    )
+  }, 220)
+})
 onMounted(() => void nextTick(() => input.value?.focus()))
 
 function move(d: number): void {
@@ -48,6 +83,8 @@ function choose(i: ShellSearchItem | undefined): void {
         <button type="button" role="option" :aria-selected="i === sel" @click="choose(r)" @mousemove="sel = i">{{ r.label }}<small>{{ r.group }}</small></button>
       </li>
     </ul>
-    <p v-if="results.length === 0">Không có kết quả khớp “{{ q }}”.</p>
+    <p v-if="searching" role="status">Đang tìm trong dữ liệu…</p>
+    <p v-else-if="failed" role="status">Không tìm được trong dữ liệu, chỉ hiện màn hình khớp.</p>
+    <p v-if="results.length === 0 && !searching">Không có kết quả khớp “{{ q }}”.</p>
   </div>
 </template>

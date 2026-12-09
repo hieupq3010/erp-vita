@@ -10,14 +10,16 @@ defineProps<{
   backLabel: string
   tabs: readonly { id: string; label: string }[]
   activeTab: string
+  /** Trong ngăn trượt: bỏ đường dẫn quay lại và xếp cột phụ xuống dưới. */
+  embedded?: boolean | undefined
 }>()
 const emit = defineEmits<{ 'update:activeTab': [id: string] }>()
 </script>
 
 <template>
-  <article class="detail-wrap" data-testid="doc-detail">
-    <router-link :to="backTo" class="crumb">&larr; {{ backLabel }}</router-link>
-    <div class="detail">
+  <article class="detail-wrap" :class="{ embedded }" data-testid="doc-detail">
+    <router-link v-if="!embedded" :to="backTo" class="crumb">&larr; {{ backLabel }}</router-link>
+    <div class="detail" :class="{ stacked: embedded }">
       <div class="detail-main">
         <header class="detail-head">
           <h1>{{ title }}</h1>

@@ -1,0 +1,22 @@
+{
+ "doctype": "DocType",
+ "name": "Vita Notification",
+ "module": "Vita Core",
+ "modified": "2026-12-09 00:00:00.000000",
+ "engine": "InnoDB",
+ "track_changes": 0,
+ "issingle": 0,
+ "istable": 0,
+ "fields": [
+  {"fieldname": "notify_user", "fieldtype": "Link", "label": "User", "options": "User", "reqd": 1},
+  {"fieldname": "kind", "fieldtype": "Data", "label": "Kind", "reqd": 1},
+  {"fieldname": "title", "fieldtype": "Data", "label": "Title", "reqd": 1},
+  {"fieldname": "body", "fieldtype": "Small Text", "label": "Body"},
+  {"fieldname": "route", "fieldtype": "Data", "label": "Route"},
+  {"fieldname": "dedupe_key", "fieldtype": "Data", "label": "Dedupe Key"},
+  {"fieldname": "is_read", "fieldtype": "Check", "label": "Is Read", "default": "0"}
+ ],
+ "permissions": [
+  {"role": "System Manager", "read": 1, "write": 1, "create": 1, "delete": 1}
+ ]
+}

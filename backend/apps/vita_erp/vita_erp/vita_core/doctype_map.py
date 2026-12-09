@@ -56,6 +56,7 @@ DOCTYPE_MODULE: dict[str, str] = {
     "Vita Cash Entry": "mod_treasury",
     "Vita Cashbook": "mod_treasury",
     "Vita Warehouse Cash Shift": "mod_treasury",
+    "Vita Cash Handover": "mod_treasury",
     "Vita Omni Conversation": "mod_omnichannel",
     "Vita Omni Message": "mod_omnichannel",
     "Vita AI Usage Log": "mod_ai_copilot",

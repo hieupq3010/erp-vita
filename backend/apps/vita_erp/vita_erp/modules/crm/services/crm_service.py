@@ -15,7 +15,13 @@ import frappe  # type: ignore[import-not-found]
 
 from vita_erp.vita_core import rbac
 from vita_erp.vita_core.errors import NotFoundError
-from vita_erp.vita_core.frappe_api import check, requested_modules, write_audit
+from vita_erp.vita_core.frappe_api import (
+    action_predicate,
+    active_employee,
+    check,
+    requested_modules,
+    write_audit,
+)
 from vita_erp.vita_core.invariants import assert_invariant
 
 from .. import ports
@@ -32,7 +38,28 @@ CONVERSION = "Vita CRM Conversion"
 
 
 def _record(doc: Any) -> rbac.Record:
-    return rbac.Record(owner=doc.owner, department=getattr(doc, "department", None), branch=None)
+    return rbac.Record(
+        owner=doc.owner,
+        department=getattr(doc, "department", None),
+        branch=getattr(doc, "branch", None),
+    )
+
+
+def _scope_of() -> dict[str, Any]:
+    """Phòng ban/chi nhánh của người tạo: để ma trận Vị trí (scope DEPARTMENT/BRANCH) áp được lên bản ghi."""
+    emp = active_employee(frappe.session.user, ["department", "branch"])
+    return (
+        {"department": getattr(emp, "department", None), "branch": getattr(emp, "branch", None)}
+        if emp
+        else {}
+    )
+
+
+def _visible(rows: list[dict[str, Any]], allow: Any) -> list[dict[str, Any]]:
+    return [
+        r for r in rows
+        if allow(rbac.Record(owner=r.get("owner"), department=r.get("department"), branch=r.get("branch")))
+    ]  # fmt: skip
 
 
 def _dec(v: Any) -> Decimal:
@@ -53,14 +80,17 @@ def list_leads(kind: str = "dang_mo", search: str = "", limit: int = 200) -> lis
     rows = frappe.get_all(
         LEAD,
         fields=["name", "lead_name", "company_name", "mobile_no", "email_id", "city", "source",
-                "status", "lead_owner", "score", "owner", "modified"],
+                "status", "lead_owner", "score", "owner", "modified", "is_deleted", "department", "branch"],
         order_by="modified desc",
         limit_page_length=min(int(limit), 500),
     )  # fmt: skip
+    rows = _visible(rows, action_predicate(MODULE, "read"))
     needle = search.strip().lower()[:100]
     out: list[dict[str, Any]] = []
     for r in rows:
-        if not ld.matches_filter(kind, r["status"], r.get("lead_owner") or "", user):
+        if r.get("is_deleted") or not ld.matches_filter(
+            kind, r["status"], r.get("lead_owner") or "", user
+        ):
             continue
         hay = f"{r['lead_name']} {r['company_name']} {r['mobile_no']} {r['email_id']}".lower()
         if needle and needle not in hay:
@@ -84,7 +114,7 @@ def create_lead(fields: dict[str, str]) -> dict[str, Any]:
     )
     doc = frappe.get_doc(
         {"doctype": LEAD, **clean, "status": "Open", "lead_owner": frappe.session.user,
-         "score": score}
+         "score": score, **_scope_of()}
     )  # fmt: skip
     doc.insert()
     write_audit(LEAD, doc.name, "create", {"score": score})
@@ -110,10 +140,11 @@ def deal_board(pipeline: str) -> dict[str, Any]:
         DEAL,
         filters={"pipeline": pipeline},
         fields=["name", "title", "customer", "stage", "stage_since", "amount", "sales_person",
-                "status", "owner"],
+                "status", "owner", "is_deleted", "department", "branch"],
         order_by="modified desc",
         limit_page_length=500,
     )  # fmt: skip
+    rows = _visible([r for r in rows if not r.get("is_deleted")], action_predicate(MODULE, "read"))
     today = date.today()
     by_stage: dict[str, list[dict[str, Any]]] = {s.name: [] for s in stages}
     stage_map = {s.name: s for s in stages}
@@ -151,7 +182,7 @@ def create_deal(
          "pipeline": pipeline, "stage": first.name, "stage_since": date.today(),
          "probability": first.probability, "status": dl.status_of(first),
          "amount": str(value), "product_line": dl.product_line_of(pipeline) or "",
-         "sales_person": frappe.session.user,
+         "sales_person": frappe.session.user, **_scope_of(),
          "lines": [{"item": x.item, "qty": str(x.qty), "rate": str(x.rate),
                     "amount": str(dl.line_amount(x))} for x in dl.clean_lines(parsed)]}
     )  # fmt: skip
@@ -186,9 +217,10 @@ def funnel(scope_all: bool = False) -> dict[str, Any]:
         filters["sales_person"] = frappe.session.user
     rows = frappe.get_all(
         DEAL, filters=filters,
-        fields=["pipeline", "sales_person", "amount", "probability", "status"],
+        fields=["pipeline", "sales_person", "amount", "probability", "status", "is_deleted"],
         limit_page_length=2000,
     )  # fmt: skip
+    rows = [r for r in rows if not r.get("is_deleted")]
     deals = [dl.FunnelDeal(r["pipeline"], r["sales_person"], _dec(r["amount"]),
                            int(r["probability"] or 0), r["status"]) for r in rows]  # fmt: skip
     return {
@@ -320,7 +352,7 @@ def convert_lead(lead: str, opts: dict[str, Any] | None = None) -> dict[str, Any
              "customer": cust_id, "pipeline": plan.deal.pipeline, "stage": plan.deal.stage,
              "stage_since": date.today(), "probability": plan.deal.probability, "status": "Open",
              "product_line": plan.deal.product_line, "sales_person": plan.deal.sales_person,
-             "lead": lead, "amount": "0"}
+             "lead": lead, "amount": "0", **_scope_of()}
         ).insert()  # fmt: skip
         deal_id = deal_doc.name
     down = ports.downstream_port(requested_modules())

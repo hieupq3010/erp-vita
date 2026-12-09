@@ -4,10 +4,12 @@ import { useRoute } from 'vue-router'
 import { can } from './core/access'
 import { APPS, appForPath, visibleApps, visibleMenu } from './core/apps'
 import { logout } from './core/api'
-import { notices, refreshNotices } from './core/notifications'
+import { menuConfig, reloadMenuConfig } from './core/menuConfig'
+import { notices, openNotice, refreshNotices } from './core/notifications'
+import { globalSearch } from './core/shellApi'
 import { session } from './core/session'
 import BaseAppShell from './design-system/BaseAppShell.vue'
-import type { ShellCreate, ShellSearchItem } from './design-system/shellTypes'
+import type { ShellCreate, ShellMenuItem, ShellSearchItem } from './design-system/shellTypes'
 import LoginView from './core/views/LoginView.vue'
 
 // Lối tạo nhanh: chỉ hiện khi có quyền create ở module tương ứng (server vẫn kiểm lại).
@@ -24,7 +26,7 @@ const CREATE_LINKS: ReadonlyArray<ShellCreate & { module: string; app: string }>
 const route = useRoute()
 const apps = computed(() => visibleApps(session.data))
 const active = computed(() => appForPath(route.path) ?? APPS[0])
-const menu = computed(() => (session.data && active.value ? visibleMenu(active.value, session.data) : []))
+const menu = computed(() => (session.data && active.value ? visibleMenu(active.value, session.data, menuConfig.items) : []))
 const title = computed(() => String(route.meta['title'] ?? active.value?.label ?? 'Vita ERP'))
 const crumb = computed(() => (active.value && active.value.id !== 'home' ? active.value.label : undefined))
 const creates = computed(() => {
@@ -35,8 +37,20 @@ const creates = computed(() => {
 const searchItems = computed<ShellSearchItem[]>(() => {
   const b = session.data
   if (b === null) return []
-  return APPS.flatMap((a) => visibleMenu(a, b).flatMap((g) => g.items.map((i) => ({ label: i.label, route: i.route, group: a.label }))))
+  return APPS.flatMap((a) => visibleMenu(a, b, menuConfig.items).flatMap((g) => g.items.map((i) => ({ label: i.label, route: i.route, group: a.label }))))
 })
+const bottomNav = computed<ShellMenuItem[]>(() => {
+  const pins = menuConfig.mobilePins
+    .map((r) => APPS.flatMap((a) => (session.data ? visibleMenu(a, session.data, menuConfig.items) : []).flatMap((g) => g.items)).find((i) => i.route === r))
+    .filter((i): i is NonNullable<typeof i> => i !== undefined)
+    .map((i) => ({ label: i.label, route: i.route, icon: i.icon }))
+  if (pins.length > 0) return pins
+  return apps.value.slice(0, 4).map((a) => ({ label: a.label, route: a.entry, icon: a.icon }))
+})
+async function remoteSearch(q: string): Promise<ShellSearchItem[]> {
+  const r = await globalSearch(q)
+  return r.hits.map((h) => ({ label: h.subtitle ? `${h.title} · ${h.subtitle}` : h.title, route: h.route, group: h.label }))
+}
 const settings = computed(() => (apps.value.some((a) => a.id === 'admin') ? '/vita/admin/modules' : undefined))
 
 async function doLogout(): Promise<void> {
@@ -46,6 +60,7 @@ async function doLogout(): Promise<void> {
 
 let timer: ReturnType<typeof setInterval> | undefined
 onMounted(() => {
+  if (!session.needsLogin) void reloadMenuConfig()
   void refreshNotices()
   timer = setInterval(() => void refreshNotices(), 60000)
 })
@@ -71,7 +86,11 @@ onBeforeUnmount(() => clearInterval(timer))
     :creates="creates"
     :search-items="searchItems"
     :settings-route="settings"
+    account-route="/vita/account"
+    :bottom-nav="bottomNav"
+    :remote-search="remoteSearch"
     @logout="doLogout"
+    @notice-open="openNotice"
   >
     <router-view />
   </BaseAppShell>

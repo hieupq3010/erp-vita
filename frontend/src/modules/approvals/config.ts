@@ -5,6 +5,7 @@ import type { DocConfig } from '../../core/docConfig'
 export const approvalsConfig: DocConfig = {
   module: 'mod_approvals',
   slug: 'approvals',
+  peek: true,
   basePath: '/vita/approvals',
   title: 'Phê duyệt',
   singular: 'phiếu duyệt',

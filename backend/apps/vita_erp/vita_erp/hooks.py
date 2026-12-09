@@ -86,5 +86,6 @@ scheduler_events = {
         "vita_erp.modules.projects.services.task_service.run_recurring",
         "vita_erp.modules.contracts.services.contract_service.expire_due_contracts",
         "vita_erp.modules.inventory_ops.services.wms_service.purge_expired_pii",
+        "vita_erp.modules.crm.services.sla_service.run_daily",
     ],
 }

@@ -72,6 +72,9 @@ export const routes: RouteRecordRaw[] = [
   page('/vita/tender/minmax', 'mod_tender_moq', 'Nối kho Min/Max', () => import('./modules/tender/MinMaxView.vue')),
   page('/vita/tender/baskets', 'mod_tender_moq', 'Rổ gom MOQ', () => import('./modules/tender/PoolsBoardView.vue')),
   { path: '/vita/admin/modules', component: ModuleAdmin, meta: { module: 'mod_core', requires: 'lock_unlock', title: 'Bật/Tắt module' } },
+  // Tài khoản: mọi người dùng đăng nhập đều có, không phụ thuộc ma trận module.
+  { path: '/vita/account', component: () => import('./core/views/AccountView.vue'), meta: { title: 'Tài khoản của tôi' } },
+  page('/vita/admin/menu', 'mod_core', 'Menu theo vị trí', () => import('./modules/admin/MenuConfigView.vue'), 'lock_unlock'),
   { path: '/vita/admin/rbac', component: RbacMatrix, meta: { module: 'mod_core', requires: 'lock_unlock', title: 'Phân quyền vị trí' } },
   ...parityRoutes,
   { path: '/vita/forbidden', component: ForbiddenView, meta: { title: 'Không có quyền' } },

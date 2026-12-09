@@ -55,7 +55,7 @@ export const APPS: readonly AppDef[] = [
     prefixes: ['/vita/sales', '/vita/crm', '/vita/omnichannel', '/vita/portal'],
     menu: [
       { title: 'Bán hàng', items: [m('Báo giá và đơn bán', '/vita/sales', 'cart', 'mod_sales')] },
-      { title: 'Khách hàng', items: [m('CRM', '/vita/crm', 'people', 'mod_crm'), m('Khách hàng 360', '/vita/crm/customer360', 'person', 'mod_crm'), m('Hộp thư đa kênh', '/vita/omnichannel', 'chat', 'mod_omnichannel'), m('Cổng tri thức', '/vita/portal/kb', 'doc', 'mod_portal_miniapp'), m('Mini App', '/vita/portal/miniapp', 'apps', 'mod_portal_miniapp')] },
+      { title: 'Khách hàng', items: [m('Deal (Kanban)', '/vita/crm', 'people', 'mod_crm'), m('Lead', '/vita/crm/leads', 'person', 'mod_crm'), m('Phễu bán hàng', '/vita/crm/funnel', 'chart', 'mod_crm'), m('Khách hàng', '/vita/crm/customers', 'org', 'mod_crm'), m('Liên hệ', '/vita/crm/contacts', 'people', 'mod_crm'), m('Khách hàng 360', '/vita/crm/customer360', 'person', 'mod_crm'), m('Thùng rác CRM', '/vita/crm/trash', 'close', 'mod_crm', 'delete'), m('Nhập lead', '/vita/crm/import', 'doc', 'mod_crm', 'create'), m('Hộp thư đa kênh', '/vita/omnichannel', 'chat', 'mod_omnichannel'), m('Cổng tri thức', '/vita/portal/kb', 'doc', 'mod_portal_miniapp'), m('Mini App', '/vita/portal/miniapp', 'apps', 'mod_portal_miniapp')] },
     ],
   },
   { id: 'purchase', label: 'Mua hàng', desc: 'Yêu cầu mua hàng', category: 'Kinh doanh', icon: 'tag', color: '--theme-6-primary', home: '/vita/purchase', prefixes: ['/vita/purchase'], menu: [{ title: 'Mua hàng', items: [m('Yêu cầu mua hàng', '/vita/purchase', 'tag', 'mod_purchase')] }] },
@@ -74,7 +74,7 @@ export const APPS: readonly AppDef[] = [
     prefixes: ['/vita/accounting', '/vita/accounting-reports', '/vita/treasury', '/vita/einvoice'],
     menu: [
       { title: 'Kế toán', items: [m('Hoá đơn nháp', '/vita/accounting', 'doc', 'mod_accounting'), m('Phân bổ thanh toán', '/vita/accounting/payments', 'money', 'mod_accounting'), m('Báo cáo kế toán', '/vita/accounting-reports', 'chart', 'mod_accounting_reports')] },
-      { title: 'Quỹ & hóa đơn', items: [m('Sổ quỹ', '/vita/treasury', 'money', 'mod_treasury'), m('Ca quỹ kho', '/vita/treasury/shift', 'clock', 'mod_treasury'), m('Hóa đơn điện tử', '/vita/einvoice', 'doc', 'mod_einvoice')] },
+      { title: 'Quỹ & hóa đơn', items: [m('Sổ quỹ', '/vita/treasury', 'money', 'mod_treasury'), m('Ca quỹ kho', '/vita/treasury/shift', 'clock', 'mod_treasury'), m('Bàn giao tiền kho', '/vita/treasury/handover', 'money', 'mod_treasury'), m('Hóa đơn điện tử', '/vita/einvoice', 'doc', 'mod_einvoice')] },
     ],
   },
   {
@@ -95,14 +95,42 @@ export const APPS: readonly AppDef[] = [
   },
   {
     id: 'admin', label: 'Quản trị', desc: 'Module và phân quyền', category: 'Nền tảng', icon: 'shield', color: '--theme-8-sidebar', home: '/vita/admin/modules', prefixes: ['/vita/admin'],
-    menu: [{ title: 'Quản trị', items: [m('Bật/Tắt module', '/vita/admin/modules', 'settings', 'mod_core', 'lock_unlock'), m('Phân quyền vị trí', '/vita/admin/rbac', 'lock', 'mod_core', 'lock_unlock')] }],
+    menu: [{ title: 'Quản trị', items: [m('Bật/Tắt module', '/vita/admin/modules', 'settings', 'mod_core', 'lock_unlock'), m('Phân quyền vị trí', '/vita/admin/rbac', 'lock', 'mod_core', 'lock_unlock'), m('Menu theo vị trí', '/vita/admin/menu', 'list', 'mod_core', 'lock_unlock')] }],
   },
 ]
 
-export function visibleMenu(app: AppDef, b: Bootstrap): MenuGroup[] {
-  return app.menu
-    .map((g) => ({ title: g.title, items: g.items.filter((i) => can(b, i.module, i.requires ?? 'read')) }))
+export interface MenuConfigItem {
+  readonly route: string
+  readonly hidden: boolean
+}
+
+/**
+ * Áp cấu hình menu theo Vị trí lên các mục ĐÃ có quyền: ẩn mục `hidden`, xếp theo thứ tự cấu hình, mục
+ * chưa cấu hình giữ nguyên chỗ ở cuối nhóm. Chỉ giao với menu sẵn có nên không thể thêm mục lạ.
+ */
+export function applyMenuConfig(groups: MenuGroup[], config: readonly MenuConfigItem[]): MenuGroup[] {
+  if (config.length === 0) return groups
+  const order = new Map(config.map((c, i) => [c.route, i]))
+  const hidden = new Set(config.filter((c) => c.hidden).map((c) => c.route))
+  return groups
+    .map((g) => ({
+      title: g.title,
+      items: g.items
+        .map((it, idx) => ({ it, idx }))
+        .filter(({ it }) => !hidden.has(it.route))
+        .sort((a, b) => (order.get(a.it.route) ?? 1000 + a.idx) - (order.get(b.it.route) ?? 1000 + b.idx))
+        .map(({ it }) => it),
+    }))
     .filter((g) => g.items.length > 0)
+}
+
+export function visibleMenu(app: AppDef, b: Bootstrap, config: readonly MenuConfigItem[] = []): MenuGroup[] {
+  return applyMenuConfig(
+    app.menu
+      .map((g) => ({ title: g.title, items: g.items.filter((i) => can(b, i.module, i.requires ?? 'read')) }))
+      .filter((g) => g.items.length > 0),
+    config,
+  )
 }
 
 /** App hiện được: có ít nhất một mục menu thấy được. Trả về kèm đường vào mục đầu tiên được phép. */

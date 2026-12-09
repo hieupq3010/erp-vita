@@ -5,6 +5,7 @@ import { parseDec } from '../../core/money'
 export const contractsConfig: DocConfig = {
   module: 'mod_contracts',
   slug: 'contracts',
+  peek: true,
   basePath: '/vita/contracts',
   title: 'Hợp đồng',
   singular: 'hợp đồng',
