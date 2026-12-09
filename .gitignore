@@ -36,3 +36,6 @@ reports/*.json
 backend/apps/vita_erp/vita_erp/public/vita/
 *.log
 .playwright-cli/
+
+# dev-live (DB SQLite, mật khẩu thử, phiên)
+.local/
