@@ -794,9 +794,10 @@ class TestListBootstrapHealthMetrics(FlowBase):
         self.assertEqual(out["position"], [])
         self.assertTrue(all(actions == [] for actions in out["permissions"].values()))
 
-    def test_bootstrap_refuses_guest(self) -> None:
-        with tu.as_user("Guest"), self.assertRaises(frappe.PermissionError):
-            frappe_api.bootstrap()
+    def test_bootstrap_guest_gets_no_config(self) -> None:
+        # Khách: 200 {guest: True} để SPA hiện màn đăng nhập, không lộ module/quyền.
+        with tu.as_user("Guest"):
+            self.assertEqual(frappe_api.bootstrap(), {"guest": True})
 
     def test_health_authenticated_and_guest(self) -> None:
         out = frappe_api.health()
