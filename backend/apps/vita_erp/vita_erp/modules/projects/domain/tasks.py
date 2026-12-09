@@ -251,7 +251,10 @@ def build_digest(rows: Iterable[DigestRow], today: date) -> Digest:
             td.append(r)
         elif g == "tomorrow":
             tm.append(r)
-    key = lambda r: (r.due or date.max, r.title)  # noqa: E731
+
+    def key(r: DigestRow) -> tuple[date, str]:
+        return (r.due or date.max, r.title)
+
     return Digest(
         tuple(sorted(od, key=key)), tuple(sorted(td, key=key)), tuple(sorted(tm, key=key))
     )

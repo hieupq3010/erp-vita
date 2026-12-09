@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import json
 from datetime import date, timedelta
-from typing import Any
+from typing import Any, cast
 
 import frappe  # type: ignore[import-not-found]
 
@@ -50,7 +50,9 @@ def _s(v: Any) -> str:
 
 def _record(row: dict[str, Any]) -> rbac.Record:
     return rbac.Record(
-        owner=row.get("owner"), department=row.get("department"), branch=row.get("branch")
+        owner=cast("str", row.get("owner")),
+        department=row.get("department"),
+        branch=row.get("branch"),
     )
 
 
@@ -316,7 +318,7 @@ def change_password(old_password: str, new_password: str) -> dict[str, Any]:
     problem = shell_logic.password_problem(new_password, old_password, user)
     if problem:
         raise InvalidArgumentError(problem)
-    from frappe.utils.password import check_password, update_password
+    from frappe.utils.password import check_password, update_password  # type: ignore[import-not-found]  # frappe chỉ có trên bench/CI
 
     try:
         check_password(user, old_password)
@@ -332,7 +334,7 @@ def change_password(old_password: str, new_password: str) -> dict[str, Any]:
 def logout_other_devices() -> dict[str, Any]:
     """Đăng xuất mọi phiên khác của chính mình, giữ phiên hiện tại."""
     _guard_login()
-    from frappe.sessions import clear_sessions
+    from frappe.sessions import clear_sessions  # type: ignore[import-not-found]  # frappe chỉ có trên bench/CI
 
     clear_sessions(frappe.session.user, keep_current=True, force=True)
     frappe_api.write_audit("User", frappe.session.user, "logout_other_devices", {})

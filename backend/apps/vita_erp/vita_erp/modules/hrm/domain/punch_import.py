@@ -22,9 +22,9 @@ class PunchRow:
 
 @dataclass
 class ImportPlan:
-    create: list[PunchRow] = field(default_factory=list)
+    create: list[PunchRow] = field(default_factory=lambda: list[PunchRow]())
     duplicates: int = 0
-    errors: list[dict[str, Any]] = field(default_factory=list)
+    errors: list[dict[str, Any]] = field(default_factory=lambda: list[dict[str, Any]]())
     error_count: int = 0
 
 

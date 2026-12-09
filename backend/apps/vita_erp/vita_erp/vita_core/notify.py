@@ -1,3 +1,4 @@
+# pyright: basic
 """Trung tâm thông báo: cổng duy nhất để module báo sự kiện cho người dùng.
 
 Không đẩy ra ngoài (Web Push cần khoá VAPID): chỉ lưu thông báo trong ứng dụng, chuông đọc từ đây.

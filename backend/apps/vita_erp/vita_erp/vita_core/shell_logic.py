@@ -6,6 +6,7 @@ from __future__ import annotations
 import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from typing import cast
 
 from .errors import InvalidArgumentError
 
@@ -93,11 +94,12 @@ def validate_menu(
     for it in items:
         if not isinstance(it, Mapping):
             raise InvalidArgumentError("Mục menu không hợp lệ")
-        route = str(it.get("route", ""))
+        row = cast("Mapping[str, object]", it)
+        route = str(row.get("route", ""))
         if not ROUTE_RE.match(route) or route in seen:
             raise InvalidArgumentError(f"Route menu không hợp lệ: {route[:40]}")
         seen.add(route)
-        clean.append({"route": route, "hidden": bool(it.get("hidden"))})
+        clean.append({"route": route, "hidden": bool(row.get("hidden"))})
     pins = [str(p) for p in mobile_pins if ROUTE_RE.match(str(p))]
     pins = [p for i, p in enumerate(pins) if p not in pins[:i]][:5]
     return clean, pins

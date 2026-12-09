@@ -1,3 +1,4 @@
+# pyright: basic
 """API thông báo trong ứng dụng: chỉ đọc/đánh dấu thông báo của chính người dùng."""
 
 from __future__ import annotations

@@ -49,7 +49,7 @@ ALIASES: dict[str, str] = {
 class RowResult:
     line: int
     status: str  # OK | DUPLICATE | INVALID
-    fields: dict[str, str] = field(default_factory=dict)
+    fields: dict[str, str] = field(default_factory=lambda: dict[str, str]())
     reason: str = ""
 
 

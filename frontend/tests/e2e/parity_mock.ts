@@ -98,6 +98,8 @@ function canned(module: string, fn: string): unknown {
     case 'list_channels':
     case 'list_meetings':
     case 'list_events':
+    case 'list_threads':
+    case 'my_reminders':
     case 'comp_rule_list':
     case 'policy_list':
     case 'policy_my_pending':
