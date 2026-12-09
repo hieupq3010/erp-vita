@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { can } from '../../core/access'
 import { describeError } from '../../core/apiError'
+import NotesThread from '../../core/components/NotesThread.vue'
 import SeenChip from '../../core/components/SeenChip.vue'
 import { session } from '../../core/session'
 import BasePageHeader from '../../design-system/BasePageHeader.vue'
@@ -156,6 +157,7 @@ onMounted(() => void load())
         </div>
         <div v-if="canWrite && lead['status'] !== 'Converted'" class="bfield full"><div><button type="submit" class="bbtn primary" :disabled="busy">Lưu thay đổi</button></div></div>
       </form>
+      <NotesThread ref-doctype="Vita Lead" :ref-name="name" />
     </template>
 
     <BaseSlideOverDrawer :open="convertOpen" title="Chuyển thành khách hàng" @close="convertOpen = false">

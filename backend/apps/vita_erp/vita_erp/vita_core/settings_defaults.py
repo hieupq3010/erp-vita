@@ -19,6 +19,7 @@ DEFAULTS: dict[str, Any] = {
     "vita_default_warehouse": "",
     "vita_approval_sla_hours": 48,
     "vita_allow_ceo_post_approval": False,
+    "vita_crm_deal_grace_days": 30,
 }
 
 _EMPTY: tuple[Any, ...] = (None, "", [], {})

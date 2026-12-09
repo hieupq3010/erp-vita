@@ -44,6 +44,7 @@ def test_every_vita_doctype_is_mapped_or_core():
         "Vita Seen Record",
         "Vita User Pref",
         "Vita Menu Config",
+        "Vita Notification",
     }
     unmapped = set(_doctypes()) - set(DOCTYPE_MODULE) - core - set(CHILD_DOCTYPES)
     assert not unmapped, unmapped
@@ -72,7 +73,7 @@ SYSTEM_MANAGER_ONLY = {
     "Vita HRM Settings",
     # Dữ liệu lương/sổ quỹ/hóa đơn: chỉ đi qua service, không mở REST trực tiếp cho Employee.
     "Vita Comp Rule", "Vita Comp Run", "Vita Timesheet Month", "Vita Policy Ack",
-    "Vita Cashbook", "Vita Cash Entry", "Vita Warehouse Cash Shift",
+    "Vita Cashbook", "Vita Cash Entry", "Vita Warehouse Cash Shift", "Vita Cash Handover",
     "Vita E-Invoice", "Vita E-Invoice Log",
 }  # fmt: skip
 EMPLOYEE_ONLY_READ = {"read", "print", "export", "report"}
@@ -182,6 +183,7 @@ def test_settings_and_core_doctypes_stay_system_manager_only():
         "Vita Seen Record",
         "Vita User Pref",
         "Vita Menu Config",
+        "Vita Notification",
     }
     for name, d in _doctypes().items():
         if name in core or name in SYSTEM_MANAGER_ONLY:

@@ -11,6 +11,7 @@ import ApprovalActionBar from '../components/ApprovalActionBar.vue'
 import CellValue from '../components/CellValue.vue'
 import ChatterSidebar, { type ChatterEntry } from '../components/ChatterSidebar.vue'
 import DocumentDetailShell from '../components/DocumentDetailShell.vue'
+import NotesThread from '../components/NotesThread.vue'
 import LineItemsTable from '../components/LineItemsTable.vue'
 import PrintPreviewModal from '../components/PrintPreviewModal.vue'
 import StatusBadge from '../components/StatusBadge.vue'
@@ -22,9 +23,9 @@ import { session } from '../session'
 
 type Doc = Record<string, unknown>
 
-const props = defineProps<{ config: DocConfig }>()
+const props = defineProps<{ config: DocConfig; docName?: string; embedded?: boolean }>()
 const route = useRoute()
-const name = computed(() => String(route.params['name'] ?? ''))
+const name = computed(() => props.docName ?? String(route.params['name'] ?? ''))
 
 const doc = ref<Doc | null>(null)
 const approval = ref<Doc | null>(null)
@@ -191,6 +192,7 @@ async function exec(a: ActionDef): Promise<void> {
     :back-to="config.basePath"
     :back-label="config.title"
     :tabs="tabs"
+    :embedded="embedded"
   >
     <template #toolbar>
       <button v-if="canPrint" type="button" class="btn" data-testid="print-btn" @click="printing = true">In</button>
@@ -259,7 +261,10 @@ async function exec(a: ActionDef): Promise<void> {
         </tbody>
       </table>
     </template>
-    <template #side><ChatterSidebar :entries="timeline" /></template>
+    <template #side>
+      <NotesThread v-if="!config.isApproval" :ref-doctype="config.doctype" :ref-name="name" />
+      <ChatterSidebar :entries="timeline" />
+    </template>
   </DocumentDetailShell>
 
   <AppDialog v-if="confirming" title="Xác nhận thao tác" @close="confirming = null">

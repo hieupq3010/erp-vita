@@ -63,3 +63,17 @@ export const changePassword = (oldPassword: string, newPassword: string): Promis
 export const logoutOtherDevices = (): Promise<{ done: boolean }> => callMethod(`${S}logout_other_devices`)
 export const markSeen = (refDoctype: string, refName: string): Promise<{ seen: boolean }> => callMethod(`${S}mark_seen`, { ref_doctype: refDoctype, ref_name: refName })
 export const seenState = (refDoctype: string, refName: string): Promise<SeenState> => callRead<SeenState>(`${S}seen_state`, { ref_doctype: refDoctype, ref_name: refName })
+
+export interface NoteEntry {
+  name: string
+  author: string
+  content: string
+  at: string
+  mine: boolean
+}
+export const listNotes = (refDoctype: string, refName: string): Promise<{ items: NoteEntry[] }> =>
+  callRead(`${S}list_notes`, { ref_doctype: refDoctype, ref_name: refName })
+export const postNote = (refDoctype: string, refName: string, content: string): Promise<NoteEntry> =>
+  callMethod(`${S}post_note`, { ref_doctype: refDoctype, ref_name: refName, content })
+export const editNote = (name: string, content: string): Promise<NoteEntry> => callMethod(`${S}edit_note`, { name, content })
+export const deleteNote = (name: string): Promise<{ deleted: boolean }> => callMethod(`${S}delete_note`, { name })

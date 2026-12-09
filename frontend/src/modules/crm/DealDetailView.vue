@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { can } from '../../core/access'
 import { describeError } from '../../core/apiError'
+import NotesThread from '../../core/components/NotesThread.vue'
 import SeenChip from '../../core/components/SeenChip.vue'
 import { formatVnd } from '../../core/money'
 import { session } from '../../core/session'
@@ -115,6 +116,8 @@ onMounted(() => void load())
           </tbody>
         </table>
       </div>
+
+      <NotesThread ref-doctype="Vita Deal" :ref-name="name" />
 
       <template v-if="data.tenders.length > 0">
         <h3 class="blabel">Gói thầu liên quan</h3>

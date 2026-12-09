@@ -16,6 +16,7 @@ MAX_MENU_ITEMS = 80
 MIN_PASSWORD = 10
 ROUTE_RE = re.compile(r"^/vita/[a-z0-9][a-z0-9/_-]{0,80}$")
 APP_ID_RE = re.compile(r"^[a-z][a-z0-9_-]{0,30}$")
+MAX_NOTE = 2000
 PREF_KEYS = frozenset({"pinned_apps", "bio"})
 
 
@@ -127,3 +128,13 @@ def clean_profile(fields: Mapping[str, object]) -> dict[str, str]:
     if "bio" in fields:
         out["bio"] = " ".join(str(fields["bio"] or "").split())[:300]
     return out
+
+
+def clean_note(content: object) -> str:
+    """Ghi chú trao đổi: văn bản thuần 1..MAX_NOTE ký tự, bỏ thẻ HTML thô."""
+    text = re.sub(r"<[^>]*>", "", str(content or "")).strip()
+    if not text:
+        raise InvalidArgumentError("Nội dung trao đổi không được để trống")
+    if len(text) > MAX_NOTE:
+        raise InvalidArgumentError(f"Nội dung tối đa {MAX_NOTE} ký tự")
+    return text

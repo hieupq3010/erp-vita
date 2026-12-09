@@ -9,6 +9,8 @@ import frappe  # type: ignore[import-not-found]
 
 from vita_erp.vita_core.frappe_api import map_errors, module_guard
 
+from ..services import import_service as imp_svc
+from ..services import sla_service as sla_svc
 from ..services import workspace_service as svc
 
 M = "mod_crm"
@@ -104,3 +106,28 @@ def restore(kind: str, name: str) -> dict[str, Any]:
 @map_errors
 def purge(kind: str, name: str) -> dict[str, Any]:
     return svc.purge(kind, name)
+
+
+@frappe.whitelist(methods=["POST"])
+@module_guard(M)
+@map_errors
+def scan_overdue_deals(dry_run: Any = True) -> dict[str, Any]:
+    """Quét deal quá hạn SLA (mặc định chỉ liệt kê, không ghi)."""
+    flag = dry_run if isinstance(dry_run, bool) else str(dry_run).lower() not in ("0", "false", "")
+    return sla_svc.scan(flag)
+
+
+@frappe.whitelist(methods=["POST"])
+@module_guard(M)
+@map_errors
+def import_leads(rows: Any, dry_run: Any = True) -> dict[str, Any]:
+    """Nhập lead từ Bitrix/Odoo/CSV: dry-run mặc định, commit khi dry_run=0."""
+    flag = dry_run if isinstance(dry_run, bool) else str(dry_run).lower() not in ("0", "false", "")
+    return imp_svc.import_leads(_json(rows, []), flag)
+
+
+@frappe.whitelist(methods=["POST"])
+@module_guard(M)
+@map_errors
+def reopen_deal(name: str) -> dict[str, Any]:
+    return sla_svc.reopen(name)

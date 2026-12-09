@@ -400,3 +400,68 @@ def home_blocks() -> dict[str, Any]:
                        "count": len(exp), "route": "/vita/contracts", "items": [{"label": _s(r["title"]),
                        "sub": _s(r["end_date"])[:10], "route": f"/vita/contracts/{r['name']}"} for r in exp[:5]]})  # fmt: skip
     return {"blocks": blocks, "generated": today.isoformat()}
+
+
+NOTE_TYPE = "Comment"
+
+
+def _note_row(r: dict[str, Any]) -> dict[str, Any]:
+    return {"name": r["name"], "author": r.get("owner") or r.get("comment_email") or "", "content": r.get("content") or "",
+            "at": _s(r.get("creation")), "mine": (r.get("owner") or "") == frappe.session.user}  # fmt: skip
+
+
+@frappe.whitelist()
+@frappe_api.map_errors
+def list_notes(ref_doctype: str, ref_name: str) -> dict[str, Any]:
+    """Luồng trao đổi của một chứng từ (chỉ ghi chú người dùng, không gồm audit)."""
+    _check_ref(ref_doctype, ref_name)
+    rows = frappe.get_all("Comment", filters={"reference_doctype": ref_doctype, "reference_name": ref_name, "comment_type": NOTE_TYPE},
+                          fields=["name", "owner", "content", "creation"], order_by="creation asc", limit_page_length=200)  # fmt: skip
+    return {"items": [_note_row(r) for r in rows]}
+
+
+@frappe.whitelist(methods=["POST"])
+@frappe_api.map_errors
+def post_note(ref_doctype: str, ref_name: str, content: str) -> dict[str, Any]:
+    _check_ref(ref_doctype, ref_name)
+    text = shell_logic.clean_note(content)
+    doc = frappe.get_doc({"doctype": "Comment", "comment_type": NOTE_TYPE, "reference_doctype": ref_doctype,
+                          "reference_name": ref_name, "content": text}).insert(ignore_permissions=True)  # fmt: skip
+    return _note_row(
+        {
+            "name": doc.name,
+            "owner": frappe.session.user,
+            "content": text,
+            "creation": frappe.utils.now(),
+        }
+    )
+
+
+def _own_note(name: str) -> Any:
+    try:
+        doc = frappe.get_doc("Comment", name)
+    except frappe.DoesNotExistError as e:
+        raise InvalidArgumentError("Ghi chú không tồn tại") from e
+    if doc.comment_type != NOTE_TYPE:
+        raise InvalidArgumentError("Không phải ghi chú trao đổi")
+    if doc.owner != frappe.session.user:
+        raise PermissionDeniedError("Chỉ sửa/xoá ghi chú của chính mình")
+    _check_ref(doc.reference_doctype, doc.reference_name)
+    return doc
+
+
+@frappe.whitelist(methods=["POST"])
+@frappe_api.map_errors
+def edit_note(name: str, content: str) -> dict[str, Any]:
+    doc = _own_note(name)
+    text = shell_logic.clean_note(content)
+    frappe.db.set_value("Comment", name, "content", text)
+    return _note_row({"name": name, "owner": doc.owner, "content": text, "creation": doc.creation})
+
+
+@frappe.whitelist(methods=["POST"])
+@frappe_api.map_errors
+def delete_note(name: str) -> dict[str, Any]:
+    _own_note(name)
+    frappe.delete_doc("Comment", name, ignore_permissions=True)
+    return {"deleted": True}
