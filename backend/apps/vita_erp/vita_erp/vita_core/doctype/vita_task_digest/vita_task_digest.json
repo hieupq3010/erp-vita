@@ -1,0 +1,72 @@
+{
+	"doctype": "DocType",
+	"name": "Vita Task Digest",
+	"module": "Vita Core",
+	"modified": "2026-12-09 00:00:00.000000",
+	"engine": "InnoDB",
+	"track_changes": 1,
+	"issingle": 0,
+	"istable": 0,
+	"autoname": "hash",
+	"fields": [
+		{
+			"fieldname": "user",
+			"fieldtype": "Link",
+			"label": "User",
+			"options": "User"
+		},
+		{
+			"fieldname": "digest_date",
+			"fieldtype": "Date",
+			"label": "Digest Date"
+		},
+		{
+			"fieldname": "overdue",
+			"fieldtype": "Int",
+			"label": "Overdue"
+		},
+		{
+			"fieldname": "due_today",
+			"fieldtype": "Int",
+			"label": "Due Today"
+		},
+		{
+			"fieldname": "due_tomorrow",
+			"fieldtype": "Int",
+			"label": "Due Tomorrow"
+		},
+		{
+			"fieldname": "body",
+			"fieldtype": "Long Text",
+			"label": "Body"
+		},
+		{
+			"fieldname": "department",
+			"fieldtype": "Link",
+			"label": "Phòng ban",
+			"options": "Department"
+		},
+		{
+			"fieldname": "branch",
+			"fieldtype": "Link",
+			"label": "Chi nhánh",
+			"options": "Branch"
+		}
+	],
+	"permissions": [
+		{
+			"role": "System Manager",
+			"read": 1,
+			"write": 1,
+			"create": 1,
+			"delete": 1
+		},
+		{
+			"role": "Employee",
+			"read": 1,
+			"print": 1,
+			"export": 1,
+			"report": 1
+		}
+	]
+}

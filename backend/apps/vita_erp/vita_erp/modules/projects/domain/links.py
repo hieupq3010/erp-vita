@@ -8,7 +8,15 @@ from vita_erp.vita_core.errors import InvalidArgumentError
 
 # doctype được phép liên kết (khai báo tên, không nhập module). Chuỗi lạ bị từ chối.
 ALLOWED_LINK_DOCTYPES: frozenset[str] = frozenset(
-    {"Vita Deal", "Vita Lead", "Vita Contract", "Vita Tender", "Vita Meeting", "Vita Project"}
+    (
+        "Vita Deal",
+        "Vita Lead",
+        "Vita Contract",
+        "Vita Tender",
+        "Vita Tender Package",
+        "Vita Meeting",
+        "Vita Project",
+    )
 )
 
 

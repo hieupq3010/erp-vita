@@ -24,6 +24,13 @@ DOCTYPE_MODULE: dict[str, str] = {
     "Vita Tender": "mod_tender_moq",
     "Vita Tender Call Off": "mod_tender_moq",
     "Vita Purchase Pool": "mod_tender_moq",
+    "Vita Tender Annex": "mod_tender_moq",
+    "Vita Replenish Rule": "mod_tender_moq",
+    "Vita Pool Line": "mod_tender_moq",
+    "Vita Landed Cost Entry": "mod_tender_moq",
+    "Vita Recurring Task": "mod_projects",
+    "Vita Task Digest": "mod_projects",
+    "Vita Work Item Attachment": "mod_projects",
     # --- 12 module parity (Phiên #2) ---
     "Vita Calendar Event": "mod_collab",
     "Vita Chat Channel": "mod_collab",
