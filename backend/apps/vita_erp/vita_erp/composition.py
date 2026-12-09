@@ -10,6 +10,8 @@ from vita_erp.vita_core.contracts import (
     BusinessTripPort,
     Ports,
     StockReservationPort,
+    TenderLinkPort,
+    WorkItemPort,
 )
 
 
@@ -31,9 +33,23 @@ def _stock_reservation() -> StockReservationPort:
     return stock_reservation_port()
 
 
+def _tender_link() -> TenderLinkPort:
+    from vita_erp.composition_tender import tender_link_port
+
+    return tender_link_port()
+
+
+def _work_items() -> WorkItemPort:
+    from vita_erp.composition_tender import work_item_port
+
+    return work_item_port()
+
+
 def build_ports(requested: dict[str, bool]) -> Ports:
     ports = Ports(requested)
     ports.register_approval(_approval)
     ports.register_business_trip(_business_trip)
     ports.register_stock_reservation(_stock_reservation)
+    ports.register_tender_link(_tender_link)
+    ports.register_work_items(_work_items)
     return ports

@@ -75,3 +75,34 @@ def allocate(batches: list[Batch], req: Requirement, qty: Decimal) -> Allocation
         lots.append(Lot(b.batch_id, b.expiry, b.available, eligible=not reasons))
     res = reserve_fefo(lots, qty)
     return Allocation(res.allocations, res.shortage, rejected)
+
+
+@dataclass(frozen=True)
+class LotExplanation:
+    """Vì sao một lô được/không được giữ cho yêu cầu giao hàng (Lot Inspector)."""
+
+    batch_id: str
+    days_at_delivery: int
+    months_at_delivery: Decimal
+    life_ratio: Decimal
+    reasons: tuple[str, ...]
+    eligible: bool
+    allocated: Decimal
+
+
+def explain_batch(
+    batch: Batch, req: Requirement, allocated: Decimal = Decimal(0)
+) -> LotExplanation:
+    days = (batch.expiry - req.delivery_date).days
+    total = (batch.expiry - batch.manufacturing).days
+    ratio = Decimal(days) / Decimal(total) if total > 0 else Decimal(0)
+    reasons = evaluate_batch(batch, req)
+    return LotExplanation(
+        batch.batch_id,
+        days,
+        (Decimal(days) / DAYS_PER_MONTH).quantize(Decimal("0.1")),
+        ratio.quantize(Decimal("0.01")),
+        reasons,
+        not reasons,
+        allocated,
+    )

@@ -112,7 +112,7 @@ export const callOffConfig: DocConfig = {
   extraLinks: linksExcept('/vita/tender/call-offs'),
 }
 
-/** Rổ mua chung (Vita Purchase Pool): danh sách. Chi tiết dùng PoolDetailView riêng. */
+/** Rổ mua chung (Vita Purchase Pool): danh sách. Chi tiết dùng PoolBasketView. */
 export const poolConfig: DocConfig = {
   module: 'mod_tender_moq',
   slug: 'tender-pools',

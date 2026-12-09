@@ -77,6 +77,24 @@ CUSTOM_FIELDS: dict[str, list[dict[str, Any]]] = {
     ],
 }
 
+# G084: hạn giao + lô chỉ định trên dòng hàng đơn bán / phiếu giao (việc kho đọc lại hai trường này)
+_LINE_FIELDS: list[dict[str, Any]] = [
+    {
+        "fieldname": "vita_han_giao",
+        "label": "Hạn giao",
+        "fieldtype": "Date",
+        "insert_after": "item_code",
+    },
+    {
+        "fieldname": "vita_lo_chi_dinh",
+        "label": "Lô chỉ định",
+        "fieldtype": "Data",
+        "insert_after": "vita_han_giao",
+    },
+]
+CUSTOM_FIELDS["Sales Order Item"] = [dict(f) for f in _LINE_FIELDS]
+CUSTOM_FIELDS["Delivery Note Item"] = [dict(f) for f in _LINE_FIELDS]
+
 
 def ensure_custom_fields() -> None:
     from frappe.custom.doctype.custom_field.custom_field import (  # type: ignore[import-not-found]

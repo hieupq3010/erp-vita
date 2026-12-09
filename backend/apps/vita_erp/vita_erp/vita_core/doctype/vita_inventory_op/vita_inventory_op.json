@@ -14,7 +14,7 @@
    "label": "Op Type",
    "reqd": 1,
    "in_list_view": 1,
-   "options": "RECEIPT\nISSUE\nTRANSFER\nWAVE\nSTOCKTAKE\nJOB"
+   "options": "RECEIPT\nISSUE\nTRANSFER\nWAVE\nSTOCKTAKE\nJOB\nINBOUND\nTRIP\nHANDOVER"
   },
   {
    "fieldname": "status",

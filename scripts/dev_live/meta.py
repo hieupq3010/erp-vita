@@ -80,7 +80,7 @@ STANDARD: dict[str, dict[str, Any]] = {
         "fields": _fields(
             "item_code item_name item_group stock_uom is_stock_item:Check has_batch_no:Check "
             "has_expiry_date:Check create_new_batch:Check valuation_rate:Currency "
-            "standard_rate:Currency disabled:Check description brand"
+            "standard_rate:Currency disabled:Check description brand safety_stock:Float"
         )
         + [_f("uoms", "Table", "UOM Conversion Detail")],
     },

@@ -113,6 +113,36 @@
    "fieldtype": "Link",
    "label": "Chi nhánh",
    "options": "Branch"
+  },
+  {
+   "fieldname": "description",
+   "fieldtype": "Text",
+   "label": "Description"
+  },
+  {
+   "fieldname": "result_note",
+   "fieldtype": "Small Text",
+   "label": "Result"
+  },
+  {
+   "fieldname": "need_support",
+   "fieldtype": "Check",
+   "label": "Need Support"
+  },
+  {
+   "fieldname": "support_note",
+   "fieldtype": "Small Text",
+   "label": "Support Note"
+  },
+  {
+   "fieldname": "late_reason",
+   "fieldtype": "Small Text",
+   "label": "Late Reason"
+  },
+  {
+   "fieldname": "recurring_source",
+   "fieldtype": "Data",
+   "label": "Recurring Source"
   }
  ],
  "permissions": [

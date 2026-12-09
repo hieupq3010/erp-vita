@@ -6,6 +6,7 @@ Composition root gọi `set_stock_port(factory)` để nối module tồn kho th
 
 from __future__ import annotations
 
+import importlib
 from collections.abc import Callable
 from datetime import date
 from decimal import Decimal
@@ -83,7 +84,20 @@ class InMemoryStockPort:
         self._seen.add(idempotency_key)
 
 
-_stock_factory: Callable[[], StockPort] = NullStockPort
+DEFAULT_STOCK_FACTORY = "vita_erp.composition_inventory_ops:build_stock_port"
+
+
+def _default_stock_port() -> StockPort:
+    """Mặc định nạp adapter Frappe ở composition root bằng importlib."""
+    try:
+        mod, _, fn = DEFAULT_STOCK_FACTORY.partition(":")
+        port: StockPort = getattr(importlib.import_module(mod), fn)()
+        return port
+    except ImportError:
+        return NullStockPort()
+
+
+_stock_factory: Callable[[], StockPort] = _default_stock_port
 _remote_factory: Callable[[], RemoteShipPort] = NullRemoteShipPort
 
 

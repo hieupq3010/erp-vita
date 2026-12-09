@@ -1,13 +1,27 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import { can } from '../../core/access'
 import { describeError, isForbidden } from '../../core/apiError'
+import ForbiddenView from '../../core/ForbiddenView.vue'
 import { formatDate } from '../../core/format'
 import { formatVnd } from '../../core/money'
 import { session } from '../../core/session'
+import { runAction } from '../../core/useAsync'
+import BaseField from '../../design-system/BaseField.vue'
+import BaseKanbanBoard, { type KanbanColumn } from '../../design-system/BaseKanbanBoard.vue'
+import BasePageHeader from '../../design-system/BasePageHeader.vue'
+import BaseSlideOverDrawer from '../../design-system/BaseSlideOverDrawer.vue'
+import { toastError, toastOk } from '../../design-system/toast'
 import { loadBoard, moveTender } from './api'
-import { SLA_LABEL, canDrag, canDropOn, columnOfCard, defaultStatus, deadlineTone, needsResult, statusChoices } from './logic'
+import { SLA_LABEL, canDrag, canDropOn, defaultStatus, deadlineTone, needsResult, statusChoices } from './logic'
+import { createPackage } from './packageApi'
+import { emptyFields, fieldsPayload, validateFields } from './packageLogic'
 import type { Board, BoardKind, BoardQuery, ColumnKey, KetQua, SlaBucket, TenderCard } from './types'
+
+interface KCard extends TenderCard {
+  col: ColumnKey
+}
 
 const KINDS: readonly { key: BoardKind; label: string }[] = [
   { key: 'tat_ca', label: 'Tất cả' },
@@ -16,18 +30,25 @@ const KINDS: readonly { key: BoardKind; label: string }[] = [
   { key: 'cua_toi', label: 'Của tôi' },
 ]
 
+const router = useRouter()
 const query = reactive<BoardQuery>({ kind: 'dang_theo', search: '', hospital: '', sla: '', owner: '' })
 const board = ref<Board | null>(null)
 const loading = ref(true)
 const error = ref<string | null>(null)
 const forbidden = ref(false)
-const dragged = ref<TenderCard | null>(null)
-const pending = ref<{ card: TenderCard; column: ColumnKey } | null>(null)
+const pending = ref<{ card: KCard; column: ColumnKey } | null>(null)
 const ketQua = ref<KetQua>('thang')
 const trangThai = ref('')
+const creating = ref(false)
+const form = reactive(emptyFields())
+const formError = ref<string | null>(null)
+const busy = ref(false)
 
 const canWrite = computed(() => session.data !== null && can(session.data, 'mod_tender_kanban', 'write'))
+const canCreate = computed(() => session.data !== null && can(session.data, 'mod_tender_kanban', 'create'))
 const choices = computed(() => statusChoices(ketQua.value))
+const columns = computed<KanbanColumn[]>(() => (board.value?.columns ?? []).map((c) => ({ key: c.key, label: c.label })))
+const cards = computed<KCard[]>(() => (board.value?.columns ?? []).flatMap((c) => c.cards.map((card) => ({ ...card, col: c.key }))))
 
 async function load(): Promise<void> {
   loading.value = true
@@ -36,25 +57,20 @@ async function load(): Promise<void> {
     board.value = await loadBoard(query)
   } catch (e) {
     forbidden.value = isForbidden(e)
-    error.value = forbidden.value ? 'Bạn không có quyền xem kanban gói thầu.' : describeError(e, 'Thao tác thất bại, thử lại sau.')
+    error.value = forbidden.value ? 'Bạn không có quyền xem kanban gói thầu.' : describeError(e, 'Không tải được kanban gói thầu.')
   } finally {
     loading.value = false
   }
 }
 
-async function commit(card: TenderCard, column: ColumnKey, kq: KetQua | '', status: string): Promise<void> {
-  try {
-    await moveTender(card.name, column, kq, status)
-    await load()
-  } catch (e) {
-    error.value = describeError(e, 'Thao tác thất bại, thử lại sau.')
-  }
+async function commit(card: KCard, column: ColumnKey, kq: KetQua | '', status: string): Promise<void> {
+  const ok = await runAction(() => moveTender(card.name, column, kq, status), (m) => toastError(m), 'Không chuyển được gói thầu.')
+  if (ok) toastOk(`Đã chuyển "${card.tender_name}"`)
+  await load()
 }
 
-function drop(column: ColumnKey): void {
-  const card = dragged.value
-  dragged.value = null
-  if (!card || !canDropOn(card, column, canWrite.value)) return
+function onMove(card: KCard, to: string): void {
+  const column = to as ColumnKey
   if (needsResult(column)) {
     ketQua.value = 'thang'
     trangThai.value = defaultStatus('thang')
@@ -64,118 +80,131 @@ function drop(column: ColumnKey): void {
   void commit(card, column, '', '')
 }
 
-function pickMove(card: TenderCard, e: Event): void {
-  const col = (e.target as HTMLSelectElement).value as ColumnKey | ''
-  if (col === '') return
-  dragged.value = card
-  drop(col)
-}
-
 function confirmResult(): void {
   const p = pending.value
   pending.value = null
   if (p) void commit(p.card, p.column, ketQua.value, trangThai.value)
 }
 
-function onKetQua(): void {
-  trangThai.value = defaultStatus(ketQua.value)
+function openCreate(): void {
+  Object.assign(form, emptyFields())
+  formError.value = null
+  creating.value = true
+}
+
+async function submitCreate(): Promise<void> {
+  formError.value = validateFields(form)
+  if (formError.value !== null) return
+  busy.value = true
+  let name = ''
+  const ok = await runAction(
+    async () => {
+      const r = await createPackage({ ...emptyFields(), ...fieldsPayload(form) })
+      name = r.name
+    },
+    (m) => (formError.value = m),
+    'Không tạo được gói thầu.',
+  )
+  busy.value = false
+  if (ok) {
+    creating.value = false
+    toastOk('Đã tạo gói thầu')
+    void router.push(`/vita/tender/kanban/${name}`)
+  }
 }
 
 onMounted(() => void load())
 </script>
 
 <template>
-  <section class="kanban" aria-labelledby="tk-h">
-    <header class="page-head">
-      <h1 id="tk-h">Kanban gói thầu</h1>
-    </header>
+  <ForbiddenView v-if="forbidden" />
+  <div v-else class="bpage wide" data-testid="tender-kanban">
+    <BasePageHeader eyebrow="Thầu" title="Kanban gói thầu" subtitle="Kéo thẻ sang cột khác để đổi giai đoạn; thay đổi được lưu ngay vào hệ thống">
+      <template #actions><button v-if="canCreate" type="button" class="bbtn primary" @click="openCreate">Tạo gói thầu</button></template>
+    </BasePageHeader>
 
-    <form class="filters" @submit.prevent="load">
-      <div class="seg" role="group" aria-label="Bộ lọc nhanh">
-        <button v-for="k in KINDS" :key="k.key" type="button" class="chip" :aria-pressed="query.kind === k.key" @click="((query.kind = k.key), load())">{{ k.label }}</button>
+    <form class="bfilter" @submit.prevent="load">
+      <div class="bchips" role="group" aria-label="Bộ lọc nhanh">
+        <button v-for="k in KINDS" :key="k.key" type="button" class="bchip" :aria-pressed="query.kind === k.key" @click="((query.kind = k.key), load())">{{ k.label }}</button>
       </div>
-      <label><span class="hint">Tìm kiếm</span><input v-model="query.search" type="search" /></label>
-      <label><span class="hint">Bệnh viện</span><input v-model="query.hospital" type="text" /></label>
-      <label><span class="hint">Phụ trách</span><input v-model="query.owner" type="text" /></label>
-      <label>
-        <span class="hint">SLA hạn đóng thầu</span>
-        <select v-model="query.sla" @change="load">
-          <option value="">Tất cả</option>
-          <option v-for="(label, k) in SLA_LABEL" :key="k" :value="k as SlaBucket">{{ label }}</option>
-        </select>
-      </label>
-      <button type="submit" class="btn">Lọc</button>
+      <input v-model="query.search" type="search" placeholder="Tìm gói thầu" aria-label="Tìm kiếm" />
+      <input v-model="query.hospital" type="text" placeholder="Bệnh viện" aria-label="Bệnh viện" />
+      <input v-model="query.owner" type="text" placeholder="Phụ trách" aria-label="Phụ trách" />
+      <select v-model="query.sla" aria-label="SLA hạn đóng thầu" @change="load">
+        <option value="">Mọi hạn đóng thầu</option>
+        <option v-for="(label, k) in SLA_LABEL" :key="k" :value="k as SlaBucket">{{ label }}</option>
+      </select>
+      <button type="submit" class="bbtn">Lọc</button>
     </form>
 
-    <p v-if="error" class="state error" role="alert">{{ error }}</p>
-    <div v-if="loading" class="skeleton" role="status" aria-label="Đang tải…"><i /><i /><i /></div>
+    <p v-if="error" class="bnote error" role="alert">{{ error }} <button type="button" class="bbtn" @click="load">Thử lại</button></p>
+    <p v-if="loading" class="bnote" aria-busy="true">Đang tải…</p>
+    <BaseKanbanBoard
+      v-else-if="board"
+      :columns="columns"
+      :cards="cards"
+      :card-key="(c: KCard) => c.name"
+      :column-of="(c: KCard) => c.col"
+      :can-drag="(c: KCard) => canDrag(c, canWrite)"
+      :can-drop="(c: KCard, to: string) => canDropOn(c, to as ColumnKey, canWrite)"
+      label="Gói thầu theo giai đoạn"
+      empty-text="Không có gói thầu"
+      @move="onMove"
+      @open="(c: KCard) => router.push(`/vita/tender/kanban/${c.name}`)"
+    >
+      <template #card="{ card }">
+        <strong>{{ card.tender_name }}</strong>
+        <span class="meta">{{ card.customer }}<template v-if="card.notice_no"> - {{ card.notice_no }}</template></span>
+        <span v-if="card.deadline.kind !== 'none' && card.deadline.kind !== 'hidden'" class="deadline" :data-tone="deadlineTone(card.deadline.kind)">
+          {{ card.deadline.text }}<span v-if="card.bid_close" class="visually-hidden"> (hạn đóng {{ formatDate(card.bid_close) }})</span>
+        </span>
+        <span v-if="card.bid_value !== null" class="meta">{{ formatVnd(card.bid_value) }}</span>
+        <span v-else-if="card.restricted" class="meta">Chỉ xem rút gọn</span>
+      </template>
+    </BaseKanbanBoard>
 
-    <div v-else-if="board" class="lanes" data-testid="tender-board">
-      <section v-for="col in board.columns" :key="col.key" class="lane" :data-color="col.color" :aria-label="col.label" @dragover.prevent @drop="drop(col.key)">
-        <header class="lane-head">
-          <h2>{{ col.label }}</h2>
-          <span class="hint">{{ col.cards.length }}</span>
-        </header>
-        <article v-for="c in col.cards" :key="c.name" class="card" :draggable="canDrag(c, canWrite)" @dragstart="dragged = c">
-          <strong>{{ c.tender_name }}</strong>
-          <span class="hint">{{ c.customer }}<template v-if="c.notice_no"> · {{ c.notice_no }}</template></span>
-          <span v-if="c.deadline.kind !== 'none' && c.deadline.kind !== 'hidden'" class="deadline" :data-tone="deadlineTone(c.deadline.kind)">
-            {{ c.deadline.text }}<span v-if="c.bid_close" class="sr-only"> (hạn đóng {{ formatDate(c.bid_close) }})</span>
-          </span>
-          <span v-if="c.bid_value !== null" class="hint">{{ formatVnd(c.bid_value) }}</span>
-          <span v-else-if="c.restricted" class="hint">Chỉ xem rút gọn</span>
-          <label v-if="canDrag(c, canWrite)" class="move">
-            <span class="sr-only">Chuyển {{ c.tender_name }} tới cột</span>
-            <select @change="pickMove(c, $event)">
-              <option value="">Chuyển tới…</option>
-              <template v-for="t in board.columns" :key="t.key">
-                <option v-if="canDropOn(c, t.key, canWrite) && t.key !== columnOfCard(c)" :value="t.key">{{ t.label }}</option>
-              </template>
-            </select>
-          </label>
-        </article>
-      </section>
-    </div>
-
-    <div v-if="pending" class="dialog" role="dialog" aria-modal="true" aria-labelledby="kq-h">
-      <form class="panel" @submit.prevent="confirmResult">
-        <h2 id="kq-h">Kết quả gói thầu</h2>
-        <fieldset>
-          <legend class="hint">Kết quả</legend>
-          <label><input v-model="ketQua" type="radio" value="thang" @change="onKetQua" /> Thắng</label>
-          <label><input v-model="ketQua" type="radio" value="thua" @change="onKetQua" /> Thua</label>
+    <BaseSlideOverDrawer :open="pending !== null" title="Kết quả gói thầu" @close="pending = null">
+      <form class="bform" @submit.prevent="confirmResult">
+        <fieldset class="full">
+          <legend class="meta">Kết quả</legend>
+          <label class="bcheck"><input v-model="ketQua" type="radio" value="thang" @change="trangThai = defaultStatus('thang')" /> Thắng thầu</label>
+          <label class="bcheck"><input v-model="ketQua" type="radio" value="thua" @change="trangThai = defaultStatus('thua')" /> Không trúng thầu</label>
         </fieldset>
-        <label>
-          <span class="hint">Trạng thái</span>
-          <select v-model="trangThai">
-            <option v-for="s in choices" :key="s" :value="s">{{ s }}</option>
-          </select>
-        </label>
-        <div class="form-actions">
-          <button type="button" class="btn" @click="pending = null">Hủy</button>
-          <button type="submit" class="btn primary">Xác nhận</button>
-        </div>
+        <BaseField label="Trạng thái" full>
+          <select v-model="trangThai"><option v-for="s in choices" :key="s" :value="s">{{ s }}</option></select>
+        </BaseField>
       </form>
-    </div>
-  </section>
+      <template #footer>
+        <button type="button" class="bbtn" @click="pending = null">Hủy</button>
+        <button type="button" class="bbtn primary" @click="confirmResult">Xác nhận</button>
+      </template>
+    </BaseSlideOverDrawer>
+
+    <BaseSlideOverDrawer :open="creating" title="Tạo gói thầu" @close="creating = false">
+      <form class="bform" novalidate @submit.prevent="submitCreate">
+        <BaseField label="Tên gói thầu *" full><input v-model="form.tender_name" autocomplete="off" /></BaseField>
+        <BaseField label="Đơn vị mời thầu (bệnh viện) *" full><input v-model="form.customer" autocomplete="off" /></BaseField>
+        <BaseField label="Số thông báo mời thầu"><input v-model="form.notice_no" autocomplete="off" /></BaseField>
+        <BaseField label="Hạn đóng thầu"><input v-model="form.bid_close" type="date" /></BaseField>
+        <BaseField label="Giá trị gói thầu (đồng)"><input v-model="form.bid_value" inputmode="numeric" autocomplete="off" /></BaseField>
+        <BaseField label="Bảo lãnh dự thầu (đồng)"><input v-model="form.guarantee_amount" inputmode="numeric" autocomplete="off" /></BaseField>
+        <BaseField label="Ngân hàng bảo lãnh" full><input v-model="form.guarantee_bank" autocomplete="off" /></BaseField>
+        <p v-if="formError" class="bnote error full" role="alert">{{ formError }}</p>
+      </form>
+      <template #footer>
+        <button type="button" class="bbtn" @click="creating = false">Hủy</button>
+        <button type="button" class="bbtn primary" :disabled="busy" @click="submitCreate">Tạo gói thầu</button>
+      </template>
+    </BaseSlideOverDrawer>
+  </div>
 </template>
 
 <style scoped>
-.filters { display: flex; flex-wrap: wrap; gap: var(--space-12); align-items: flex-end; margin-bottom: var(--space-12); }
-.seg { display: inline-flex; gap: var(--space-4); }
-.lanes { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(240px, 1fr); gap: var(--space-12); overflow-x: auto; padding-bottom: var(--space-8); }
-.lane { background: var(--color-surface-muted); border-radius: var(--radius-card); padding: var(--space-8); display: flex; flex-direction: column; gap: var(--space-8); min-height: 160px; }
-.lane-head { display: flex; justify-content: space-between; align-items: baseline; }
-.lane-head h2 { font-size: var(--font-size-13); font-weight: var(--font-weight-bold); margin: 0; }
-.card { background: var(--color-surface-page); border: 1px solid var(--color-border-subtle); border-radius: var(--radius-card); padding: var(--space-8); display: flex; flex-direction: column; gap: var(--space-4); }
-.card[draggable='true'] { cursor: grab; }
+.wide { max-width: none; }
+.meta { color: var(--color-text-muted); font-size: var(--font-size-12); }
+.full { grid-column: 1 / -1; }
 .deadline[data-tone='late'] { color: var(--color-semantic-danger-text); }
-.deadline[data-tone='warn'] { color: var(--color-semantic-warning); }
+.deadline[data-tone='warn'] { color: var(--color-text-strong); font-weight: var(--font-weight-bold); }
 .deadline[data-tone='ok'] { color: var(--color-semantic-success-text); }
-.dialog { position: fixed; inset: 0; background: var(--color-overlay-modal-backdrop); display: grid; place-items: center; z-index: 10; }
-.dialog .panel { display: flex; flex-direction: column; gap: var(--space-12); min-width: 280px; }
-.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-@media (max-width: 768px) {
-  .lanes { grid-auto-flow: row; grid-auto-columns: auto; }
-}
+fieldset { border: 0; padding: 0; margin: 0; }
 </style>
