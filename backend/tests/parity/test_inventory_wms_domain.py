@@ -26,10 +26,13 @@ def test_group_by_stage_orders_pending_first_and_filters() -> None:
         _c("5", Stage.IN_DELIVERY, "B"),
     ]
     g = wms.group_by_stage(jobs)
-    assert list(g)[0] == Stage.PENDING_SEND.value
+    assert next(iter(g)) == Stage.PENDING_SEND.value
     assert [c.name for c in g["Cần soạn"]] == ["1"]
     assert "3" not in [c.name for col in g.values() for c in col]
-    assert [c.name for col in wms.group_by_stage(jobs, owner="B").values() for c in col] == ["2", "5"]
+    assert [c.name for col in wms.group_by_stage(jobs, owner="B").values() for c in col] == [
+        "2",
+        "5",
+    ]
     only = wms.group_by_stage(jobs, ship_method="GHN")
     assert [c.name for col in only.values() for c in col] == ["2"]
 

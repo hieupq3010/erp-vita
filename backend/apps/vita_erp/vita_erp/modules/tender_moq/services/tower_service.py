@@ -160,7 +160,9 @@ def contract_detail(tender: str) -> dict[str, Any]:
     }  # fmt: skip
 
 
-def _annex(won: Decimal, amended: Decimal, tol: Decimal, called: Decimal, delta: Decimal) -> Decimal:
+def _annex(
+    won: Decimal, amended: Decimal, tol: Decimal, called: Decimal, delta: Decimal
+) -> Decimal:
     try:
         return apply_annex(won, amended, tol, called, delta)
     except ValueError as e:
@@ -532,11 +534,10 @@ def _allocate(pool: str, amount: Any, method: str) -> tuple[Decimal, list[Any], 
         raise InvalidArgumentError("Rổ chưa có dòng nào để phân bổ.")
     cl = [CostLine(to_dec(r.fob_value), to_dec(r.weight_kg), to_dec(r.volume_cbm)) for r in lines]
     try:
-        parts = allocate_shared_cost(
+        # VND: làm tròn nguyên, phần dư theo Largest Remainder
+        parts = allocate_shared_cost(amt, cl, method, places=0)
     except ValueError as e:
         raise InvalidArgumentError(f"Không phân bổ được: {e}") from e
-        amt, cl, method, places=0
-    )  # VND: làm tròn nguyên, phần dư theo Largest Remainder
     assert_invariant(sum(parts, Decimal(0)) == amt, "landed_cost.sum_equals_total")
     return amt, lines, parts
 

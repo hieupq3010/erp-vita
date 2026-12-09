@@ -4,7 +4,6 @@ from datetime import date
 from decimal import Decimal
 
 import pytest
-
 from vita_erp.modules.tender_kanban.domain import kanban as kb
 from vita_erp.modules.tender_kanban.domain import package as pk
 from vita_erp.modules.tender_moq.domain import tower as tw
