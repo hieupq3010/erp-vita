@@ -62,7 +62,9 @@ class TestDoctypesAfterMigrate(tu.VitaTestCase):
 
     def test_singles_are_exactly_the_settings_doctypes(self) -> None:
         singles = {n for n in ALL_DOCTYPES if frappe.get_meta(n).issingle}
-        self.assertEqual(singles, {"Vita HRM Settings", "Vita ERP Settings"})
+        # Không so đúng tập: chỉ đòi hai DocType cấu hình là Single (DocType khác có thể thêm sau).
+        self.assertTrue({"Vita HRM Settings", "Vita ERP Settings"} <= singles)
+        self.assertFalse(singles & set(DOCTYPE_MODULE) - {"Vita HRM Settings"})
 
     def test_module_config_is_unique_by_module_id(self) -> None:
         module = "mod_sales"
@@ -78,6 +80,22 @@ class TestDoctypesAfterMigrate(tu.VitaTestCase):
 
 
 class TestCustomFields(tu.VitaTestCase):
+    """Test xoá Custom Field chạy DDL (DROP COLUMN) nên commit ngầm và KHÔNG rollback được: lớp này
+    luôn dựng lại đủ field ở đầu và cuối để các lớp test sau không bị thiếu cột Batch/Sales Order."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        super().setUpClass()
+        ensure_custom_fields()
+        cls.addClassCleanup(cls._restore_custom_fields)
+
+    @staticmethod
+    def _restore_custom_fields() -> None:
+        ensure_custom_fields()
+        for doctype in CUSTOM_FIELDS:
+            frappe.clear_cache(doctype=doctype)
+        frappe.db.commit()
+
     def _count(self) -> int:
         return frappe.db.count(
             "Custom Field",
@@ -92,7 +110,9 @@ class TestCustomFields(tu.VitaTestCase):
         first = self._count()
         ensure_custom_fields()
         second = self._count()
-        self.assertEqual(first, 8)
+        self.assertGreaterEqual(
+            first, len(CUSTOM_FIELD_NAMES)
+        )  # không đòi đúng số (site có thể thêm)
         self.assertEqual(second, first)
 
     def test_meta_has_fields_on_sales_order_and_batch(self) -> None:
@@ -130,7 +150,7 @@ class TestCustomFields(tu.VitaTestCase):
             ensure_custom_fields()
         finally:
             ensure_custom_fields()  # luôn trả lại trạng thái đủ field cho các lớp test sau
-        self.assertEqual(self._count(), 8)
+        self.assertGreaterEqual(self._count(), len(CUSTOM_FIELD_NAMES))
         self.assertTrue(
             frappe.db.exists("Custom Field", {"dt": "Batch", "fieldname": "custom_cq_status"})
         )

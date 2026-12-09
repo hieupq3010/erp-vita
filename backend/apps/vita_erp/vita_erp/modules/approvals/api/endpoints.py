@@ -1,51 +1,46 @@
-"""API duyệt: controller mỏng, quyết định ở domain/services."""
+"""API duyệt: controller mỏng, quyết định ở domain/services.
+
+Người gọi KHÔNG điều khiển nội dung phiếu: số tiền, cấp duyệt, SLA, chế độ đều lấy từ chứng từ và
+cấu
+hình (xem `approval_service.submit_for_ref`). Tham số thừa FE gửi lên (amount, levels, sla_hours,
+mode) bị Frappe bỏ qua vì không có trong chữ ký.
+"""
 
 from __future__ import annotations
 
-import json
-from decimal import Decimal
+from datetime import date
 from typing import Any
 
 import frappe  # type: ignore[import-not-found]
 
-from vita_erp.vita_core.frappe_api import check, module_guard
+from vita_erp.vita_core.frappe_api import check, map_errors, module_guard
 
+from ..domain import ticket_types as tt
 from ..services import approval_service as svc
+from ..services import trip_service
 
 MOD = "mod_approvals"
 
 
-def _levels(levels: Any) -> list[Any]:
-    return json.loads(levels) if isinstance(levels, str) else list(levels)
-
-
 @frappe.whitelist()
 @module_guard(MOD)
-def submit_for_approval(
-    ref_doctype: str,
-    ref_name: str,
-    amount: str,
-    levels: Any,
-    sla_hours: int = 48,
-    mode: str | None = None,
-) -> dict[str, Any]:
-    """`levels`: [["Direct Manager"], {"approvers": ["A", "B"], "quorum": 2}, ...] (quorum tuỳ chọn,
-    mặc định 1). `mode`: SEQUENTIAL (mặc định) hoặc PARALLEL."""
+@map_errors
+def submit_for_approval(ref_doctype: str, ref_name: str) -> dict[str, Any]:
+    """Gửi duyệt chứng từ có sẵn: `ref_doctype` thuộc danh sách cho phép (Vita Purchase Request,
+    Vita
+    Sales Quotation, Vita Leave Request, BUSINESS_TRIP), người gọi là chủ chứng từ (hoặc có quyền
+    `submit` của module đó), chứng từ chưa có phiếu mở (409 ERR_DUPLICATE_APPROVAL)."""
     check(MOD, "create")
-    name = svc.submit(
-        ref_doctype,
-        ref_name,
-        Decimal(str(amount)),
-        frappe.session.user,
-        _levels(levels),
-        int(sla_hours),
-        mode,
-    )
+    if ref_doctype == tt.BUSINESS_TRIP:
+        name = trip_service.submit_trip_from_ref(ref_name, frappe.session.user)
+    else:
+        name = svc.submit_for_ref(ref_doctype, ref_name, frappe.session.user)
     return {"name": name}
 
 
 @frappe.whitelist()
 @module_guard(MOD)
+@map_errors
 def approve(name: str) -> dict[str, Any]:
     check(MOD, "approve")
     return svc.act(name, frappe.session.user, True)
@@ -53,6 +48,7 @@ def approve(name: str) -> dict[str, Any]:
 
 @frappe.whitelist()
 @module_guard(MOD)
+@map_errors
 def reject(name: str) -> dict[str, Any]:
     check(MOD, "approve")
     return svc.act(name, frappe.session.user, False)
@@ -60,6 +56,7 @@ def reject(name: str) -> dict[str, Any]:
 
 @frappe.whitelist()
 @module_guard(MOD)
+@map_errors
 def my_queue() -> dict[str, Any]:
     check(MOD, "read")
     return {"items": svc.queue_for(frappe.session.user)}
@@ -67,6 +64,7 @@ def my_queue() -> dict[str, Any]:
 
 @frappe.whitelist()
 @module_guard(MOD)
+@map_errors
 def create_delegation(
     delegate: str, valid_from: str, valid_to: str, reason: str = ""
 ) -> dict[str, Any]:
@@ -77,23 +75,11 @@ def create_delegation(
 
 @frappe.whitelist()
 @module_guard(MOD)
-def submit_business_trip(trip_from: str, trip_to: str, levels: Any = None) -> dict[str, Any]:
-    """Tạo phiếu công tác BUSINESS_TRIP cho chính người gọi; cấp duyệt mặc định theo cấu hình."""
-    from datetime import date
-
-    from vita_erp.vita_core.frappe_api import get_setting
-    from vita_erp.vita_core.settings_defaults import as_levels
-
-    from ..services import trip_service
-
+@map_errors
+def submit_business_trip(trip_from: str, trip_to: str) -> dict[str, Any]:
+    """Tạo phiếu công tác BUSINESS_TRIP cho chính người gọi; cấp duyệt và SLA theo cấu hình."""
     check(MOD, "create")
-    chosen = (
-        _levels(levels)
-        if levels
-        else as_levels(get_setting("vita_default_approval_levels"), "vita_default_approval_levels")
-    )
-    sla = int(get_setting("vita_approval_sla_hours"))
-    name = trip_service.submit_business_trip(
-        frappe.session.user, date.fromisoformat(trip_from), date.fromisoformat(trip_to), chosen, sla
+    name = trip_service.submit_own_trip(
+        frappe.session.user, date.fromisoformat(trip_from), date.fromisoformat(trip_to)
     )
     return {"name": name}

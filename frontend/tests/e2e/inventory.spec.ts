@@ -87,7 +87,7 @@ test('RBAC: vị trí chỉ đọc thấy danh sách nhưng không có nút gi�
 })
 
 test('tắt module kho: menu ẩn, route bị chặn ERR_MODULE_DISABLED, kéo theo retail và tender', async ({ page }) => {
-  await seed(page, { modules: { mod_inventory: false, mod_retail: true, mod_tender_moq: true } , path: '/'})
+  await seed(page, { modules: { mod_inventory: false, mod_retail: true, mod_tender_moq: true } , path: '/vita/'})
   await expect(page.locator('[data-nav="inventory"]')).toHaveCount(0)
   await expect(page.locator('[data-nav="retail"]')).toHaveCount(0)
   for (const path of ['/vita/inventory', '/vita/inventory/batches', '/vita/retail', '/vita/tender']) {

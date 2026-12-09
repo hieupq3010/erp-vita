@@ -9,6 +9,7 @@ from typing import Any
 import frappe  # type: ignore[import-not-found]
 
 from vita_erp.vita_core import rbac
+from vita_erp.vita_core.errors import NotFoundError
 from vita_erp.vita_core.frappe_api import check
 from vita_erp.vita_core.invariants import assert_invariant
 
@@ -25,10 +26,14 @@ def _record(doc: Any) -> rbac.Record:
 
 
 def _lock_tender(name: str) -> Any:
-    """Khoá hàng, rồi mới đọc doc (tránh đọc called_qty cũ khi 2 đơn song song)."""
-    if not frappe.db.sql(f"select name from `tab{TENDER}` where name=%s for update", (name,)):  # noqa: S608
-        raise ValueError(f"tender {name} not found")
-    return frappe.get_doc(TENDER, name)
+    """Đọc doc bằng `get_doc(for_update=True)`: một câu SELECT ... FOR UPDATE (đọc hiện tại) vừa
+    khoá
+    vừa trả giá trị mới nhất. Khoá bằng câu riêng rồi `get_doc` thường là SAI: ảnh chụp REPEATABLE
+    READ mở từ trước có thể trả called_qty cũ và hai đơn song song cùng lọt qua hạn mức."""
+    try:
+        return frappe.get_doc(TENDER, name, for_update=True)
+    except frappe.DoesNotExistError as e:
+        raise NotFoundError(f"tender {name} not found") from e
 
 
 def _quota(t: Any, qty: Decimal) -> QuotaResult:
@@ -93,8 +98,10 @@ def create_call_off(tender: str, qty: Any, delivery_date: Any) -> dict[str, Any]
 
 
 def cancel_call_off(name: str) -> dict[str, Any]:
-    co = frappe.get_doc(CALL_OFF, name)
-    check(MODULE, "cancel", _record(co))
+    check(MODULE, "cancel", _record(frappe.get_doc(CALL_OFF, name)))
+    # Khoá đơn gọi hàng rồi KIỂM LẠI trạng thái trên bản vừa khoá (huỷ đồng thời: lần hai thấy
+    # Cancelled và dừng, không trả hạn mức hai lần). Thứ tự khoá cố định: đơn gọi hàng -> thầu.
+    co = frappe.get_doc(CALL_OFF, name, for_update=True)
     if not can_cancel_call_off(co.status):
         raise ValueError(f"call-off is {co.status}")
     t = _lock_tender(co.tender)

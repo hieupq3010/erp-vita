@@ -101,7 +101,7 @@ describe('guard route', () => {
     )
   })
   it('điều hướng và chữ hiển thị', () => {
-    expect(forbiddenLocation(ERR_MODULE_DISABLED, '/vita/sales')).toEqual({ path: '/forbidden', query: { code: ERR_MODULE_DISABLED, from: '/vita/sales' } })
+    expect(forbiddenLocation(ERR_MODULE_DISABLED, '/vita/sales')).toEqual({ path: '/vita/forbidden', query: { code: ERR_MODULE_DISABLED, from: '/vita/sales' } })
     expect(forbiddenText(ERR_MODULE_DISABLED)).toContain('tắt')
     expect(forbiddenText('')).toContain('quyền')
   })

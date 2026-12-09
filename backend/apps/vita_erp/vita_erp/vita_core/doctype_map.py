@@ -26,6 +26,13 @@ DOCTYPE_MODULE: dict[str, str] = {
     "Vita Purchase Pool": "mod_tender_moq",
 }
 
+# DocType Single (không có hàng riêng để đọc owner/department/branch từ DB).
+SINGLE_DOCTYPES: frozenset[str] = frozenset({"Vita HRM Settings"})
+
+# Trạng thái phiếu duyệt còn mở (khớp approvals.domain.serialization.OPEN_STATUSES; chuỗi thuần để
+# vita_core kiểm "phiếu duyệt của chứng từ" mà không import module).
+APPROVAL_OPEN_STATUSES: tuple[str, ...] = ("PENDING", "PENDING_CEO_T5")
+
 # DocType phiếu duyệt: cột `pending_approvers` phục vụ phạm vi APPROVER_QUEUE (chuỗi thuần).
 APPROVAL_REQUEST_DOCTYPE = "Vita Approval Request"
 

@@ -31,7 +31,7 @@ type CallResult = { ok: true; value: Record<string, unknown> } | { ok: false; co
 
 /** Khởi tạo DB giả sạch: người dùng + module bật, rồi mở trang `path`. */
 export async function seed(page: Page, opts: { user?: string; modules?: Record<string, boolean>; path?: string } = {}): Promise<void> {
-  await page.goto('/')
+  await page.goto('/vita/')
   await page.evaluate(
     ([modules, user]) => {
       localStorage.clear()
@@ -40,7 +40,7 @@ export async function seed(page: Page, opts: { user?: string; modules?: Record<s
     },
     [opts.modules ?? ALL_MODULES, opts.user ?? 'demo@vita'] as const,
   )
-  await page.goto(opts.path ?? '/')
+  await page.goto(opts.path ?? '/vita/')
 }
 
 /** Đổi người dùng giả lập rồi mở `path` (DB giữ nguyên). */

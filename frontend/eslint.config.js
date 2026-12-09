@@ -31,8 +31,8 @@ export default tseslint.config(
     },
   },
   {
-    // router là composition root: được import trực tiếp view của module
-    files: ['src/router.ts', 'tests/**'],
+    // router/routes là composition root: được import trực tiếp view của module
+    files: ['src/router.ts', 'src/routes.ts', 'tests/**'],
     rules: { 'no-restricted-imports': 'off' },
   },
 )

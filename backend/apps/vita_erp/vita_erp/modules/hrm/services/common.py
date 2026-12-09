@@ -9,6 +9,7 @@ import frappe  # type: ignore[import-not-found]
 
 from vita_erp.vita_core import rbac
 from vita_erp.vita_core.errors import PermissionDeniedError
+from vita_erp.vita_core.frappe_api import active_employee
 
 MODULE = "mod_hrm"
 _EMP_FIELDS = [
@@ -23,9 +24,7 @@ _EMP_FIELDS = [
 
 
 def current_employee() -> Any:
-    emp = frappe.db.get_value(
-        "Employee", {"user_id": frappe.session.user}, _EMP_FIELDS, as_dict=True
-    )
+    emp = active_employee(frappe.session.user, _EMP_FIELDS)  # chỉ Employee Active, chưa nghỉ việc
     if not emp:
         frappe.local.response["http_status_code"] = 403
         raise PermissionDeniedError("no employee linked to user")

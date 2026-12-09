@@ -1,5 +1,5 @@
 from frappe.model.document import Document
 
 
-class VitaErpSettings(Document):
+class VitaERPSettings(Document):
     pass

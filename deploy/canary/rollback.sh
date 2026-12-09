@@ -37,5 +37,7 @@ else
   echo "Giữ nguyên DB. Muốn khôi phục DB: đặt RESTORE_DB=yes."
 fi
 
+# Đã về bản trước: lần rollout dở dang (nếu có) coi như đã đóng.
+run_remote "cd '$DEPLOY_PATH' && rm -f .rollout_in_progress"
 echo "== Rollback xong =="
 exit 0

@@ -1,20 +1,55 @@
 {
- "doctype": "DocType",
- "name": "Vita ERP Settings",
- "module": "Vita Core",
- "engine": "InnoDB",
- "track_changes": 1,
- "issingle": 1,
- "is_submittable": 0,
- "fields": [
-  {"fieldname": "vita_default_approval_levels", "fieldtype": "Small Text", "label": "Default Approval Levels (JSON list)", "default": "[\"Direct Manager\", \"Director\"]"},
-  {"fieldname": "vita_leave_chain", "fieldtype": "Small Text", "label": "Leave Approval Chain (JSON list)", "default": "[\"Direct Manager\", \"HR Manager\"]"},
-  {"fieldname": "vita_commission_rates", "fieldtype": "Small Text", "label": "Commission Rates (JSON object)"},
-  {"fieldname": "vita_purchase_approval_threshold", "fieldtype": "Currency", "label": "Purchase Approval Threshold (VND)", "default": "5000000"},
-  {"fieldname": "vita_default_warehouse", "fieldtype": "Data", "label": "Default Warehouse (stock reservation)"},
-  {"fieldname": "vita_approval_sla_hours", "fieldtype": "Int", "label": "Approval SLA Hours", "default": "48"}
- ],
- "permissions": [
-  {"role": "System Manager", "read": 1, "write": 1, "create": 1, "delete": 1}
- ]
+	"doctype": "DocType",
+	"name": "Vita ERP Settings",
+	"module": "Vita Core",
+	"modified": "2026-12-09 00:00:00.000000",
+	"engine": "InnoDB",
+	"track_changes": 1,
+	"issingle": 1,
+	"is_submittable": 0,
+	"fields": [
+		{
+			"fieldname": "vita_default_approval_levels",
+			"fieldtype": "Small Text",
+			"label": "Default Approval Levels (JSON list)",
+			"default": "[\"Direct Manager\", \"Director\"]"
+		},
+		{
+			"fieldname": "vita_leave_chain",
+			"fieldtype": "Small Text",
+			"label": "Leave Approval Chain (JSON list)",
+			"default": "[\"Direct Manager\", \"HR Manager\"]"
+		},
+		{
+			"fieldname": "vita_commission_rates",
+			"fieldtype": "Small Text",
+			"label": "Commission Rates (JSON object)"
+		},
+		{
+			"fieldname": "vita_purchase_approval_threshold",
+			"fieldtype": "Currency",
+			"label": "Purchase Approval Threshold (VND)",
+			"default": "5000000"
+		},
+		{
+			"fieldname": "vita_default_warehouse",
+			"fieldtype": "Data",
+			"label": "Default Warehouse (stock reservation)"
+		},
+		{
+			"fieldname": "vita_approval_sla_hours",
+			"fieldtype": "Int",
+			"label": "Approval SLA Hours",
+			"default": "48"
+		}
+	],
+	"permissions": [
+		{
+			"role": "System Manager",
+			"read": 1,
+			"write": 1,
+			"create": 1,
+			"delete": 1
+		}
+	]
 }

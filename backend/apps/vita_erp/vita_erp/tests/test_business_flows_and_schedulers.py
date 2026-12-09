@@ -78,11 +78,28 @@ class FlowBase(tu.VitaTestCase):
     def submit_request(
         self, levels: list[Any], *, ref: str | None = None, sla: int = 48, who: str | None = None
     ) -> str:
-        with tu.as_user(who or self.staff.user):
-            out = approvals_api.submit_for_approval(
-                "Vita Purchase Request", ref or tu.uid("PR"), "1000", levels, sla
-            )
-        return str(out["name"])
+        # Chữ ký API không còn nhận số tiền/cấp duyệt/SLA từ người gọi (xem test hợp đồng ở dưới):
+        # test luồng dùng thẳng hàm service nội bộ để dựng các cấp tuỳ ý.
+        return self._service_submit(levels, ref=ref, sla=sla, who=who)
+
+    def _service_submit(
+        self,
+        levels: list[Any],
+        *,
+        ref: str | None = None,
+        sla: int = 48,
+        who: str | None = None,
+        mode: str | None = None,
+    ) -> str:
+        return approval_service.submit(
+            "Vita Purchase Request",
+            ref or tu.uid("PR"),
+            Decimal(1000),
+            who or self.staff.user,
+            levels,
+            sla,
+            mode,
+        )
 
     def act(self, user: str, name: str, approve: bool = True) -> dict[str, Any]:
         with tu.as_user(user):
@@ -117,12 +134,7 @@ class TestApprovalFlows(FlowBase):
 
     def test_parallel_mode_with_level_quorum_via_api(self) -> None:
         levels = [{"approvers": [self.mgr.user, self.other.user], "quorum": 2}, [self.ceo.user]]
-        with tu.as_user(self.staff.user):
-            name = str(
-                approvals_api.submit_for_approval(
-                    "Vita Purchase Request", tu.uid("PR"), "1000", levels, 48, "PARALLEL"
-                )["name"]
-            )
+        name = self._service_submit(levels, mode="PARALLEL")
         self.assertEqual(json.loads(self.row(name).flow_json)["mode"], "PARALLEL")
         self.assertEqual(self.act(self.ceo.user, name)["status"], "PENDING")  # không cần thứ tự
         self.assertEqual(self.act(self.mgr.user, name)["status"], "PENDING")  # cấp 1 mới 1/2
@@ -131,10 +143,8 @@ class TestApprovalFlows(FlowBase):
         self.assertEqual(self.act(self.other.user, name)["status"], "APPROVED")  # đủ quorum
 
     def test_parallel_mode_rejects_unknown_mode(self) -> None:
-        with tu.as_user(self.staff.user), self.assertRaises(InvalidArgumentError):
-            approvals_api.submit_for_approval(
-                "Vita Purchase Request", tu.uid("PR"), "1000", [self.mgr.user], 48, "RANDOM"
-            )
+        with self.assertRaises(InvalidArgumentError):
+            self._service_submit([self.mgr.user], mode="RANDOM")
 
     def test_requester_cannot_approve_own_request(self) -> None:
         name = self.submit_request([self.mgr.user, self.ceo.user])
@@ -309,7 +319,64 @@ class TestApprovalFlows(FlowBase):
     def test_api_is_blocked_when_approvals_module_off(self) -> None:
         tu.set_module_flags(tu.modules_on(off=("mod_approvals",)))
         with tu.as_user(self.staff.user), self.assertRaises(frappe.PermissionError):
-            approvals_api.submit_for_approval("X", "Y", "1", [self.mgr.user], 48)
+            approvals_api.submit_for_approval("Vita Purchase Request", "Y")
+
+    # ---- hợp đồng API gửi duyệt (người gọi không điều khiển nội dung phiếu) ----
+
+    def _pending_purchase(self, owner: str | None = None) -> str:
+        """Phiếu mua đang chờ duyệt (tổng 7.500.000) do `owner` sở hữu, dựng thẳng bằng ORM."""
+        who = owner or self.staff.user
+        with tu.as_user(who):
+            doc = frappe.get_doc(
+                {
+                    "doctype": "Vita Purchase Request",
+                    "title": "t",
+                    "supplier": "NCC",
+                    "status": "Pending Approval",
+                    "total": "7500000",
+                    "lines_json": "[]",
+                }
+            ).insert(ignore_permissions=True)
+        return str(doc.name)
+
+    def test_api_takes_amount_and_levels_from_document_and_settings(self) -> None:
+        ref = self._pending_purchase()
+        with tu.as_user(self.staff.user):
+            name = str(approvals_api.submit_for_approval("Vita Purchase Request", ref)["name"])
+        row = frappe.db.get_value(
+            APPROVAL, name, ["amount", "requester", "flow_json"], as_dict=True
+        )
+        self.assertEqual((dec(row.amount), row.requester), (dec("7500000"), self.staff.user))
+        levels = [lv["approvers"] for lv in json.loads(row.flow_json)["levels"]]
+        self.assertEqual(levels, [[self.mgr.user], [self.ceo.user]])
+
+    def test_api_ignores_extra_caller_supplied_arguments_and_rejects_duplicates(self) -> None:
+        import inspect
+
+        params = inspect.signature(approvals_api.submit_for_approval).parameters
+        self.assertEqual(list(params), ["ref_doctype", "ref_name"])
+        ref = self._pending_purchase()
+        with tu.as_user(self.staff.user):
+            approvals_api.submit_for_approval("Vita Purchase Request", ref)
+            with self.assertRaises(frappe.ValidationError) as ctx:
+                approvals_api.submit_for_approval("Vita Purchase Request", ref)
+        self.assertIn("ERR_DUPLICATE_APPROVAL", str(ctx.exception))
+        self.assertEqual(frappe.local.response.get("http_status_code"), 409)
+
+    def test_api_refuses_doctype_outside_allowlist_and_foreign_documents(self) -> None:
+        with tu.as_user(self.staff.user), self.assertRaises(frappe.ValidationError):
+            approvals_api.submit_for_approval("User", self.mgr.user)
+        ref = self._pending_purchase(self.mgr.user)  # chứng từ của người khác, staff không có quyền
+        scoped = tu.make_actor(
+            "fl-scoped",
+            designation="VT Scoped Submitter",
+            grants=[
+                ("mod_approvals", "create", ("OWN_ONLY",)),
+                ("mod_purchase", "submit", ("OWN_ONLY",)),
+            ],
+        )
+        with tu.as_user(scoped.user), self.assertRaises(frappe.PermissionError):
+            approvals_api.submit_for_approval("Vita Purchase Request", ref)
 
 
 class TestPurchaseFlow(FlowBase):
@@ -828,9 +895,7 @@ class TestHrmAccrualScheduler(FlowBase):
         accrual_service.recompute_leave_balances(self.MARCH)
         self.assertEqual(dec(self._balance(emp).accrued_ytd), 0)
         with tu.as_user(emp.user):
-            trip = approvals_api.submit_business_trip(
-                "2026-01-01", "2026-02-28", [self.mgr.user, self.ceo.user]
-            )["name"]
+            trip = approvals_api.submit_business_trip("2026-01-01", "2026-02-28")["name"]
         accrual_service.recompute_leave_balances(self.MARCH)
         self.assertEqual(dec(self._balance(emp).accrued_ytd), 0)  # chưa duyệt: chưa tính
         self.act(self.mgr.user, trip)
@@ -844,9 +909,7 @@ class TestHrmAccrualScheduler(FlowBase):
     def test_business_trip_ticket_is_typed_and_dated(self) -> None:
         emp = self._emp()
         with tu.as_user(emp.user):
-            name = approvals_api.submit_business_trip("2026-01-05", "2026-01-07", [self.mgr.user])[
-                "name"
-            ]
+            name = approvals_api.submit_business_trip("2026-01-05", "2026-01-07")["name"]
         row = frappe.db.get_value(
             APPROVAL, name, ["ticket_type", "trip_from", "trip_to", "requester"], as_dict=True
         )

@@ -8,6 +8,8 @@ from typing import Any
 import frappe  # type: ignore[import-not-found]
 
 from vita_erp.vita_core import rbac
+from vita_erp.vita_core.attribution import clean_reserved_for
+from vita_erp.vita_core.errors import ReservationConflictError
 from vita_erp.vita_core.frappe_api import check
 from vita_erp.vita_core.invariants import assert_invariant
 from vita_erp.vita_core.locking import (
@@ -58,15 +60,25 @@ def _batch_rows(item: str, *, lock: bool = True) -> list[dict[str, Any]]:
     )
 
 
-def _reserved(item: str, *, lock: bool = True) -> dict[str, Decimal]:
-    """Tổng đã giữ theo lô+kho. Đường ghi dùng đọc hiện tại (`FOR UPDATE`, xem vita_core.locking):
-    ảnh chụp REPEATABLE READ có thể đã mở trước khoá Batch và không thấy giữ chỗ vừa commit."""
+def _reserved_rows(item: str, *, lock: bool = True) -> list[Any]:
+    """Các dòng đang giữ của mặt hàng. Đường ghi dùng đọc hiện tại (`FOR UPDATE`, xem
+    vita_core.locking): ảnh chụp REPEATABLE READ có thể đã mở trước khoá Batch và không thấy giữ chỗ
+    vừa commit."""
     sql = LOCK_READ_RESERVED_OF_ITEM if lock else READ_RESERVED_OF_ITEM
+    return list(frappe.db.sql(sql, (item,), as_dict=True))
+
+
+def _totals(rows: list[Any]) -> dict[str, Decimal]:
+    """Tổng đã giữ theo lô+kho."""
     out: dict[str, Decimal] = {}
-    for r in frappe.db.sql(sql, (item,), as_dict=True):
+    for r in rows:
         key = lot_id(r.lot_id, r.warehouse)
         out[key] = out.get(key, Decimal(0)) + to_dec(r.qty)
     return out
+
+
+def _reserved(item: str, *, lock: bool = True) -> dict[str, Decimal]:
+    return _totals(_reserved_rows(item, lock=lock))
 
 
 def _on_hand(item: str) -> dict[str, Decimal]:
@@ -84,13 +96,36 @@ def reserve_stock(
     q = to_dec(qty)
     check(MODULE, "create" if write else "read", rbac.Record(owner=frappe.session.user))
     req = build_requirement(delivery_date, requirement)
-    batches = build_batches(_batch_rows(item, lock=write), _reserved(item, lock=write))
+    explicit = (requirement or {}).get("reserved_for")
+    # Nhãn giữ chỗ: không rỗng, hình dạng hợp lệ. Mặc định = người gọi (chỉ để quy trách nhiệm,
+    # KHÔNG dùng để chống giữ đôi vì một người có thể giữ nhiều lần cho nhiều thầu khác nhau).
+    who = clean_reserved_for(explicit if explicit not in (None, "") else frappe.session.user)
+    rows = _batch_rows(item, lock=write)
+    held = _reserved_rows(item, lock=write)
+    if write and explicit not in (None, ""):
+        mine = [r for r in held if getattr(r, "reserved_for", None) == who]
+        if mine:  # giữ đôi: cùng nhãn + mặt hàng đã có dòng RESERVED
+            already = sum((to_dec(r.qty) for r in mine), Decimal(0))
+            if already != q:
+                raise ReservationConflictError(f"{who} already holds {already} of {item}")
+            return {
+                "simulated": False,
+                "reserved_qty": str(already),
+                "shortage": "0",
+                "material_request_qty": "0",
+                "allocations": [
+                    {"batch": r.lot_id, "warehouse": r.warehouse, "qty": str(to_dec(r.qty))}
+                    for r in mine
+                ],
+                "rejected": {},
+                "existing": True,
+            }
+    batches = build_batches(rows, _totals(held))
     assert_invariant(all(b.available >= 0 for b in batches), "reserve.available_non_negative")
     alloc = allocate(batches, req, q)
     taken = check_allocation(alloc, batches, q)
     expiry = {b.batch_id: b.expiry for b in batches}
     if write:
-        who = str((requirement or {}).get("reserved_for") or frappe.session.user)
         for lid, part in alloc.allocations:
             batch, wh = split_lot_id(lid)
             frappe.get_doc(

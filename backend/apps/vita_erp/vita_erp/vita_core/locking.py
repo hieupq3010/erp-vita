@@ -25,6 +25,14 @@ def lock_rows_sql(doctype: str, where_column: str) -> str:
 LOCK_BATCHES_OF_ITEM = lock_rows_sql("Batch", "item")
 LOCK_RESERVATIONS_OF_DOC = lock_rows_sql("Vita Stock Reservation", "reserved_for")
 
+# Chuyển trạng thái giữ chỗ (trả/tiêu thụ): phải đọc `status` NGAY trong câu khoá (đọc hiện tại) để
+# không chuyển nhầm dòng đã CONSUMED/RELEASED bởi giao dịch khác (thiếu cột này thì mọi dòng bị coi
+# là còn RESERVED và một dòng đã tiêu thụ có thể bị đổi thành RELEASED).
+LOCK_RESERVATIONS_OF_DOC_WITH_STATUS = (
+    "select name, status from `tabVita Stock Reservation` "
+    "where `reserved_for` = %s order by name for update"
+)
+
 
 # ---- Đọc tồn lô: hỗ trợ cả SLE.batch_no trực tiếp lẫn Serial and Batch Bundle (ERPNext v15) ----
 #
@@ -61,7 +69,7 @@ def batch_movements_params(item: str) -> tuple[str, str]:
 # `FOR UPDATE` là đọc hiện tại (thấy dữ liệu đã commit mới nhất) và khoá các dòng này theo `name`
 # (thứ tự khoá cố định, sau khoá Batch). Tổng theo lô tính ở Python (không GROUP BY + FOR UPDATE).
 LOCK_READ_RESERVED_OF_ITEM = (
-    "select name, lot_id, warehouse, qty from `tabVita Stock Reservation` "
+    "select name, lot_id, warehouse, qty, reserved_for from `tabVita Stock Reservation` "
     "where item = %s and status = 'RESERVED' order by name for update"
 )
 

@@ -1,125 +1,141 @@
 {
- "doctype": "DocType",
- "name": "Vita Approval Request",
- "module": "Vita Core",
- "autoname": "hash",
- "engine": "InnoDB",
- "track_changes": 1,
- "issingle": 0,
- "is_submittable": 1,
- "fields": [
-  {
-   "fieldname": "ref_doctype",
-   "fieldtype": "Data",
-   "label": "Ref Doctype",
-   "reqd": 1,
-   "in_list_view": 1
-  },
-  {
-   "fieldname": "ref_name",
-   "fieldtype": "Data",
-   "label": "Ref Name",
-   "reqd": 1,
-   "in_list_view": 1
-  },
-  {
-   "fieldname": "requester",
-   "fieldtype": "Link",
-   "label": "Requester",
-   "reqd": 1,
-   "options": "User"
-  },
-  {
-   "fieldname": "amount",
-   "fieldtype": "Currency",
-   "label": "Amount"
-  },
-  {
-   "fieldname": "flow_json",
-   "fieldtype": "Long Text",
-   "label": "Luồng duyệt (JSON)"
-  },
-  {
-   "fieldname": "current_level",
-   "fieldtype": "Int",
-   "label": "Current Level",
-   "default": "0"
-  },
-  {
-   "fieldname": "status",
-   "fieldtype": "Select",
-   "label": "Status",
-   "options": "PENDING\nPENDING_CEO_T5\nAPPROVED\nREJECTED",
-   "in_list_view": 1,
-   "default": "PENDING"
-  },
-  {
-   "fieldname": "sla_deadline",
-   "fieldtype": "Datetime",
-   "label": "Sla Deadline"
-  },
-  {
-   "fieldname": "audit_json",
-   "fieldtype": "Long Text",
-   "label": "Nhật ký duyệt"
-  },
-  {
-   "fieldname": "department",
-   "fieldtype": "Link",
-   "label": "Phòng ban",
-   "options": "Department"
-  },
-  {
-   "fieldname": "branch",
-   "fieldtype": "Link",
-   "label": "Chi nhánh",
-   "options": "Branch"
-  },
-  {
-   "fieldname": "ticket_type",
-   "fieldtype": "Data",
-   "label": "Loại phiếu",
-   "in_list_view": 1
-  },
-  {
-   "fieldname": "trip_from",
-   "fieldtype": "Date",
-   "label": "Công tác từ"
-  },
-  {
-   "fieldname": "trip_to",
-   "fieldtype": "Date",
-   "label": "Công tác đến"
-  },
-  {
-   "fieldname": "pending_approvers",
-   "fieldtype": "Small Text",
-   "label": "Người chờ duyệt",
-   "read_only": 1,
-   "hidden": 1,
-   "no_copy": 1
-  }
- ],
- "permissions": [
-  {
-   "role": "System Manager",
-   "read": 1,
-   "write": 1,
-   "create": 1,
-   "delete": 1
-  },
-  {
-   "role": "Employee",
-   "read": 1,
-   "write": 1,
-   "create": 1,
-   "delete": 1,
-   "print": 1,
-   "export": 1,
-   "report": 1,
-   "submit": 1,
-   "cancel": 1,
-   "amend": 1
-  }
- ]
+	"doctype": "DocType",
+	"name": "Vita Approval Request",
+	"module": "Vita Core",
+	"modified": "2026-12-09 00:00:00.000000",
+	"autoname": "hash",
+	"engine": "InnoDB",
+	"track_changes": 1,
+	"issingle": 0,
+	"is_submittable": 1,
+	"fields": [
+		{
+			"fieldname": "ref_doctype",
+			"fieldtype": "Data",
+			"label": "Ref Doctype",
+			"reqd": 1,
+			"in_list_view": 1,
+			"read_only": 1
+		},
+		{
+			"fieldname": "ref_name",
+			"fieldtype": "Data",
+			"label": "Ref Name",
+			"reqd": 1,
+			"in_list_view": 1,
+			"read_only": 1
+		},
+		{
+			"fieldname": "requester",
+			"fieldtype": "Link",
+			"label": "Requester",
+			"reqd": 1,
+			"options": "User",
+			"read_only": 1
+		},
+		{
+			"fieldname": "amount",
+			"fieldtype": "Currency",
+			"label": "Amount",
+			"read_only": 1
+		},
+		{
+			"fieldname": "flow_json",
+			"fieldtype": "Long Text",
+			"label": "Luồng duyệt (JSON)",
+			"read_only": 1
+		},
+		{
+			"fieldname": "current_level",
+			"fieldtype": "Int",
+			"label": "Current Level",
+			"default": "0",
+			"read_only": 1
+		},
+		{
+			"fieldname": "status",
+			"fieldtype": "Select",
+			"label": "Status",
+			"options": "PENDING\nPENDING_CEO_T5\nAPPROVED\nREJECTED",
+			"in_list_view": 1,
+			"default": "PENDING",
+			"read_only": 1
+		},
+		{
+			"fieldname": "sla_deadline",
+			"fieldtype": "Datetime",
+			"label": "Sla Deadline",
+			"read_only": 1
+		},
+		{
+			"fieldname": "audit_json",
+			"fieldtype": "Long Text",
+			"label": "Nhật ký duyệt",
+			"read_only": 1
+		},
+		{
+			"fieldname": "department",
+			"fieldtype": "Link",
+			"label": "Phòng ban",
+			"options": "Department"
+		},
+		{
+			"fieldname": "branch",
+			"fieldtype": "Link",
+			"label": "Chi nhánh",
+			"options": "Branch"
+		},
+		{
+			"fieldname": "ticket_type",
+			"fieldtype": "Data",
+			"label": "Loại phiếu",
+			"in_list_view": 1,
+			"read_only": 1
+		},
+		{
+			"fieldname": "trip_from",
+			"fieldtype": "Date",
+			"label": "Công tác từ",
+			"read_only": 1
+		},
+		{
+			"fieldname": "trip_to",
+			"fieldtype": "Date",
+			"label": "Công tác đến",
+			"read_only": 1
+		},
+		{
+			"fieldname": "pending_approvers",
+			"fieldtype": "Small Text",
+			"label": "Người chờ duyệt",
+			"read_only": 1,
+			"hidden": 1,
+			"no_copy": 1
+		},
+		{
+			"fieldname": "amended_from",
+			"fieldtype": "Link",
+			"label": "Amended From",
+			"no_copy": 1,
+			"options": "Vita Approval Request",
+			"print_hide": 1,
+			"read_only": 1
+		}
+	],
+	"permissions": [
+		{
+			"role": "System Manager",
+			"read": 1,
+			"write": 1,
+			"create": 1,
+			"delete": 1
+		},
+		{
+			"role": "Employee",
+			"read": 1,
+			"print": 1,
+			"export": 1,
+			"report": 1
+		}
+	]
 }

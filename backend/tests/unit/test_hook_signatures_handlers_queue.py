@@ -338,6 +338,11 @@ def _enable(monkeypatch: pytest.MonkeyPatch, module: Any, on: bool = True) -> No
     monkeypatch.setattr(module, "requested_modules", lambda: dict(ALL_ON) if on else {})
 
 
+def _request(fake: Any, name: str, doctype: str, ref: str, status: str) -> None:
+    """Phiếu duyệt đã đăng ký của chứng từ (handler chỉ tin phiếu khớp chứng từ + trạng thái)."""
+    fake.put("Vita Approval Request", name, ref_doctype=doctype, ref_name=ref, status=status)
+
+
 def test_purchase_handler_finalizes_pending_request_only(
     fake_frappe: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -347,6 +352,9 @@ def test_purchase_handler_finalizes_pending_request_only(
     fake_frappe.put("Vita Purchase Request", "PR-1", status="Pending Approval")
     fake_frappe.put("Vita Purchase Request", "PR-2", status="Cancelled")
     fake_frappe.put("Vita Purchase Request", "PR-3", status="Pending Approval")
+    _request(fake_frappe, "R1", "Vita Purchase Request", "PR-1", "APPROVED")
+    _request(fake_frappe, "R2", "Vita Purchase Request", "PR-2", "REJECTED")
+    _request(fake_frappe, "R3", "Vita Purchase Request", "PR-3", "REJECTED")
     h.on_approval_result("Vita Purchase Request", "PR-1", "APPROVED", "R1")
     h.on_approval_result("Vita Purchase Request", "PR-2", "REJECTED", "R2")  # đã huỷ: bỏ qua
     h.on_approval_result("Vita Purchase Request", "PR-3", "CANCELLED", "R3")  # không đổi
@@ -356,7 +364,7 @@ def test_purchase_handler_finalizes_pending_request_only(
         n: fake_frappe.row("Vita Purchase Request", n)["status"] for n in ("PR-1", "PR-2", "PR-3")
     }
     assert status == {"PR-1": "Approved", "PR-2": "Cancelled", "PR-3": "Pending Approval"}
-    h.on_approval_result("Vita Purchase Request", "PR-3", "REJECTED", "R5")
+    h.on_approval_result("Vita Purchase Request", "PR-3", "REJECTED", "R3")
     assert fake_frappe.row("Vita Purchase Request", "PR-3")["status"] == "Rejected"
 
 
@@ -388,6 +396,9 @@ def test_sales_handler_sets_approved_or_rejected_idempotently(
         ("QN-3", "Cancelled"),
     ):
         fake_frappe.put("Vita Sales Quotation", n, status=st)
+    _request(fake_frappe, "R1", "Vita Sales Quotation", "QN-1", "APPROVED")
+    _request(fake_frappe, "R2", "Vita Sales Quotation", "QN-2", "REJECTED")
+    _request(fake_frappe, "R3", "Vita Sales Quotation", "QN-3", "APPROVED")
     h.on_approval_result("Vita Sales Quotation", "QN-1", "APPROVED", "R1")
     h.on_approval_result("Vita Sales Quotation", "QN-2", "REJECTED", "R2")
     h.on_approval_result("Vita Sales Quotation", "QN-3", "APPROVED", "R3")
@@ -409,6 +420,8 @@ def test_hrm_handler_routes_to_leave_finalize(
     monkeypatch.setattr(
         h.leave_service, "finalize_from_approval", lambda n, ok: seen.append((n, ok)) or ""
     )
+    _request(fake_frappe, "R1", "Vita Leave Request", "L-1", "APPROVED")
+    _request(fake_frappe, "R2", "Vita Leave Request", "L-2", "REJECTED")
     h.on_approval_result("Vita Leave Request", "L-1", "APPROVED", "R1")
     h.on_approval_result("Vita Leave Request", "L-2", "REJECTED", "R2")
     h.on_approval_result("Vita Leave Request", "L-3", "CANCELLED", "R3")

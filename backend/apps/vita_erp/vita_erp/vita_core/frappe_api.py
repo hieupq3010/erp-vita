@@ -15,13 +15,20 @@ import frappe  # type: ignore[import-not-found]
 from . import approver_queue, canary, matrix_admin, rbac, registry
 from . import metrics as metrics_lib
 from .audit import format_audit
-from .doctype_map import APPROVAL_REQUEST_DOCTYPE, DOCTYPE_MODULE
+from .doctype_map import (
+    APPROVAL_OPEN_STATUSES,
+    APPROVAL_REQUEST_DOCTYPE,
+    DOCTYPE_MODULE,
+    SINGLE_DOCTYPES,
+)
 from .errors import (
     InvalidArgumentError,
     ModuleDisabledError,
+    NotFoundError,
     PermissionDeniedError,
+    VitaError,
 )
-from .observability import aggregate_health, new_request_id
+from .observability import aggregate_health, get_request_id, new_request_id
 from .request_context import WINDOW
 from .settings_defaults import purchase_threshold, resolve
 
@@ -136,6 +143,72 @@ def module_guard(module: str) -> Callable[[Callable[..., Any]], Callable[..., An
     return deco
 
 
+class VitaApiError(frappe.ValidationError):  # type: ignore[misc]
+    """Lỗi API Vita đã chuẩn hoá; lớp con theo mã HTTP do `_error_class` tạo."""
+
+    http_status_code = 400
+
+
+_ERROR_CLASSES: dict[int, type[VitaApiError]] = {}
+MAX_PUBLIC_MESSAGE = 200
+# Dữ liệu vào sai hình dạng/kiểu (JSON hỏng, thiếu khoá, số không hợp lệ): lỗi của người gọi.
+_BAD_INPUT = (ValueError, ArithmeticError, TypeError, KeyError)
+
+
+def _error_class(status: int) -> type[VitaApiError]:
+    cls = _ERROR_CLASSES.get(status)
+    if cls is None:
+        cls = type(f"VitaApiError{status}", (VitaApiError,), {"http_status_code": status})
+        _ERROR_CLASSES[status] = cls
+    return cls
+
+
+def _throw(status: int, code: str, text: str, correlation_id: str | None) -> None:
+    cid = correlation_id or get_request_id() or new_request_id()
+    suffix = f" (ref {cid})"
+    message = f"{code}: {text}{suffix}" if text else f"{code}{suffix}"
+    frappe.local.response["http_status_code"] = status
+    frappe.throw(message, exc=_error_class(status))
+
+
+def map_errors(fn: Callable[..., Any]) -> Callable[..., Any]:
+    """Bộ chuyển lỗi dùng chung cho mọi API (đặt SAU `module_guard`, ngay trên hàm).
+
+    - VitaError -> HTTP theo `http_status`, thông điệp `CODE: <câu do ta soạn> (ref <correlation id>)`;
+      lỗi 5xx (InvariantViolation...) chỉ trả mã + ref, chi tiết vào Error Log.
+    - ValueError/ArithmeticError/TypeError/KeyError (đầu vào sai) -> 400 ERR_INVALID_INPUT, KHÔNG
+      trả lại `str(e)` (có thể lộ cấu trúc nội bộ/chuỗi SQL); lý do thật chỉ ghi log với cùng ref.
+    - Ngoại lệ của Frappe (PermissionError, ValidationError, DoesNotExistError, deadlock...) giữ
+      nguyên để Frappe xử lý; ngoại lệ lạ khác -> 500 ERR_INTERNAL chung + Error Log.
+    """
+
+    @functools.wraps(fn)
+    def wrapper(*a: Any, **kw: Any) -> Any:
+        try:
+            return fn(*a, **kw)
+        except VitaError as e:
+            cid = e.correlation_id or get_request_id() or new_request_id()
+            if e.http_status >= 500:
+                frappe.log_error(title=f"Vita {e.code} ref {cid}", message=frappe.get_traceback())
+                _throw(e.http_status, e.code, "", cid)
+            text = " ".join(str(e).split())[:MAX_PUBLIC_MESSAGE]
+            _throw(e.http_status, e.code, "" if text == e.code else text, cid)
+        except _BAD_INPUT as e:
+            cid = get_request_id() or new_request_id()
+            frappe.log_error(title=f"Vita ERR_INVALID_INPUT ref {cid}", message=repr(e))
+            _throw(400, "ERR_INVALID_INPUT", "invalid input", cid)
+        except Exception as e:
+            if isinstance(e, (frappe.ValidationError, frappe.PermissionError)) or (
+                type(e).__module__.split(".")[0] == "frappe"
+            ):
+                raise
+            cid = get_request_id() or new_request_id()
+            frappe.log_error(title=f"Vita ERR_INTERNAL ref {cid}", message=frappe.get_traceback())
+            _throw(500, "ERR_INTERNAL", "", cid)
+
+    return wrapper
+
+
 def _load_matrix() -> rbac.Matrix:
     cached = matrix_admin.matrix_from_cache(frappe.cache().get_value(_MATRIX_CACHE_KEY))
     if cached is not None:
@@ -161,15 +234,30 @@ def _build_matrix() -> rbac.Matrix:
     return {k: tuple(v) for k, v in out.items()}
 
 
+def active_employee(user_id: str, fields: list[str]) -> Any:
+    """Hồ sơ Employee đang làm việc của user, hoặc None.
+
+    Chỉ nhận status = Active và chưa quá `relieving_date` (ngày nghỉ việc còn tính là đang làm).
+    Nhân viên đã nghỉ/tạm ngưng/hết hiệu lực không còn vị trí, phòng ban, chi nhánh: mọi quyết định
+    quyền dựa trên họ rơi về deny-by-default.
+    """
+    emp = frappe.db.get_value(
+        "Employee",
+        {"user_id": user_id, "status": "Active"},
+        [*fields, "relieving_date"],
+        as_dict=True,
+    )
+    if not emp:
+        return None
+    if emp.relieving_date and frappe.utils.getdate(emp.relieving_date) < frappe.utils.getdate():
+        return None
+    return emp
+
+
 def _current_user(user_id: str | None = None) -> rbac.User:
     # Vị trí/phòng ban/chi nhánh lấy từ Employee (không dùng Role của Frappe làm Vị trí).
     uid = user_id or frappe.session.user
-    emp = frappe.db.get_value(
-        "Employee",
-        {"user_id": uid},
-        ["designation", "department", "branch"],
-        as_dict=True,
-    )
+    emp = active_employee(uid, ["designation", "department", "branch"])
     return rbac.User(
         id=uid,
         positions=frozenset([emp.designation]) if emp and emp.designation else frozenset(),
@@ -269,8 +357,9 @@ def _metrics_allowed() -> bool:
 def metrics() -> dict[str, Any]:
     """Số đo yêu cầu (2xx/4xx/5xx, p50/p95) + module bật. System Manager hoặc header token.
 
-    Token cấu hình rỗng = từ chối (không có chế độ mở). Công khai qua /api/vita/metrics
-    (hooks.website_route_rules) và /api/method/vita_erp.vita_core.frappe_api.metrics.
+    Token cấu hình rỗng = từ chối (không có chế độ mở). Gọi qua
+    /api/method/vita_erp.vita_core.frappe_api.metrics (Frappe xử lý /api/* trước website router
+    nên không có route /api/vita/metrics trong hooks; nginx có thể rewrite, xem deploy/).
     """
     if not _metrics_allowed():
         frappe.local.response["http_status_code"] = 403
@@ -302,22 +391,87 @@ def _scopes_for(user: rbac.User, matrix: rbac.Matrix, module: str, action: str) 
     return scopes
 
 
-def _pending_approvers_of(doc: Any) -> frozenset[str]:
-    """Người đang chờ duyệt liên quan tới chứng từ: chính phiếu duyệt, hoặc chứng từ được phiếu trỏ tới."""
-    if doc.doctype == APPROVAL_REQUEST_DOCTYPE:
-        return approver_queue.parse_pending(getattr(doc, "pending_approvers", None))
-    name = getattr(doc, "name", None)
+def _pending_approvers_for(
+    doctype: str, name: str | None, *, stored: bool, memory_text: Any = None
+) -> frozenset[str]:
+    """Người đang chờ duyệt liên quan tới chứng từ: chính phiếu duyệt, hoặc chứng từ được phiếu trỏ tới.
+
+    `stored`: chứng từ đã có trong DB thì đọc `pending_approvers` của phiếu từ DB, KHÔNG tin bản
+    đang nằm trong bộ nhớ (người gọi có thể đã sửa giá trị trên đối tượng trước khi kiểm quyền).
+    """
+    if doctype == APPROVAL_REQUEST_DOCTYPE:
+        text = (
+            frappe.db.get_value(doctype, name, "pending_approvers")
+            if stored and name
+            else memory_text
+        )
+        return approver_queue.parse_pending(text)
     if not name:
         return frozenset()
     texts = frappe.get_all(
         APPROVAL_REQUEST_DOCTYPE,
-        filters={"ref_doctype": doc.doctype, "ref_name": name},
+        filters={"ref_doctype": doctype, "ref_name": name},
         pluck="pending_approvers",
     )
     out: set[str] = set()
     for t in texts:
         out |= approver_queue.parse_pending(t)
     return frozenset(out)
+
+
+def record_of(
+    doctype: str, name: str, *, scope_fields: tuple[str, ...] = ("department", "branch")
+) -> rbac.Record:
+    """Record phạm vi của MỘT chứng từ đã có, đọc từ DB (không từ tham số người gọi).
+
+    Dùng ở mọi API nhận tên chứng từ: `check(module, action, record_of(doctype, name))` để chặn IDOR.
+    DocType không có cột phòng ban/chi nhánh (ví dụ Sales Order, Customer của ERPNext) truyền
+    `scope_fields=()`: khi đó chỉ phạm vi OWN_ONLY/COMPANY_ALL khớp, DEPARTMENT/BRANCH luôn từ chối.
+    Không có chứng từ -> NotFoundError (404).
+    """
+    row = (
+        frappe.db.get_value(doctype, name, ["owner", *scope_fields], as_dict=True) if name else None
+    )
+    if not row:
+        raise NotFoundError(f"{doctype} {name} not found")
+    pending = (
+        _pending_approvers_for(doctype, name, stored=True)
+        if doctype in DOCTYPE_MODULE
+        else frozenset[str]()
+    )
+    return rbac.Record(
+        owner=row.owner or "",
+        department=getattr(row, "department", None),
+        branch=getattr(row, "branch", None),
+        pending_approvers=pending,
+    )
+
+
+def verify_approval_result(ref_doctype: str, ref_name: str, status: str, request_name: str) -> bool:
+    """Handler kết quả duyệt gọi trước khi đổi chứng từ: phiếu `request_name` phải đúng là phiếu của
+    chứng từ này, đúng trạng thái đã báo, và chứng từ không còn phiếu mở nào khác. Sai -> bỏ qua."""
+    row = (
+        frappe.db.get_value(
+            APPROVAL_REQUEST_DOCTYPE,
+            request_name,
+            ["ref_doctype", "ref_name", "status"],
+            as_dict=True,
+        )
+        if request_name
+        else None
+    )
+    if not row or (row.ref_doctype, row.ref_name, row.status) != (ref_doctype, ref_name, status):
+        return False
+    others = frappe.get_all(
+        APPROVAL_REQUEST_DOCTYPE,
+        filters={
+            "ref_doctype": ref_doctype,
+            "ref_name": ref_name,
+            "status": ["in", list(APPROVAL_OPEN_STATUSES)],
+        },
+        pluck="name",
+    )
+    return not [n for n in others if n != request_name]
 
 
 def has_permission(
@@ -331,6 +485,11 @@ def has_permission(
     chữ ký) nên tham số phải tên `ptype`; `permission_type` giữ lại làm bí danh cũ (ưu tiên `ptype`).
 
     Chứng từ đang tạo (insert) chưa có `owner` lúc kiểm `create`: coi chủ là người đang kiểm.
+    Chứng từ ĐÃ CÓ trong DB: owner/department/branch/pending_approvers lấy từ DB, không từ đối tượng
+    trong bộ nhớ (người gọi có thể sửa `doc.owner` rồi mới gọi write/delete/submit/cancel).
+    Administrator: Frappe vốn không gọi hook với Administrator; hook cũng cho qua (sau kiểm cờ
+    module) để hành vi giống nhau khi gọi trực tiếp. System Manager khác KHÔNG được cho qua: chỉ
+    quyền ma trận theo Vị trí mới mở dữ liệu nghiệp vụ (deny by default).
     """
     module = DOCTYPE_MODULE.get(doc.doctype)
     if module is None:
@@ -341,19 +500,32 @@ def has_permission(
     action = _PTYPE_TO_ACTION.get(ptype or permission_type or "read")
     if action is None:
         return False
+    if (user or frappe.session.user) == "Administrator":
+        return True
     actor = _current_user(user)
     matrix = _load_matrix()
+    name = getattr(doc, "name", None)
+    stored = (
+        frappe.db.get_value(doc.doctype, name, ["owner", "department", "branch"], as_dict=True)
+        if action != "create" and name and doc.doctype not in SINGLE_DOCTYPES
+        else None
+    )
+    if stored:
+        owner, department, branch = stored.owner or "", stored.department, stored.branch
+    else:  # đang tạo: chưa có owner thì coi người kiểm là chủ
+        owner = getattr(doc, "owner", None) or actor.id
+        department, branch = getattr(doc, "department", None), getattr(doc, "branch", None)
     pending = (
-        _pending_approvers_of(doc)
+        _pending_approvers_for(
+            doc.doctype,
+            name,
+            stored=bool(stored),
+            memory_text=getattr(doc, "pending_approvers", None),
+        )
         if rbac.Scope.APPROVER_QUEUE in _scopes_for(actor, matrix, module, action)
         else frozenset[str]()
     )
-    rec = rbac.Record(
-        owner=getattr(doc, "owner", "") or actor.id,
-        department=getattr(doc, "department", None),
-        branch=getattr(doc, "branch", None),
-        pending_approvers=pending,
-    )
+    rec = rbac.Record(owner=owner, department=department, branch=branch, pending_approvers=pending)
     return rbac.decide(actor, matrix, requested, module, action, rec).allowed
 
 
@@ -371,13 +543,15 @@ def _queue_condition(doctype: str, user_id: str) -> str:
 
 
 def permission_query_conditions(user: str | None = None, doctype: str | None = None) -> str:
-    """Danh sách: module tắt hoặc không có quyền read -> không thấy dòng nào."""
+    """Danh sách: module tắt hoặc không có quyền read -> không thấy dòng nào (Administrator: tất cả)."""
     module = DOCTYPE_MODULE.get(doctype or "")
     if module is None or doctype is None:
         return ""
     requested = _requested_modules()
     if not registry.effective_state(requested).get(module, False):
         return "1=0"
+    if (user or frappe.session.user) == "Administrator":
+        return ""  # giống has_permission: Administrator thấy mọi dòng (module bật)
     u = _current_user(user)
     matrix = _load_matrix()
     d = rbac.decide(u, matrix, requested, module, "read")

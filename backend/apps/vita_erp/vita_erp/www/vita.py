@@ -19,7 +19,7 @@ BUILD_DIR = Path(__file__).resolve().parent.parent / "public" / "vita"
 
 def _json_for_script(data: dict) -> str:
     """JSON an toàn khi nhúng trong thẻ script: không để chuỗi nào đóng được thẻ."""
-    return frappe.as_json(data).replace("</", "<\/")
+    return frappe.as_json(data).replace("</", "<\\/")
 
 
 def get_context(context):
@@ -49,5 +49,10 @@ def get_context(context):
     # Chỉ đưa vào trang thông tin tối thiểu, không có bí mật.
     boot = {"csrf": frappe.sessions.get_csrf_token(), "user": frappe.session.user}
     context.boot = _json_for_script(boot)
-    frappe.db.commit()  # csrf token vừa sinh được lưu vào phiên
+    # Giữ commit: get_csrf_token() chỉ ghi token vào phiên trong giao dịch, request GET của Frappe
+    # không tự commit; thiếu bước này token lưu ở Redis nhưng mất ở bảng Sessions khi cache bị
+    # đẩy ra,
+    # và các lệnh POST đầu tiên của SPA bị CSRFTokenError. Trang desk của Frappe (www/app.py) làm
+    # đúng vậy.
+    frappe.db.commit()
     return context

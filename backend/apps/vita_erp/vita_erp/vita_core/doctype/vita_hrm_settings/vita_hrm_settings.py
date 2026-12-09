@@ -1,5 +1,5 @@
 from frappe.model.document import Document
 
 
-class VitaHrmSettings(Document):
+class VitaHRMSettings(Document):
     pass

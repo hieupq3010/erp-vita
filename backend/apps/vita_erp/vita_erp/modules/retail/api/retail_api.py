@@ -13,7 +13,7 @@ from vita_erp.modules.retail.services import (
     pricing_service,
 )
 from vita_erp.vita_core.errors import PermissionDeniedError
-from vita_erp.vita_core.frappe_api import check, module_guard
+from vita_erp.vita_core.frappe_api import check, map_errors, module_guard, record_of
 
 MOD = "mod_retail"
 
@@ -24,6 +24,12 @@ def _allowed(action: str) -> bool:
     except PermissionDeniedError:
         return False
     return True
+
+
+def _check_record(action: str, doctype: str, name: str) -> None:
+    """Kiểm quyền theo bản ghi ERPNext (Customer, Sales Order): chỉ có `owner` làm phạm vi, nên
+    OWN_ONLY/COMPANY_ALL khớp còn DEPARTMENT/BRANCH_WAREHOUSE từ chối (không có cột để so)."""
+    check(MOD, action, record_of(doctype, name, scope_fields=()))
 
 
 def _lines(raw: str | list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -42,12 +48,14 @@ def _price(customer: str, lines: str | list[dict[str, Any]]) -> dict[str, Any]:
 
 @frappe.whitelist()
 @module_guard(MOD)
+@map_errors
 def price_for_order(customer: str, lines: str | list[dict[str, Any]]) -> dict[str, Any]:
     return _price(customer, lines)
 
 
 @frappe.whitelist()
 @module_guard(MOD)
+@map_errors
 def simulate_order(customer: str, lines: str | list[dict[str, Any]]) -> dict[str, Any]:
     """Giống price_for_order, không ghi DB."""
     return {**_price(customer, lines), "simulated": True}
@@ -55,21 +63,26 @@ def simulate_order(customer: str, lines: str | list[dict[str, Any]]) -> dict[str
 
 @frappe.whitelist()
 @module_guard(MOD)
+@map_errors
 def my_accumulation(customer: str, program: str, date_from: str, date_to: str) -> dict[str, Any]:
+    # Chỉ khách hàng nằm trong phạm vi đọc của người gọi (OWN_ONLY: khách do chính họ tạo)
     check(MOD, "read")
+    _check_record("read", "Customer", customer)
     return accumulation_service.customer_accumulation(customer, program, (date_from, date_to))
 
 
 @frappe.whitelist()
 @module_guard(MOD)
+@map_errors
 def simulate_commission(order_name: str) -> dict[str, Any]:
-    check(MOD, "view_cost_margin")  # hoa hồng lộ biên lợi nhuận
+    _check_record("view_cost_margin", "Sales Order", order_name)  # hoa hồng lộ biên lợi nhuận
     return {**commission_service.simulate_commission_for(order_name), "simulated": True}
 
 
 @frappe.whitelist()
 @module_guard(MOD)
+@map_errors
 def compute_commission(order_name: str) -> dict[str, Any]:
-    check(MOD, "write")
-    check(MOD, "view_cost_margin")
+    _check_record("write", "Sales Order", order_name)
+    _check_record("view_cost_margin", "Sales Order", order_name)
     return commission_service.compute_commission_for(order_name)

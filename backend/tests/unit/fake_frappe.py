@@ -18,6 +18,14 @@ class FakePermissionError(Exception):
     pass
 
 
+class FakeValidationError(Exception):
+    pass
+
+
+class FakeDoesNotExistError(LookupError):
+    pass
+
+
 class FakeDoc:
     def __init__(self, fake: FakeFrappe, doctype: str, values: dict[str, Any]) -> None:
         object.__setattr__(self, "_fake", fake)
@@ -33,6 +41,7 @@ class FakeDoc:
         self._values[key] = value
 
     def insert(self, **_kw: Any) -> FakeDoc:
+        self._fake.write_kw.append(("insert", _kw))
         if not self._values.get("name"):
             self._values["name"] = f"{self.doctype[:3].upper()}-{next(self._fake.counter)}"
         self._fake.store.setdefault(self.doctype, {})[self._values["name"]] = dict(self._values)
@@ -40,6 +49,7 @@ class FakeDoc:
         return self
 
     def save(self, **_kw: Any) -> FakeDoc:
+        self._fake.write_kw.append(("save", _kw))
         if not self._values.get("name"):
             return self.insert()
         self._fake.store.setdefault(self.doctype, {})[self._values["name"]] = dict(self._values)
@@ -48,6 +58,28 @@ class FakeDoc:
 
     def update(self, values: dict[str, Any]) -> None:
         self._values.update(values)
+
+    def db_set(self, field: Any, value: Any = None, **_kw: Any) -> None:
+        values = field if isinstance(field, dict) else {field: value}
+        self._values.update(values)
+        row = self._fake.store.get(self.doctype, {}).get(self._values.get("name"))
+        if row is not None:
+            row.update(values)
+        self._fake.events.append(("db_set", self.doctype, str(self._values.get("name"))))
+
+    def add_comment(self, comment_type: str, text: str = "", **_kw: Any) -> None:
+        self._fake.comments.append(
+            (self.doctype, str(self._values.get("name")), comment_type, text)
+        )
+
+
+_CMP: dict[str, Callable[[Any, Any], bool]] = {
+    "<": lambda a, b: a < b,
+    "<=": lambda a, b: a <= b,
+    ">": lambda a, b: a > b,
+    ">=": lambda a, b: a >= b,
+    "!=": lambda a, b: a != b,
+}
 
 
 class _Row:
@@ -112,11 +144,17 @@ class FakeDb:
             return bool(self._fake.match(doctype, name))
         return name in self._fake.store.get(doctype, {})
 
-    def get_value(self, doctype: str, name: Any, field: Any = "name", **_kw: Any) -> Any:
+    def get_value(
+        self, doctype: str, name: Any, field: Any = "name", as_dict: bool = False, **_kw: Any
+    ) -> Any:
         rows = self._fake.match(doctype, name if isinstance(name, dict) else {"name": name})
         if not rows:
             return None
-        return rows[0].get(field if isinstance(field, str) else field[0])
+        if isinstance(field, str):
+            return rows[0].get(field)
+        if as_dict:
+            return _Row({f: rows[0].get(f) for f in field})
+        return tuple(rows[0].get(f) for f in field)
 
     def savepoint(self, name: str) -> None:
         self.savepoints.append(("savepoint", name))
@@ -142,12 +180,17 @@ class FakeDb:
 
 class FakeFrappe(types.ModuleType):
     PermissionError = FakePermissionError
+    ValidationError = FakeValidationError
+    DoesNotExistError = FakeDoesNotExistError
 
     def __init__(self) -> None:
         super().__init__("frappe")
         self.counter = itertools.count(1)
         self.store: dict[str, dict[str, dict[str, Any]]] = {}
         self.events: list[tuple[str, str, str]] = []
+        self.reads: list[tuple[str, str, bool]] = []  # (doctype, name, for_update) của get_doc
+        self.comments: list[tuple[str, str, str, str]] = []
+        self.write_kw: list[tuple[str, dict[str, Any]]] = []  # kwargs của insert()/save()
         self.db = FakeDb(self)
         self._cache = _Cache()
         self.session = types.SimpleNamespace(user="tester@x")
@@ -192,7 +235,7 @@ class FakeFrappe(types.ModuleType):
     def get_request_header(self, name: str, default: str | None = None) -> str | None:
         return self.headers.get(name, default)
 
-    def throw(self, msg: str, exc: type[Exception] = Exception) -> None:
+    def throw(self, msg: str, exc: type[Exception] = Exception, **_kw: Any) -> None:
         raise exc(msg)
 
     def _getdate(self, value: Any = None) -> date:
@@ -217,6 +260,8 @@ class FakeFrappe(types.ModuleType):
             return actual in cond[1]
         if isinstance(cond, (list, tuple)) and cond and cond[0] == "is":
             return actual not in (None, "")
+        if isinstance(cond, (list, tuple)) and len(cond) == 2 and cond[0] in _CMP:
+            return actual is not None and _CMP[cond[0]](actual, cond[1])
         return actual == cond
 
     def get_all(
@@ -232,13 +277,14 @@ class FakeFrappe(types.ModuleType):
             return [r.get(pluck) for r in rows]
         return [_Row(r) for r in rows]
 
-    def get_doc(self, doctype: Any, name: str | None = None, **_kw: Any) -> FakeDoc:
+    def get_doc(self, doctype: Any, name: str | None = None, **kw: Any) -> FakeDoc:
         if isinstance(doctype, dict):
             values = dict(doctype)
             return FakeDoc(self, str(values.pop("doctype")), values)
+        self.reads.append((doctype, str(name), bool(kw.get("for_update"))))
         row = self.store.get(doctype, {}).get(str(name))
         if row is None:
-            raise LookupError(f"{doctype} {name} not found")
+            raise FakeDoesNotExistError(f"{doctype} {name} not found")
         return FakeDoc(self, doctype, row)
 
     def new_doc(self, doctype: str) -> FakeDoc:

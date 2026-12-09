@@ -185,6 +185,9 @@ def get_or_create_employee(
             "create_user_permission": 0,  # không sinh User Permission (sẽ thu hẹp quyền đọc)
         }
     )
+    if frappe.get_meta("Employee").has_field("naming_series"):
+        # Site CI mới chưa chọn series: Employee bắt buộc naming_series ở chế độ "Naming Series".
+        doc.naming_series = "HR-EMP-"
     doc.insert(ignore_permissions=True, ignore_links=True, ignore_mandatory=True)
     return str(doc.name)
 
@@ -337,10 +340,32 @@ def ensure_masters() -> str:
     """UOM `Nos` và Item Group gốc nếu site chưa có (site CI không chạy setup wizard)."""
     if not frappe.db.exists("UOM", "Nos"):
         frappe.get_doc({"doctype": "UOM", "uom_name": "Nos"}).insert(ignore_permissions=True)
+    return _ensure_root_item_group()
+
+
+def _ensure_root_item_group() -> str:
+    """Tên một Item Group dùng được. Ưu tiên "All Item Groups"; site đã đặt tên gốc khác thì dùng nhóm
+    cha bất kỳ có sẵn; chưa có nhóm nào mới tạo gốc (NestedSet cần bỏ qua kiểm bắt buộc, và nếu
+    việc dựng cây lỗi thì chèn thẳng một hàng gốc hợp lệ)."""
     group = "All Item Groups"
-    if not frappe.db.exists("Item Group", group):
-        frappe.get_doc({"doctype": "Item Group", "item_group_name": group, "is_group": 1}).insert(
-            ignore_permissions=True, ignore_mandatory=True
+    if frappe.db.exists("Item Group", group):
+        return group
+    other = frappe.db.get_value("Item Group", {"is_group": 1})
+    if other:
+        return str(other)
+    doc = frappe.get_doc({"doctype": "Item Group", "item_group_name": group, "is_group": 1})
+    doc.flags.ignore_mandatory = True
+    doc.flags.ignore_permissions = True
+    try:
+        doc.insert(ignore_permissions=True, ignore_mandatory=True)
+    except Exception:  # dựng cây nested set lỗi trên site trống: chèn hàng gốc thẳng
+        now = frappe.utils.now()
+        frappe.db.sql(
+            """insert into `tabItem Group`
+               (name, creation, modified, modified_by, owner, docstatus, item_group_name,
+                is_group, lft, rgt, parent_item_group)
+               values (%s, %s, %s, 'Administrator', 'Administrator', 0, %s, 1, 1, 2, '')""",
+            (group, now, now, group),
         )
     return group
 
@@ -352,9 +377,23 @@ def ensure_batch_fields() -> None:
         frappe.clear_cache(doctype="Batch")
 
 
+def ensure_stock_settings() -> None:
+    """Stock Settings phải có giá trị TRƯỚC khi tạo Item: Item.validate đọc valuation_method và
+    stock_uom, còn tên Item phụ thuộc item_naming_by. Site CI chưa chạy setup wizard thì để trống."""
+    meta = frappe.get_meta("Stock Settings")
+    for field, default in (
+        ("valuation_method", "FIFO"),
+        ("stock_uom", "Nos"),
+        ("item_naming_by", "Item Code"),
+    ):
+        if meta.has_field(field) and not frappe.db.get_single_value("Stock Settings", field):
+            frappe.db.set_single_value("Stock Settings", field, default)
+
+
 def create_item(item_code: str | None = None) -> str:
     """Item có quản lý lô + hạn dùng. Trả về `name` thật (có thể khác item_code nếu site đặt tên khác)."""
     group = ensure_masters()
+    ensure_stock_settings()
     doc = frappe.get_doc(
         {
             "doctype": "Item",
@@ -499,6 +538,7 @@ def run_in_site_threads(
     GIỮ `hold_seconds` (giữ khoá hàng) rồi mới commit: ép luồng sau phải chờ khoá và đọc lại sau
     commit của luồng trước. Kết quả mỗi luồng là giá trị job trả về hoặc đối tượng ngoại lệ.
     """
+    frappe.db.commit()  # fixture dựng ở luồng chính phải commit TRƯỚC khi luồng con mở kết nối riêng
     site = frappe.local.site
     sites_path = frappe.local.sites_path
     barrier = threading.Barrier(count)

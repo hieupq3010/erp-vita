@@ -13,7 +13,7 @@ export function guardRoute(b: Bootstrap | null, module: string, requires: string
 }
 
 export function forbiddenLocation(code: string, from: string): { path: string; query: Record<string, string> } {
-  return { path: '/forbidden', query: { code, from } }
+  return { path: '/vita/forbidden', query: { code, from } }
 }
 
 export function forbiddenText(code: string): string {

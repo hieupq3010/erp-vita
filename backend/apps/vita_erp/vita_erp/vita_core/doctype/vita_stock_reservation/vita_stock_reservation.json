@@ -1,97 +1,101 @@
 {
- "doctype": "DocType",
- "name": "Vita Stock Reservation",
- "module": "Vita Core",
- "autoname": "hash",
- "engine": "InnoDB",
- "track_changes": 1,
- "issingle": 0,
- "is_submittable": 0,
- "fields": [
-  {
-   "fieldname": "item",
-   "fieldtype": "Data",
-   "label": "Item",
-   "reqd": 1,
-   "in_list_view": 1
-  },
-  {
-   "fieldname": "warehouse",
-   "fieldtype": "Data",
-   "label": "Warehouse"
-  },
-  {
-   "fieldname": "qty",
-   "fieldtype": "Float",
-   "label": "Qty",
-   "reqd": 1
-  },
-  {
-   "fieldname": "lot_id",
-   "fieldtype": "Data",
-   "label": "Lot Id"
-  },
-  {
-   "fieldname": "expiry_date",
-   "fieldtype": "Date",
-   "label": "Expiry Date"
-  },
-  {
-   "fieldname": "reserved_for",
-   "fieldtype": "Data",
-   "label": "Reserved For"
-  },
-  {
-   "fieldname": "status",
-   "fieldtype": "Select",
-   "label": "Status",
-   "options": "RESERVED\nCONSUMED\nRELEASED",
-   "default": "RESERVED",
-   "in_list_view": 1,
-   "read_only": 1
-  },
-  {
-   "fieldname": "released_at",
-   "fieldtype": "Datetime",
-   "label": "Released At",
-   "read_only": 1
-  },
-  {
-   "fieldname": "release_reason",
-   "fieldtype": "Data",
-   "label": "Release Reason",
-   "read_only": 1
-  },
-  {
-   "fieldname": "department",
-   "fieldtype": "Link",
-   "label": "Phòng ban",
-   "options": "Department"
-  },
-  {
-   "fieldname": "branch",
-   "fieldtype": "Link",
-   "label": "Chi nhánh",
-   "options": "Branch"
-  }
- ],
- "permissions": [
-  {
-   "role": "System Manager",
-   "read": 1,
-   "write": 1,
-   "create": 1,
-   "delete": 1
-  },
-  {
-   "role": "Employee",
-   "read": 1,
-   "write": 1,
-   "create": 1,
-   "delete": 1,
-   "print": 1,
-   "export": 1,
-   "report": 1
-  }
- ]
+	"doctype": "DocType",
+	"name": "Vita Stock Reservation",
+	"module": "Vita Core",
+	"modified": "2026-12-09 00:00:00.000000",
+	"autoname": "hash",
+	"engine": "InnoDB",
+	"track_changes": 1,
+	"issingle": 0,
+	"is_submittable": 0,
+	"fields": [
+		{
+			"fieldname": "item",
+			"fieldtype": "Data",
+			"label": "Item",
+			"reqd": 1,
+			"in_list_view": 1,
+			"read_only": 1
+		},
+		{
+			"fieldname": "warehouse",
+			"fieldtype": "Data",
+			"label": "Warehouse",
+			"read_only": 1
+		},
+		{
+			"fieldname": "qty",
+			"fieldtype": "Float",
+			"label": "Qty",
+			"reqd": 1,
+			"read_only": 1
+		},
+		{
+			"fieldname": "lot_id",
+			"fieldtype": "Data",
+			"label": "Lot Id",
+			"read_only": 1
+		},
+		{
+			"fieldname": "expiry_date",
+			"fieldtype": "Date",
+			"label": "Expiry Date",
+			"read_only": 1
+		},
+		{
+			"fieldname": "reserved_for",
+			"fieldtype": "Data",
+			"label": "Reserved For",
+			"read_only": 1
+		},
+		{
+			"fieldname": "status",
+			"fieldtype": "Select",
+			"label": "Status",
+			"options": "RESERVED\nCONSUMED\nRELEASED",
+			"default": "RESERVED",
+			"in_list_view": 1,
+			"read_only": 1
+		},
+		{
+			"fieldname": "released_at",
+			"fieldtype": "Datetime",
+			"label": "Released At",
+			"read_only": 1
+		},
+		{
+			"fieldname": "release_reason",
+			"fieldtype": "Data",
+			"label": "Release Reason",
+			"read_only": 1
+		},
+		{
+			"fieldname": "department",
+			"fieldtype": "Link",
+			"label": "Phòng ban",
+			"options": "Department"
+		},
+		{
+			"fieldname": "branch",
+			"fieldtype": "Link",
+			"label": "Chi nhánh",
+			"options": "Branch"
+		}
+	],
+	"permissions": [
+		{
+			"role": "System Manager",
+			"read": 1,
+			"write": 1,
+			"create": 1,
+			"delete": 1
+		},
+		{
+			"role": "Employee",
+			"read": 1,
+			"print": 1,
+			"export": 1,
+			"report": 1
+		}
+	]
 }

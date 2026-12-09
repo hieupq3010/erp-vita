@@ -35,10 +35,10 @@ here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 for v in DEPLOY_SSH DEPLOY_PATH DEPLOY_SITE GIT_REMOTE RELEASE_REF; do
   require "$v"
 done
-reject_unsafe RELEASE_REF "$RELEASE_REF"
-case "$GIT_REMOTE" in
-  *[\;\|\$\`\'\"\\\ ]*) die "GIT_REMOTE chứa ký tự không an toàn." ;;
-esac
+# Kiểm đầu vào TRƯỚC mọi thao tác: DEPLOY_SSH (trong init_common), RELEASE_REF, GIT_REMOTE. Sai thì thoát mã 2.
+validate_ssh_target
+validate_git_arg RELEASE_REF "$RELEASE_REF"
+validate_git_arg GIT_REMOTE "$GIT_REMOTE"
 init_common
 
 STEPS="${CANARY_STEPS:-5 25 100}"
@@ -50,7 +50,17 @@ for pct in $STEPS; do
 done
 
 health_ok() {
-  curl -fsS --max-time 10 "$HEALTH_URL" | grep -q '"db": *true\|"db":true'
+  # Health cho khách chỉ trả {"status": "ok"|"degraded"} (Frappe bọc thêm trong "message"); chỉ "ok" mới tính là khoẻ.
+  local body
+  body="$(curl -fsS --max-time 10 "$HEALTH_URL")" || {
+    echo "Health: không gọi được $HEALTH_URL" >&2
+    return 1
+  }
+  if printf '%s' "$body" | grep -Eq '"status"[[:space:]]*:[[:space:]]*"ok"'; then
+    return 0
+  fi
+  echo "Health: phản hồi không có status=ok (nhận được: ${body:0:200})" >&2
+  return 1
 }
 
 echo "== Canary $STAMP | site=$DEPLOY_SITE ref=$RELEASE_REF repo=$REPO_DIR webapp=$WEBAPP_BUILD dry_run=$DRY =="
@@ -60,11 +70,22 @@ preflight || exit 1
 
 # 1. Sao lưu DB trước mọi thay đổi (bắt buộc). Lỗi sao lưu thì dừng (set -e).
 run_remote "cd '$DEPLOY_PATH' && bench --site '$DEPLOY_SITE' backup --with-files"
-# Ghi ref bản trước của REPO_DIR (monorepo), KHÔNG phải của apps/vita_erp. Lần đầu chưa có repo thì ghi rỗng.
-run_remote "cd '$DEPLOY_PATH' && echo '$STAMP' > .last_backup_stamp && (git -C '$REPO_DIR' rev-parse HEAD > .previous_release_ref 2>/dev/null || : > .previous_release_ref)"
 
-# 2. Lấy mã mới ở REPO_DIR (chỉ fast-forward, không ghi đè thay đổi cục bộ); chưa có repo thì clone
-run_remote "if [ ! -d '$REPO_DIR/.git' ]; then mkdir -p '$(dirname "$REPO_DIR")' && git clone '$GIT_REMOTE' '$REPO_DIR'; fi && cd '$REPO_DIR' && git fetch '$GIT_REMOTE' '$RELEASE_REF' && git merge --ff-only FETCH_HEAD"
+# 2. Lấy mã mới ở REPO_DIR (chỉ fast-forward, không ghi đè thay đổi cục bộ); chưa có repo thì clone.
+# Ghi ref bản trước (.previous_release_ref, của REPO_DIR monorepo, KHÔNG phải của apps/vita_erp) theo quy tắc:
+#  - có .rollout_in_progress (lần rollout trước chưa xong) và đã có ref thì GIỮ ref cũ, để rollback về bản chạy
+#    tốt thật chứ không về bản dở dang;
+#  - ngược lại chỉ ghi khi HEAD sẽ đổi sau fetch (hoặc file còn rỗng), nên chạy lại cùng ref không xoá ref cũ;
+#  - lần đầu chưa có repo thì ref rỗng (rollback sẽ từ chối, đúng ý).
+# Sau đó đặt .rollout_in_progress; chỉ xoá khi rollout hoàn tất (hoặc rollback xong).
+# Dấu "--" chặn giá trị bị hiểu thành tuỳ chọn git; giá trị đã qua validate_git_arg.
+run_remote "fresh=0; if [ ! -d '$REPO_DIR/.git' ]; then fresh=1; mkdir -p '$(dirname "$REPO_DIR")' && git clone -- '$GIT_REMOTE' '$REPO_DIR'; fi &&
+cd '$REPO_DIR' && git fetch -- '$GIT_REMOTE' '$RELEASE_REF' &&
+new=\$(git rev-parse FETCH_HEAD) && old=\$(git rev-parse HEAD 2>/dev/null || true) && if [ \"\$fresh\" = 1 ]; then old=''; fi &&
+cd '$DEPLOY_PATH' && echo '$STAMP' > .last_backup_stamp &&
+if [ -e .rollout_in_progress ] && [ -s .previous_release_ref ]; then echo 'Rollout trước chưa xong: giữ .previous_release_ref cũ'; elif [ ! -s .previous_release_ref ] || [ \"\$old\" != \"\$new\" ]; then printf '%s\\n' \"\$old\" > .previous_release_ref; fi &&
+: > .rollout_in_progress &&
+cd '$REPO_DIR' && git merge --ff-only FETCH_HEAD"
 
 # 3. Liên kết app vào bench, build SPA, build asset bench, rồi migrate (DocType/custom field idempotent)
 ensure_app_link
@@ -87,6 +108,8 @@ for pct in $STEPS; do
   fi
 done
 
+# Rollout xong và khoẻ: xoá dấu hiệu dở dang để lần sau ghi ref bản trước mới.
+run_remote "cd '$DEPLOY_PATH' && rm -f .rollout_in_progress"
 echo "== Hoàn tất canary $STAMP =="
 [ "$DRY" -eq 1 ] && echo "Đây là dry-run. Đặt CONFIRM_CUTOVER=yes để chạy thật."
 exit 0

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Sequence
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from typing import Any
 
 import frappe  # type: ignore[import-not-found]
@@ -23,30 +23,63 @@ class QuotationError(VitaError):
 
 
 def _parse(lines: str | Sequence[dict[str, Any]]) -> list[dict[str, Any]]:
-    data = json.loads(lines) if isinstance(lines, str) else list(lines)
-    if not data:
+    try:
+        data = json.loads(lines) if isinstance(lines, str) else list(lines)
+    except ValueError as e:
+        raise QuotationError("lines is not valid JSON") from e
+    if not isinstance(data, list) or not data:
         raise QuotationError("quotation needs at least one line")
     return data
 
 
+def _finite(value: Any, field: str) -> Decimal:
+    """Số hữu hạn từ đầu vào: NaN/Infinity/chuỗi rác là lỗi đầu vào sạch (400), không phải lỗi
+    500."""
+    try:
+        number = Decimal(str(value))
+    except (InvalidOperation, ValueError, TypeError) as e:
+        raise QuotationError(f"line field {field} is not a number") from e
+    if not number.is_finite():
+        raise QuotationError(f"line field {field} must be a finite number")
+    return number
+
+
 def _quote_lines(data: Sequence[dict[str, Any]]) -> list[q.QuoteLine]:
-    return [
-        q.QuoteLine(
-            Decimal(str(d["qty"])),
-            Decimal(str(d["unit_price"])),
-            Decimal(str(d.get("tax_rate", 0))),
+    out: list[q.QuoteLine] = []
+    for d in data:
+        if not isinstance(d, dict):
+            raise QuotationError("each line must be an object")
+        for key in ("qty", "unit_price"):
+            if key not in d:
+                raise QuotationError(f"line is missing {key}")
+        out.append(
+            q.QuoteLine(
+                _finite(d["qty"], "qty"),
+                _finite(d["unit_price"], "unit_price"),
+                _finite(d.get("tax_rate", 0), "tax_rate"),
+            )
         )
-        for d in data
-    ]
+    return out
 
 
-def _check_below_cost(data: Sequence[dict[str, Any]], can_override_price: bool) -> None:
+def _check_below_cost(
+    data: Sequence[dict[str, Any]], lines: Sequence[q.QuoteLine], can_override_price: bool
+) -> None:
+    """Fail closed: người không có `override_price` chỉ báo được dòng có mặt hàng, có giá vốn
+    dương và
+    đơn giá không thấp hơn giá vốn. Thiếu mặt hàng hoặc thiếu giá vốn = từ chối (không bỏ qua im
+    lặng)."""
     if can_override_price:
         return
-    for d in data:
+    for d, line in zip(data, lines, strict=True):
         item = d.get("item")
-        cost = frappe.db.get_value("Item", item, "valuation_rate") if item else None
-        if cost and Decimal(str(d["unit_price"])) < Decimal(str(cost)):
+        if not item:
+            raise QuotationError("every line needs an item so its cost can be checked")
+        raw_cost = frappe.db.get_value("Item", item, "valuation_rate")
+        cost = _finite(raw_cost, "valuation_rate") if raw_cost not in (None, "") else Decimal(0)
+        if cost <= 0:
+            raise QuotationError(f"no cost known for {item}: override_price is required")
+        if line.unit_price < cost:
             raise QuotationError(f"price below cost for {item} needs override_price")
 
 
@@ -65,8 +98,9 @@ def create_quotation(
     can_override_price: bool,
 ) -> dict[str, Any]:
     data = _parse(lines)
-    _check_below_cost(data, can_override_price)
-    t = q.quotation_totals(_quote_lines(data), bool(tax_inclusive))
+    parsed = _quote_lines(data)
+    _check_below_cost(data, parsed, can_override_price)
+    t = q.quotation_totals(parsed, bool(tax_inclusive))
     doc = frappe.get_doc(
         {
             "doctype": DOCTYPE,
@@ -77,7 +111,7 @@ def create_quotation(
             "status": q.DRAFT,
         }
     )
-    doc.insert()
+    doc.insert(ignore_permissions=True)  # quyền đã kiểm ở api (Employee không còn DocPerm ghi)
     return {"name": doc.name, "status": doc.status, "total": str(t.total)}
 
 
@@ -92,15 +126,16 @@ def update_quotation(
     if not q.can_edit(doc.status):
         raise q.BadTransitionError(f"cannot edit quotation in status {doc.status}")
     data = _parse(lines)
-    _check_below_cost(data, can_override_price)
-    t = q.quotation_totals(_quote_lines(data), bool(tax_inclusive))
+    parsed = _quote_lines(data)
+    _check_below_cost(data, parsed, can_override_price)
+    t = q.quotation_totals(parsed, bool(tax_inclusive))
     doc.lines_json = json.dumps(data)
     doc.tax_inclusive = int(bool(tax_inclusive))
     doc.total = t.total
     if doc.status == q.REJECTED:
         q.assert_transition(doc.status, q.DRAFT)
         doc.status = q.DRAFT
-    doc.save()
+    doc.save(ignore_permissions=True)
     return {"name": doc.name, "status": doc.status, "total": str(t.total)}
 
 
@@ -114,7 +149,7 @@ def submit_for_approval(name: str) -> dict[str, Any]:
     if outcome.approved and not outcome.pending:
         q.assert_transition(doc.status, q.APPROVED)
         doc.status = q.APPROVED
-    doc.save()
+    doc.save(ignore_permissions=True)
     return {"name": doc.name, "status": doc.status, "reason": outcome.reason}
 
 
@@ -150,7 +185,7 @@ def confirm_quotation(name: str) -> dict[str, Any]:
     required = q.confirm_plan(doc.status, json.loads(doc.lines_json or "[]"), _default_warehouse())
     get_ports().stock_reservation.reserve(doc.name, required)
     doc.status = q.CONFIRMED
-    doc.save()
+    doc.save(ignore_permissions=True)
     return {"name": doc.name, "status": doc.status}
 
 
@@ -166,7 +201,7 @@ def cancel_quotation(name: str) -> dict[str, Any]:
     approvals_closed = ports.approval.cancel_open_requests(DOCTYPE, doc.name, q.CANCEL_REASON)
     if changed:
         doc.status = q.CANCELLED
-        doc.save()
+        doc.save(ignore_permissions=True)
     return {
         "name": doc.name,
         "status": doc.status,

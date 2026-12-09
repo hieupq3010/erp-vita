@@ -146,8 +146,11 @@ export function approvalHandlers(): Record<string, Handler> {
     [`${A}submit_for_approval`]: (a) => {
       const user = check('mod_approvals', 'create')
       const db = load()
-      const levels = (typeof a['levels'] === 'string' ? JSON.parse(a['levels']) : a['levels']) as string[][]
-      const doc = createApproval(db, s(a['ref_doctype']), s(a['ref_name']), s(a['amount']), user, levels, Number(a['sla_hours'] ?? 48))
+      // Server kiểm tham chiếu và tự dựng luồng duyệt; client không còn gửi `levels`.
+      const refDoctype = s(a['ref_doctype'])
+      const refName = s(a['ref_name'])
+      if (refDoctype === '' || refName === '') approvalErr('ref_doctype and ref_name are required')
+      const doc = createApproval(db, refDoctype, refName, s(a['amount']), user, DEFAULT_LEVELS, Number(a['sla_hours'] ?? 48))
       save(db)
       return { name: doc.name }
     },
@@ -172,8 +175,8 @@ export function approvalHandlers(): Record<string, Handler> {
       if (days < 1) approvalErr('trip_to before trip_from')
       if (days > MAX_TRIP_DAYS) approvalErr(`trip longer than ${MAX_TRIP_DAYS} days`)
       const db = load()
-      const levels = a['levels'] ? ((typeof a['levels'] === 'string' ? JSON.parse(a['levels']) : a['levels']) as string[][]) : DEFAULT_LEVELS
-      const doc = createApproval(db, 'BUSINESS_TRIP', `${user}:${from}:${to}`, '0', user, levels, 48, { ticket_type: 'BUSINESS_TRIP', trip_from: from, trip_to: to })
+      // Server tự dựng luồng duyệt từ cấu hình; client chỉ gửi trip_from/trip_to, không có tham số levels.
+      const doc = createApproval(db, 'BUSINESS_TRIP', `${user}:${from}:${to}`, '0', user, DEFAULT_LEVELS, 48, { ticket_type: 'BUSINESS_TRIP', trip_from: from, trip_to: to })
       save(db)
       return { name: doc.name }
     },

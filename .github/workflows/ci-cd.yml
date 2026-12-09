@@ -6,11 +6,18 @@ on:
   pull_request:
   workflow_dispatch:
 
+# Quyền tối thiểu cho GITHUB_TOKEN: các job chỉ cần đọc mã; cache/upload-artifact dùng dịch vụ runtime riêng, không cần thêm quyền.
+permissions:
+  contents: read
+
 env:
   # Giá trị dùng một lần cho dịch vụ test trong CI, không phải bí mật thật.
   CI_DB_ROOT_PASSWORD: ci_root_pw
   CI_ADMIN_PASSWORD: admin
   TLA_VERSION: v1.8.0
+  # SHA-256 của tla2tools.jar v1.8.0, tính từ chính bản phát hành tải qua HTTPS từ GitHub (không phải checksum do tác giả công bố).
+  # Khi đổi TLA_VERSION phải tính lại: curl -fsSL -o tla2tools.jar <url> && sha256sum tla2tools.jar
+  TLA_SHA256: 28db9aefb82351b746c3d87cfab58a9c82ae704ebcc9ee7544b79e68462d6f1b
 
 jobs:
   verify:
@@ -78,10 +85,12 @@ jobs:
         uses: actions/cache@v4
         with:
           path: tla2tools.jar
-          key: tla2tools-${{ env.TLA_VERSION }}
+          key: tla2tools-${{ env.TLA_VERSION }}-${{ env.TLA_SHA256 }}
       - name: Tải tla2tools.jar (ghim phiên bản)
         if: steps.tla-cache.outputs.cache-hit != 'true'
         run: curl -fsSL -o tla2tools.jar "https://github.com/tlaplus/tlaplus/releases/download/${TLA_VERSION}/tla2tools.jar"
+      - name: Kiểm SHA-256 tla2tools.jar (cả bản tải mới lẫn bản từ cache)
+        run: echo "${TLA_SHA256}  tla2tools.jar" | sha256sum -c -
       - name: TLC
         run: |
           cd formal
@@ -154,7 +163,8 @@ jobs:
       - name: Build webapp (Vue SPA) rồi bench build
         run: |
           python scripts/build_webapp.py
-          cd "$BENCH_DIR" && bench build --app vita_erp
+          # bench init --skip-assets nên asset của frappe chưa có (trang /login, desk): dựng trước khi chạy bench serve
+          cd "$BENCH_DIR" && bench build --app frappe && bench build --app vita_erp
       - name: Khởi động bench serve nền, chờ ping
         run: |
           cd "$BENCH_DIR"

@@ -7,13 +7,27 @@ from typing import Any
 
 import frappe  # type: ignore[import-not-found]
 
-from vita_erp.vita_core import approver_queue
+from vita_erp.vita_core import approver_queue, registry
+from vita_erp.vita_core.audit import clean_reason
 from vita_erp.vita_core.contracts import ApprovalOutcome
-from vita_erp.vita_core.errors import ApprovalError, InvalidArgumentError
-from vita_erp.vita_core.frappe_api import get_setting
+from vita_erp.vita_core.errors import (
+    ApprovalError,
+    DuplicateApprovalError,
+    InvalidArgumentError,
+    NotFoundError,
+)
+from vita_erp.vita_core.frappe_api import (
+    active_employee,
+    check,
+    get_setting,
+    record_of,
+    requested_modules,
+    write_audit,
+)
 from vita_erp.vita_core.settings_defaults import DEFAULTS, as_levels
 
 from ..domain import serialization as ser
+from ..domain import ticket_types as tt
 from ..domain.delegation import Delegation, decide_with_delegation
 from ..domain.engine import Flow, Mode
 from ..domain.pending import pending_approvers
@@ -117,6 +131,32 @@ def _notify_owner(ref_doctype: str, ref_name: str, status: str, request_name: st
             )
 
 
+def _assert_no_open_request(ref_doctype: str, ref_name: str) -> None:
+    """Mỗi chứng từ chỉ có MỘT phiếu duyệt mở. Đọc hiện tại + khoá (FOR UPDATE) để hai lần gửi đồng
+    thời cùng chứng từ không cùng lọt qua (khoá khoảng của InnoDB chặn chèn dòng thứ hai)."""
+    marks = ", ".join(["%s"] * len(OPEN_STATUSES))
+    rows = frappe.db.sql(
+        f"select name from `tab{REQUEST}` where ref_doctype = %s and ref_name = %s "  # noqa: S608
+        f"and status in ({marks}) order by name for update",
+        (ref_doctype, ref_name, *OPEN_STATUSES),
+    )
+    if rows:
+        raise DuplicateApprovalError("document already has an open approval request")
+
+
+def default_levels() -> list[str]:
+    return as_levels(get_setting("vita_default_approval_levels"), "vita_default_approval_levels")
+
+
+def sla_hours_setting() -> int:
+    """SLA (giờ) từ cấu hình; sai kiểu hoặc <= 0 rơi về mặc định."""
+    try:
+        sla = int(get_setting("vita_approval_sla_hours"))
+    except (TypeError, ValueError):
+        return int(DEFAULTS["vita_approval_sla_hours"])
+    return sla if sla > 0 else int(DEFAULTS["vita_approval_sla_hours"])
+
+
 def submit(
     ref_doctype: str,
     ref_name: str,
@@ -127,8 +167,12 @@ def submit(
     mode: str | None = None,
 ) -> str:
     """`levels`: mỗi cấp là tên/danh sách tên hoặc {"approvers": [...], "quorum": n}.
-    `mode`: SEQUENTIAL (mặc định, từng cấp một) hoặc PARALLEL (mọi cấp cùng lúc)."""
+    `mode`: SEQUENTIAL (mặc định, từng cấp một) hoặc PARALLEL (mọi cấp cùng lúc).
+
+    Hàm nội bộ (chỉ module tin cậy gọi qua ApprovalPort/submit_for_ref): KHÔNG được nối thẳng ra API
+    vì tham số quyết định ai duyệt và duyệt cái gì."""
     now = _now()
+    _assert_no_open_request(ref_doctype, ref_name)
     resolved = ser.resolve_level_specs(levels, requester, resolve_approvers, _is_user)
     flow = Flow(requester, ser.levels_from_spec(resolved), parse_mode(mode))
     deadline = ser.sla_deadline(now, sla_hours)
@@ -151,8 +195,40 @@ def submit(
     return str(doc.name)
 
 
+def submit_for_ref(ref_doctype: str, ref_name: str, caller: str) -> str:
+    """Gửi duyệt một chứng từ ĐÃ CÓ (đường duy nhất cho API). Người gọi không chọn số tiền, cấp
+    duyệt,
+    SLA hay chế độ: tất cả lấy từ chứng từ và cấu hình.
+
+    - `ref_doctype` thuộc danh sách cho phép (`ticket_types.REF_RULES`), module của nó đang bật.
+    - Chứng từ phải tồn tại, đang chờ duyệt; người gọi là chủ chứng từ hoặc có quyền `submit` của
+      module đó đúng phạm vi. Người yêu cầu ghi trên phiếu luôn là CHỦ chứng từ (không phải người
+      gọi) để chủ không tự duyệt được.
+    - Số tiền = cột tiền của chứng từ; cấp duyệt = cấu hình (nghỉ phép: `vita_leave_chain`).
+    - Đã có phiếu mở cho chứng từ: ERR_DUPLICATE_APPROVAL (409).
+    """
+    rule = tt.REF_RULES.get(ref_doctype)
+    if rule is None:
+        raise InvalidArgumentError("ref_doctype is not allowed")
+    registry.require_enabled(requested_modules(), rule.module)
+    row = frappe.db.get_value(
+        ref_doctype, ref_name, ["owner", "status", rule.amount_field], as_dict=True
+    )
+    if not row:
+        raise NotFoundError(f"{ref_doctype} {ref_name} not found")
+    if row.owner != caller:
+        check(rule.module, "submit", record_of(ref_doctype, ref_name))
+    if row.status != rule.pending_status:
+        raise ApprovalError(f"document is not awaiting approval (status {row.status})")
+    amount = Decimal(str(getattr(row, rule.amount_field) or 0))
+    levels = as_levels(get_setting(rule.levels_key), rule.levels_key)
+    return submit(ref_doctype, ref_name, amount, str(row.owner), levels, sla_hours_setting())
+
+
 def act(name: str, actor: str, approve: bool) -> dict[str, Any]:
-    doc = frappe.get_doc(REQUEST, name)
+    doc = frappe.get_doc(
+        REQUEST, name, for_update=True
+    )  # khoá rồi mới đọc trạng thái (current read)
     if doc.status not in OPEN_STATUSES:
         raise ApprovalError(f"request already {doc.status}")
     now = _now()
@@ -224,7 +300,18 @@ def send_sla_reminders() -> int:
 def create_delegation(
     delegator: str, delegate: str, valid_from: Any, valid_to: Any, reason: str = ""
 ) -> str:
-    Delegation(delegator, delegate, _dt(valid_from), _dt(valid_to))  # domain kiểm hợp lệ
+    """Ủy quyền có thời hạn. Người nhận phải là User đang bật có hồ sơ Employee đang làm việc, khác
+    người ủy quyền (domain) và khác tài khoản hệ thống; khoảng hiệu lực phải còn ở tương lai. Ghi
+    audit cùng giao dịch (ai ủy quyền cho ai, khi nào)."""
+    window = Delegation(delegator, delegate, _dt(valid_from), _dt(valid_to))  # domain kiểm hợp lệ
+    if window.valid_to <= _now():
+        raise InvalidArgumentError("delegation window is already over")
+    enabled = frappe.db.get_value("User", delegate, "enabled")
+    if delegate in _EXCLUDED_USERS or not enabled:
+        raise InvalidArgumentError("delegate must be an enabled user")
+    if active_employee(delegate, ["name"]) is None:
+        raise InvalidArgumentError("delegate must be an active employee")
+    note = clean_reason(reason, required=False)
     doc = frappe.get_doc(
         {
             "doctype": DELEGATION,
@@ -232,10 +319,22 @@ def create_delegation(
             "delegate": delegate,
             "valid_from": valid_from,
             "valid_to": valid_to,
-            "reason": reason,
+            "reason": note,
         }
     )
     doc.insert(ignore_permissions=True)
+    write_audit(
+        DELEGATION,
+        str(doc.name),
+        "create_delegation",
+        {
+            "delegator": delegator,
+            "delegate": delegate,
+            "valid_from": str(valid_from),
+            "valid_to": str(valid_to),
+            "reason": note,
+        },
+    )
     return str(doc.name)
 
 
@@ -243,16 +342,7 @@ class FrappeApproval:
     """ApprovalPort thật: cấp duyệt lấy từ `vita_default_approval_levels` (có mặc định)."""
 
     def request(self, doctype: str, name: str, amount: Decimal, requester: str) -> ApprovalOutcome:
-        levels = as_levels(
-            get_setting("vita_default_approval_levels"), "vita_default_approval_levels"
-        )
-        try:
-            sla = int(get_setting("vita_approval_sla_hours"))
-        except (TypeError, ValueError):
-            sla = int(DEFAULTS["vita_approval_sla_hours"])
-        if sla <= 0:
-            sla = int(DEFAULTS["vita_approval_sla_hours"])
-        submit(doctype, name, amount, requester, levels, sla)
+        submit(doctype, name, amount, requester, default_levels(), sla_hours_setting())
         return ApprovalOutcome(approved=False, pending=True, reason="approval requested")
 
     def cancel_open_requests(self, doctype: str, name: str, reason: str) -> int:

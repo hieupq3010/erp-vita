@@ -136,8 +136,8 @@ def test_release_and_consume_lock_rows_in_name_order(fake_frappe: Any) -> None:
     fake_frappe.db.sql_results = [[row], [row]]
     assert rsv.release_reservation("SO-1", "CANCELLED") == 1
     assert rsv.consume_reservation("SO-1") == 1
-    for sql, _ in fake_frappe.db.sql_calls:
-        assert sql == " ".join(locking.LOCK_RESERVATIONS_OF_DOC.split())
+    for sql, _ in fake_frappe.db.sql_calls:  # câu khoá đọc luôn cả status (đọc hiện tại)
+        assert sql == " ".join(locking.LOCK_RESERVATIONS_OF_DOC_WITH_STATUS.split())
 
 
 def test_tender_stock_locks_item_batches_first_and_simulate_does_not(

@@ -701,7 +701,9 @@ class TestEmployeeRoleAndApproverQueue(tu.VitaTestCase):
                 ignore_permissions=True
             )
 
-    def test_employee_role_actor_is_decided_by_the_matrix_not_by_docperm(self) -> None:
+    def test_employee_role_actor_is_decided_by_the_matrix_and_has_no_direct_write(self) -> None:
+        """DocPerm Employee chỉ có read/print/export/report: ghi trực tiếp (REST /api/resource) bị
+        chặn ở lớp DocPerm; mọi thay đổi đi qua service (ignore_permissions) sau khi api kiểm ma trận."""
         allowed = tu.make_actor(
             "er-allowed",
             designation="VT Emp Allowed",
@@ -709,6 +711,7 @@ class TestEmployeeRoleAndApproverQueue(tu.VitaTestCase):
             grants=[
                 ("mod_contracts", "create", ("OWN_ONLY",)),
                 ("mod_contracts", "read", ("OWN_ONLY",)),
+                ("mod_contracts", "write", ("OWN_ONLY",)),
             ],
         )
         denied = tu.make_actor(
@@ -716,14 +719,34 @@ class TestEmployeeRoleAndApproverQueue(tu.VitaTestCase):
         )
         values = {"doctype": "Vita Contract", "title": "t", "party": "p"}
         with tu.as_user(allowed.user):
-            doc = frappe.get_doc(values).insert()  # create: owner còn rỗng lúc kiểm quyền
+            with self.assertRaises(frappe.PermissionError):  # DocPerm Employee không có create
+                frappe.get_doc(values).insert()
+            doc = frappe.get_doc(values).insert(ignore_permissions=True)  # đường service
             self.assertEqual(doc.owner, allowed.user)
             self.assertTrue(frappe.has_permission("Vita Contract", "read", doc=doc))
-            self.assertFalse(  # ma trận không cấp write
+            self.assertFalse(  # DocPerm không có write dù ma trận cấp write
                 frappe.has_permission("Vita Contract", "write", doc=doc, raise_exception=False)
             )
-        with tu.as_user(denied.user), self.assertRaises(frappe.PermissionError):
-            frappe.get_doc(values).insert()  # DocPerm cho qua, ma trận (deny by default) chặn
+        with tu.as_user(denied.user):
+            self.assertFalse(  # DocPerm cho đọc, ma trận (deny by default) chặn
+                frappe.has_permission("Vita Contract", "read", doc=doc, raise_exception=False)
+            )
+
+    def test_has_permission_reads_owner_from_db_not_from_the_in_memory_object(self) -> None:
+        owner = tu.make_actor(
+            "er-owner",
+            designation="VT Emp Owner",
+            roles=("Employee",),
+            grants=[("mod_contracts", "read", ("OWN_ONLY",))],
+        )
+        doc = frappe.get_doc(
+            {"doctype": "Vita Contract", "title": "t", "party": "p", "owner": "x@example.com"}
+        ).insert(ignore_permissions=True)
+        frappe.db.set_value("Vita Contract", doc.name, "owner", "someone-else@example.com")
+        with tu.as_user(owner.user):
+            forged = frappe.get_doc("Vita Contract", doc.name)
+            forged.owner = owner.user  # người gọi tự sửa owner trong bộ nhớ
+            self.assertFalse(frappe_api.has_permission(forged, owner.user, "read"))
 
     def test_settings_doctypes_stay_closed_to_employee_role(self) -> None:
         user = tu.make_actor("er-settings", designation="VT Emp Settings", roles=("Employee",))
@@ -740,12 +763,16 @@ class TestEmployeeRoleAndApproverQueue(tu.VitaTestCase):
         first = tu.make_actor("aq-1", designation=position, roles=("Employee",), grants=grants)
         second = tu.make_actor("aq-2", designation=position, roles=("Employee",))
         requester = tu.make_actor("aq-req", grants=tu.full_grants())
-        from vita_erp.modules.approvals.api import endpoints as approvals_api
+        from vita_erp.modules.approvals.services import approval_service
 
-        with tu.as_user(requester.user):
-            name = approvals_api.submit_for_approval(
-                "Vita Purchase Request", tu.uid("PR"), "1000", [[first.user], [second.user]], 48
-            )["name"]
+        name = approval_service.submit(
+            "Vita Purchase Request",
+            tu.uid("PR"),
+            Decimal(1000),
+            requester.user,
+            [[first.user], [second.user]],
+            48,
+        )
 
         def visible(user: str) -> list[str]:
             with tu.as_user(user):
@@ -765,6 +792,8 @@ class TestEmployeeRoleAndApproverQueue(tu.VitaTestCase):
             f",{first.user},",
         )
         with tu.as_user(first.user):
+            from vita_erp.modules.approvals.api import endpoints as approvals_api
+
             approvals_api.approve(name)
         self.assertEqual(visible(first.user), [])  # đã duyệt: rời hàng đợi
         self.assertEqual(

@@ -158,7 +158,7 @@ test('tích luỹ Túi: quy đổi qua UOM, trả hàng trừ ngược, SKU thi�
 })
 
 test('bán lẻ: RBAC không thấy giá vốn, tắt module chặn route', async ({ page }) => {
-  await seed(page, { path: '/' })
+  await seed(page, { path: '/vita/' })
   const asDemo = await apiOk(page, 'demo@vita', `${M.RET}simulate_order`, { customer: 'Bệnh viện A', lines: JSON.stringify([{ item: 'GANG-TAY', qty_tui: '1' }]) })
   const asManager = await apiOk(page, 'manager@vita', `${M.RET}simulate_order`, { customer: 'Bệnh viện A', lines: JSON.stringify([{ item: 'GANG-TAY', qty_tui: '1' }]) })
   expect((asDemo['lines'] as Record<string, unknown>[])[0]).toHaveProperty('cost')

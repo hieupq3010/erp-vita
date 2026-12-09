@@ -32,6 +32,13 @@ class ApprovalError(VitaError):
     http_status = 409
 
 
+class DuplicateApprovalError(ApprovalError):
+    """Chứng từ đã có phiếu duyệt đang mở: không tạo phiếu thứ hai."""
+
+    code = "ERR_DUPLICATE_APPROVAL"
+    http_status = 409
+
+
 class NoApproverError(ApprovalError):
     """Một cấp duyệt không có người duyệt cụ thể: không tạo luồng không ai duyệt được."""
 
@@ -68,3 +75,17 @@ class InvalidGrantError(VitaError):
 class InvalidArgumentError(VitaError):
     code = "ERR_BAD_ARGUMENT"
     http_status = 400
+
+
+class NotFoundError(VitaError):
+    """Chứng từ tham chiếu không tồn tại (không tiết lộ chứng từ của người khác)."""
+
+    code = "ERR_NOT_FOUND"
+    http_status = 404
+
+
+class ReservationConflictError(VitaError):
+    """Chứng từ đã giữ chỗ cùng mặt hàng/kho với số lượng khác: phải trả chỗ cũ trước."""
+
+    code = "ERR_RESERVATION_CONFLICT"
+    http_status = 409

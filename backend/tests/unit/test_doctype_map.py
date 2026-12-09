@@ -8,7 +8,7 @@ from typing import Any
 
 from vita_erp import hooks
 from vita_erp.vita_core import registry
-from vita_erp.vita_core.doctype_map import DOCTYPE_MODULE
+from vita_erp.vita_core.doctype_map import APPROVAL_OPEN_STATUSES, DOCTYPE_MODULE, SINGLE_DOCTYPES
 
 
 def _root() -> Path:
@@ -52,16 +52,20 @@ def test_scoped_doctypes_have_department_branch_fields():
             assert {"department", "branch"} <= fields, name
 
 
-# Vị trí không phải System Manager chỉ qua được kiểm Role của Frappe nếu DocType cấp quyền cho vai
-# trò chuẩn "Employee"; sau đó hook ma trận (deny by default) mới là lớp quyết định thật.
+# Vị trí không phải System Manager chỉ qua được kiểm Role của Frappe nếu DocType cấp quyền ĐỌC cho vai
+# trò chuẩn "Employee"; hook ma trận (deny by default) mới là lớp quyết định thật. Employee KHÔNG có
+# quyền ghi trực tiếp: mọi thay đổi đi qua service (ignore_permissions) để không vòng qua quy tắc
+# nghiệp vụ bằng REST /api/resource.
 SYSTEM_MANAGER_ONLY = {"Vita HRM Settings"}
+EMPLOYEE_ONLY_READ = {"read", "print", "export", "report"}
+WRITE_PTYPES = ("write", "create", "delete", "submit", "cancel", "amend", "import", "share")
 
 
 def _roles(d: dict[str, Any]) -> dict[str, dict[str, Any]]:
     return {p["role"]: p for p in d["permissions"]}
 
 
-def test_mapped_doctypes_grant_employee_docperm_so_matrix_hooks_decide():
+def test_mapped_doctypes_give_employee_read_only_docperm():
     for name, d in _doctypes().items():
         if name not in DOCTYPE_MODULE or name in SYSTEM_MANAGER_ONLY:
             continue
@@ -69,10 +73,85 @@ def test_mapped_doctypes_grant_employee_docperm_so_matrix_hooks_decide():
         assert "System Manager" in perms, name
         emp = perms.get("Employee")
         assert emp is not None, f"{name} thiếu DocPerm Employee"
-        for ptype in ("read", "write", "create", "delete", "print", "export", "report"):
+        for ptype in EMPLOYEE_ONLY_READ:
             assert emp.get(ptype) == 1, f"{name}/{ptype}"
-        for ptype in ("submit", "cancel"):  # chỉ khi DocType submittable
-            assert emp.get(ptype) == (1 if d.get("is_submittable") else None), f"{name}/{ptype}"
+        for ptype in WRITE_PTYPES:
+            assert not emp.get(ptype), f"{name}/{ptype}: Employee không được ghi trực tiếp"
+
+
+def test_no_role_but_system_manager_and_employee_on_mapped_doctypes():
+    for name, d in _doctypes().items():
+        if name in DOCTYPE_MODULE:
+            assert set(_roles(d)) <= {"System Manager", "Employee"}, name
+
+
+# Trường do service tính/ghi phải read_only (phòng thủ nhiều lớp; service dùng ignore_permissions,
+# db_set/set_value nên không bị ảnh hưởng).
+SERVICE_MANAGED = {
+    "Vita Approval Request": {
+        "requester", "amount", "flow_json", "current_level", "status", "sla_deadline",
+        "audit_json", "ticket_type", "trip_from", "trip_to", "pending_approvers",
+    },
+    "Vita Checkin": {"inside_geofence", "geofence", "distance_m", "lat", "lng", "time"},
+    "Vita Leave Balance": {"carryover", "accrued_ytd", "approved_used", "pending_reserved"},
+    "Vita Leave Request": {"status", "days"},
+    "Vita Purchase Request": {"status", "total", "lines_json"},
+    "Vita Sales Quotation": {"status", "total", "lines_json"},
+    "Vita Invoice Draft": {"net", "tax", "total", "lines_json"},
+    "Vita Stock Reservation": {"status", "qty", "lot_id", "reserved_for"},
+    "Vita Tender": {"called_qty", "status"},
+    "Vita Tender Call Off": {"status", "qty"},
+    "Vita Contract": {"status"},
+    "Vita Purchase Pool": {"locked"},
+    "Vita Approval Delegation": {"delegator", "delegate"},
+}  # fmt: skip
+
+
+def test_service_managed_fields_are_read_only():
+    dts = _doctypes()
+    for name, wanted in SERVICE_MANAGED.items():
+        fields = {f["fieldname"]: f for f in dts[name]["fields"]}
+        for fieldname in wanted:
+            assert fields[fieldname].get("read_only") == 1, f"{name}.{fieldname}"
+
+
+def test_submittable_doctypes_have_amended_from_link_to_self():
+    for name, d in _doctypes().items():
+        fields = {f["fieldname"]: f for f in d["fields"]}
+        if d.get("is_submittable"):
+            f = fields["amended_from"]
+            assert (f["fieldtype"], f["options"]) == ("Link", name)
+            assert (f.get("read_only"), f.get("no_copy"), f.get("print_hide")) == (1, 1, 1)
+        else:
+            assert "amended_from" not in fields, name
+
+
+def test_every_doctype_json_has_fixed_modified_timestamp():
+    for name, d in _doctypes().items():
+        assert d["modified"] == "2026-12-09 00:00:00.000000", name
+
+
+def test_controller_class_name_matches_doctype_name_without_spaces():
+    """Frappe nạp controller bằng `doctype.replace(' ', '')`: tên lớp sai (VitaErpSettings thay vì
+    VitaERPSettings) làm bench migrate/khởi tạo DocType lỗi."""
+    for f in sorted(_root().glob("*/*.json")):
+        name = json.loads(f.read_text(encoding="utf-8"))["name"]
+        controller = f.with_suffix(".py")
+        assert controller.exists(), name
+        assert f"class {name.replace(' ', '')}(" in controller.read_text(encoding="utf-8"), name
+
+
+def test_single_doctypes_constant_matches_json():
+    singles = {n for n, d in _doctypes().items() if n in DOCTYPE_MODULE and d.get("issingle")}
+    assert singles == set(SINGLE_DOCTYPES)
+
+
+def test_approval_open_statuses_match_domain():
+    from vita_erp.modules.approvals.domain import serialization as ser
+
+    assert tuple(APPROVAL_OPEN_STATUSES) == tuple(ser.OPEN_STATUSES)
+    status = {f["fieldname"]: f for f in _doctypes()["Vita Approval Request"]["fields"]}["status"]
+    assert set(APPROVAL_OPEN_STATUSES) <= set(status["options"].split(chr(10)))
 
 
 def test_settings_and_core_doctypes_stay_system_manager_only():

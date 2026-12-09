@@ -7,19 +7,14 @@ app_description = "Vita ERP v2 - modular monolith tren Frappe"
 app_email = "it@novamed.vn"
 app_license = "Proprietary"
 
-# SPA /vita/... do trang www/vita phuc vu (giong cach nvm_web lam voi /nvm)
+required_apps = ["frappe", "erpnext"]
+
+# SPA /vita/... do trang www/vita phuc vu (giong cach nvm_web lam voi /nvm). /api/vita/health va
+# /api/vita/metrics khong co route website: Frappe xu ly moi /api/* truoc website router, nen dung
+# truc tiep /api/method/vita_erp.vita_core.frappe_api.health|metrics (hoac rewrite o nginx, xem
+# deploy/).
 website_route_rules = [
     {"from_route": "/vita/<path:app_path>", "to_route": "vita"},
-    # URL ops/canary đã ghi trong tài liệu; ánh xạ sang method whitelisted. Nếu Frappe xử lý /api/*
-    # trước website router thì cần rewrite ở nginx (xem deploy/), hai method vẫn gọi được trực tiếp.
-    {
-        "from_route": "/api/vita/health",
-        "to_route": "api/method/vita_erp.vita_core.frappe_api.health",
-    },
-    {
-        "from_route": "/api/vita/metrics",
-        "to_route": "api/method/vita_erp.vita_core.frappe_api.metrics",
-    },
 ]
 
 # X-Request-ID + số đo độ trễ/mã trạng thái (frappe.call truyền response/request theo tên tham số)
@@ -58,8 +53,12 @@ vita_approval_handlers = [
     "vita_erp.modules.hrm.services.approval_handler.on_approval_result",
 ]
 
-# Custom Field trên Sales Order/Batch (idempotent)
-after_install = ["vita_erp.setup.custom_fields.ensure_custom_fields"]
+# Custom Field trên Sales Order/Batch (idempotent); sau cài: hàng cấu hình module + cache cờ module.
+# Ma trận quyền KHÔNG được nạp sẵn (deny by default): xem docstring vita_erp.setup.install.
+after_install = [
+    "vita_erp.setup.custom_fields.ensure_custom_fields",
+    "vita_erp.setup.install.seed_module_configs",
+]
 after_migrate = [
     "vita_erp.setup.custom_fields.ensure_custom_fields",
     "vita_erp.vita_core.frappe_api.warm_module_cache",

@@ -11,13 +11,13 @@ async function purchase(page: Page, user = 'demo@vita'): Promise<string> {
 }
 
 test('5. tắt module: menu biến mất, URL trực tiếp bị chặn ERR_MODULE_DISABLED, bật lại dữ liệu còn nguyên', async ({ page }) => {
-  await seed(page, { path: '/' })
+  await seed(page, { path: '/vita/' })
   const name = await purchase(page)
   await page.goto('/vita/purchase')
   await expect(nav(page, 'purchase')).toBeVisible()
   await expect(page.getByTestId('list-row')).toHaveCount(1)
 
-  await page.goto('/admin/modules')
+  await page.goto('/vita/admin/modules')
   await page.getByTestId('toggle-mod_purchase').click()
   await expect(nav(page, 'purchase')).toHaveCount(0)
   await page.goto('/vita/purchase')
@@ -28,7 +28,7 @@ test('5. tắt module: menu biến mất, URL trực tiếp bị chặn ERR_MODU
   const r = await api(page, 'demo@vita', `${M.P}submit_request`, { name })
   expect(r).toMatchObject({ ok: false, code: 'ERR_MODULE_DISABLED' })
 
-  await page.goto('/admin/modules')
+  await page.goto('/vita/admin/modules')
   await page.getByTestId('toggle-mod_purchase').click()
   await expect(nav(page, 'purchase')).toBeVisible()
   await nav(page, 'purchase').click()
@@ -62,7 +62,7 @@ test('6. vị trí thấp (chỉ đọc): không có nút tạo/duyệt/huỷ/in
 
   await page.goto('/vita/purchase/new')
   await expect(code(page)).toHaveText('ERR_PERMISSION_DENIED')
-  await page.goto('/admin/modules')
+  await page.goto('/vita/admin/modules')
   await expect(code(page)).toHaveText('ERR_PERMISSION_DENIED')
   await page.goto('/vita/approvals/delegation')
   await expect(code(page)).toHaveText('ERR_PERMISSION_DENIED')

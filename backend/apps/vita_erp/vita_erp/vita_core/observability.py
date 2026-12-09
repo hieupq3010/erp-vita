@@ -15,7 +15,8 @@ REDACTED = "[REDACTED]"
 # Tên khoá nhạy cảm (không phân biệt hoa thường); "session id" nhận cả session_id/session-id.
 _KEY_WORDS = (
     r"passw(?:or)?d|passwd|pwd|token|api[\s_-]?key|secret|authorization|set-cookie|cookie"
-    r"|csrf|session[\s_-]?id"
+    r"|csrf|session[\s_-]?id|private[\s_-]?key|access[\s_-]?key|credential|jwt"
+    r"|(?<![a-z])otp(?![a-z])"
 )
 # Khoá của dict: khớp ở bất kỳ vị trí nào trong tên, hoặc đúng "sid"
 _SECRET_KEY = re.compile(rf"(?:{_KEY_WORDS})|^sid$", re.I)
@@ -41,7 +42,10 @@ _PLAIN_KV = re.compile(
     re.I,
 )
 _EMAIL = re.compile(r"[\w.+-]+@[\w-]+(\.[\w-]+)+")
-_PHONE = re.compile(r"(?<!\d)(\+?\d[\d .-]{8,}\d)(?!\d)")
+# Số điện thoại VN: bắt đầu bằng +84 hoặc 0, đúng 9-10 chữ số sau đó (dấu cách/chấm/gạch được phép
+# giữa các số); không ăn số tiền như 5000000000 hay "1 500 000 000" (không mở đầu bằng 0/+84, và
+# không cắt giữa một dãy số dài hơn).
+_PHONE = re.compile(r"(?<![\w.,+-])(?:\+84|0)(?:[ .-]?\d){9,10}(?![\w]|[.,]\d)")
 
 _REQUEST_ID_OK = re.compile(r"[A-Za-z0-9._-]{1,64}")
 _request_id_var: ContextVar[str | None] = ContextVar("vita_request_id", default=None)

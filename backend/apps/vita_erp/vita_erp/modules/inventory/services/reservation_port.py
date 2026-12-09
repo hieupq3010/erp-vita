@@ -15,6 +15,9 @@ class FrappeStockReservation:
     def reserve(self, reserved_for: str, lines: Sequence[StockRequest]) -> None:
         # Mô phỏng hết trước (không ghi DB): thiếu một dòng thì không giữ dòng nào.
         for ln in lines:
+            if reservation_service.existing_reserved(reserved_for, ln.item, ln.warehouse) > 0:
+                # đã giữ cho chứng từ này: reserve() sẽ trả phần đã giữ (không đòi tồn thêm)
+                continue
             short = reservation_service.simulate(ln.item, ln.warehouse, ln.qty).shortage
             if short > 0:
                 raise InsufficientStockError(f"không đủ tồn khả dụng cho {ln.item} (thiếu {short})")

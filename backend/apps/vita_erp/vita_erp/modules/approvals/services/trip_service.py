@@ -8,9 +8,11 @@ from typing import Any
 
 import frappe  # type: ignore[import-not-found]
 
+from vita_erp.vita_core.errors import PermissionDeniedError
+
 from ..domain import serialization as ser
 from ..domain import ticket_types as tt
-from .approval_service import REQUEST, submit
+from .approval_service import REQUEST, default_levels, sla_hours_setting, submit
 
 
 def submit_business_trip(
@@ -32,6 +34,22 @@ def submit_business_trip(
         {"ticket_type": tt.BUSINESS_TRIP, "trip_from": trip_from, "trip_to": trip_to},
     )
     return name
+
+
+def submit_own_trip(requester: str, trip_from: date, trip_to: date) -> str:
+    """Đường API: cấp duyệt và SLA lấy từ cấu hình, người gọi không chọn được."""
+    return submit_business_trip(
+        requester, trip_from, trip_to, default_levels(), sla_hours_setting()
+    )
+
+
+def submit_trip_from_ref(ref_name: str, caller: str) -> str:
+    """`submit_for_approval` với ref_doctype BUSINESS_TRIP: `ref_name` = `<user>:<từ>:<đến>` và
+    `<user>` phải chính là người gọi (không gửi giùm người khác)."""
+    user, trip_from, trip_to = tt.parse_trip_ref(ref_name)
+    if user != caller:
+        raise PermissionDeniedError("business trip belongs to another user")
+    return submit_own_trip(caller, trip_from, trip_to)
 
 
 class FrappeBusinessTrips:

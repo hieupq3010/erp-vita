@@ -47,7 +47,7 @@ def create_draft(customer: str, lines_json: str, tax_inclusive: bool) -> str:
             "lines_json": lines_json,
         }
     )
-    doc.insert()
+    doc.insert(ignore_permissions=True)  # quyền đã kiểm ở api
     return str(doc.name)
 
 

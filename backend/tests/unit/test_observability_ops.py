@@ -455,6 +455,5 @@ def test_hooks_register_request_hooks_and_routes() -> None:
     assert hooks.before_request == ["vita_erp.vita_core.request_context.before_request"]
     assert hooks.after_request == ["vita_erp.vita_core.request_context.after_request"]
     rules = {r["from_route"]: r["to_route"] for r in hooks.website_route_rules}
-    assert rules["/api/vita/health"] == "api/method/vita_erp.vita_core.frappe_api.health"
-    assert rules["/api/vita/metrics"] == "api/method/vita_erp.vita_core.frappe_api.metrics"
-    assert rules["/vita/<path:app_path>"] == "vita"
+    assert rules == {"/vita/<path:app_path>": "vita"}  # /api/* do Frappe xử lý trước website router
+    assert hooks.required_apps == ["frappe", "erpnext"]

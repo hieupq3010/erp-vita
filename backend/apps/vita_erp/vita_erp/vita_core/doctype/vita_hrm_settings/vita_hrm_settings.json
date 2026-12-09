@@ -1,79 +1,80 @@
 {
- "doctype": "DocType",
- "name": "Vita HRM Settings",
- "module": "Vita Core",
- "engine": "InnoDB",
- "track_changes": 1,
- "issingle": 1,
- "is_submittable": 0,
- "fields": [
-  {
-   "fieldname": "base_annual_leave_days",
-   "fieldtype": "Float",
-   "label": "Base Annual Leave Days",
-   "default": "12"
-  },
-  {
-   "fieldname": "tenure_step_years",
-   "fieldtype": "Int",
-   "label": "Tenure Step Years",
-   "default": "5"
-  },
-  {
-   "fieldname": "tenure_bonus_days",
-   "fieldtype": "Float",
-   "label": "Tenure Bonus Days",
-   "default": "1"
-  },
-  {
-   "fieldname": "min_attendance_ratio",
-   "fieldtype": "Float",
-   "label": "Min Attendance Ratio",
-   "default": "0.5"
-  },
-  {
-   "fieldname": "carry_over_max",
-   "fieldtype": "Float",
-   "label": "Carry Over Max",
-   "default": "5"
-  },
-  {
-   "fieldname": "include_probation_after_confirmed",
-   "fieldtype": "Check",
-   "label": "Include Probation After Confirmed",
-   "default": "1"
-  },
-  {
-   "fieldname": "enable_external_geocoding",
-   "fieldtype": "Check",
-   "label": "Enable External Geocoding",
-   "default": "0"
-  },
-  {
-   "fieldname": "geocoder_base_url",
-   "fieldtype": "Data",
-   "label": "Geocoder Base Url"
-  },
-  {
-   "fieldname": "leave_types_track_balance",
-   "fieldtype": "Small Text",
-   "label": "Loại nghỉ trừ quỹ phép (JSON)",
-   "default": "{\"Phép năm\": true}"
-  },
-  {
-   "fieldname": "exempt_designations",
-   "fieldtype": "Small Text",
-   "label": "Vị trí miễn chấm công (JSON)",
-   "default": "[\"Giám đốc\",\"Tổng giám đốc\",\"CEO\",\"Phó giám đốc\"]"
-  }
- ],
- "permissions": [
-  {
-   "role": "System Manager",
-   "read": 1,
-   "write": 1,
-   "create": 1,
-   "delete": 1
-  }
- ]
+	"doctype": "DocType",
+	"name": "Vita HRM Settings",
+	"module": "Vita Core",
+	"modified": "2026-12-09 00:00:00.000000",
+	"engine": "InnoDB",
+	"track_changes": 1,
+	"issingle": 1,
+	"is_submittable": 0,
+	"fields": [
+		{
+			"fieldname": "base_annual_leave_days",
+			"fieldtype": "Float",
+			"label": "Base Annual Leave Days",
+			"default": "12"
+		},
+		{
+			"fieldname": "tenure_step_years",
+			"fieldtype": "Int",
+			"label": "Tenure Step Years",
+			"default": "5"
+		},
+		{
+			"fieldname": "tenure_bonus_days",
+			"fieldtype": "Float",
+			"label": "Tenure Bonus Days",
+			"default": "1"
+		},
+		{
+			"fieldname": "min_attendance_ratio",
+			"fieldtype": "Float",
+			"label": "Min Attendance Ratio",
+			"default": "0.5"
+		},
+		{
+			"fieldname": "carry_over_max",
+			"fieldtype": "Float",
+			"label": "Carry Over Max",
+			"default": "5"
+		},
+		{
+			"fieldname": "include_probation_after_confirmed",
+			"fieldtype": "Check",
+			"label": "Include Probation After Confirmed",
+			"default": "1"
+		},
+		{
+			"fieldname": "enable_external_geocoding",
+			"fieldtype": "Check",
+			"label": "Enable External Geocoding",
+			"default": "0"
+		},
+		{
+			"fieldname": "geocoder_base_url",
+			"fieldtype": "Data",
+			"label": "Geocoder Base Url"
+		},
+		{
+			"fieldname": "leave_types_track_balance",
+			"fieldtype": "Small Text",
+			"label": "Loại nghỉ trừ quỹ phép (JSON)",
+			"default": "{\"Phép năm\": true}"
+		},
+		{
+			"fieldname": "exempt_designations",
+			"fieldtype": "Small Text",
+			"label": "Vị trí miễn chấm công (JSON)",
+			"default": "[\"Giám đốc\",\"Tổng giám đốc\",\"CEO\",\"Phó giám đốc\"]"
+		}
+	],
+	"permissions": [
+		{
+			"role": "System Manager",
+			"read": 1,
+			"write": 1,
+			"create": 1,
+			"delete": 1
+		}
+	]
 }

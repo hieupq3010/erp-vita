@@ -165,7 +165,7 @@ test('rổ mua chung: không có pháp nhân nhập khẩu thì không khoá đ�
 })
 
 test('thầu: tắt module chặn mọi route và API; kéo theo khi kho tắt', async ({ page }) => {
-  await seed(page, { modules: { mod_inventory: true, mod_tender_moq: false }, path: '/' })
+  await seed(page, { modules: { mod_inventory: true, mod_tender_moq: false }, path: '/vita/' })
   await expect(page.locator('[data-nav="tender"]')).toHaveCount(0)
   for (const path of ['/vita/tender', '/vita/tender/call-offs', '/vita/tender/fefo', '/vita/tender/pools', '/vita/tender/pools/PP-0001']) {
     await page.goto(path)

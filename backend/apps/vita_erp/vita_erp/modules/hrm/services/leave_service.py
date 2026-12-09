@@ -55,9 +55,9 @@ def balance_row(employee: str, year: int, *, lock: bool, create: bool) -> Any:
         doc = frappe.get_doc({"doctype": BALANCE_DT, "employee": employee, "year": year})
         doc.insert(ignore_permissions=True)
         name = doc.name
-    if lock:
-        frappe.db.sql(f"select name from `tab{BALANCE_DT}` where name=%s for update", (name,))  # noqa: S608
-    return frappe.get_doc(BALANCE_DT, name)
+    # get_doc(for_update=True) = SELECT ... FOR UPDATE (đọc hiện tại): khoá và đọc số dư mới nhất
+    # trong một bước (khoá riêng rồi get_doc thường có thể trả ảnh chụp cũ).
+    return frappe.get_doc(BALANCE_DT, name, for_update=lock)
 
 
 def balance_numbers(row: Any, s: LeaveSettings, today: date, year: int) -> dict[str, Decimal]:
@@ -227,21 +227,26 @@ def _finalize(req: Any, row: Any, action: str) -> str:
 def finalize_from_approval(name: str, approved: bool) -> str:
     """Kết quả từ phiếu duyệt chung (hook vita_approval_handlers): chỉ đơn đang Pending Approval;
     khoá dòng quỹ trước, chuyển quỹ giữ chỗ -> đã dùng (duyệt) hoặc hoàn (từ chối). Idempotent."""
-    status = frappe.db.get_value(REQUEST_DT, name, "status")
-    if status != "Pending Approval":  # đã xử lý, hoặc phiếu duyệt trỏ tới đơn không có
-        return str(status or "")
-    req = frappe.get_doc(REQUEST_DT, name)
+    if not frappe.db.exists(REQUEST_DT, name):  # phiếu duyệt trỏ tới đơn không có
+        return ""
+    req = frappe.get_doc(REQUEST_DT, name, for_update=True)  # khoá rồi kiểm lại trạng thái
+    if req.status != "Pending Approval":  # đã xử lý ở giao dịch khác
+        return str(req.status or "")
     row = balance_row(req.employee, leave_year(req.from_date, req.to_date), lock=True, create=False)
     return _finalize(req, row, "approve" if approved else "reject")
 
 
 def decide_leave(name: str, approve: Any) -> dict[str, Any]:
-    req = frappe.get_doc(REQUEST_DT, name)
-    rec = rbac.Record(owner=req.owner, department=req.department, branch=req.branch)
-    check(MODULE, "approve", rec)
-    if req.owner == frappe.session.user:
+    peek = frappe.get_doc(REQUEST_DT, name)
+    check(
+        MODULE,
+        "approve",
+        rbac.Record(owner=peek.owner, department=peek.department, branch=peek.branch),
+    )
+    if peek.owner == frappe.session.user:
         frappe.local.response["http_status_code"] = 403
         raise PermissionDeniedError("self-approval forbidden")
+    req = frappe.get_doc(REQUEST_DT, name, for_update=True)  # khoá rồi kiểm lại trạng thái
     if req.status != "Pending Approval":
         raise ValueError(f"request is {req.status}")
     row = balance_row(req.employee, leave_year(req.from_date, req.to_date), lock=True, create=False)
@@ -250,9 +255,13 @@ def decide_leave(name: str, approve: Any) -> dict[str, Any]:
 
 
 def cancel_leave(name: str) -> dict[str, Any]:
-    req = frappe.get_doc(REQUEST_DT, name)
-    rec = rbac.Record(owner=req.owner, department=req.department, branch=req.branch)
-    check(MODULE, "cancel", rec)
+    peek = frappe.get_doc(REQUEST_DT, name)
+    check(
+        MODULE,
+        "cancel",
+        rbac.Record(owner=peek.owner, department=peek.department, branch=peek.branch),
+    )
+    req = frappe.get_doc(REQUEST_DT, name, for_update=True)  # khoá rồi kiểm lại trạng thái
     action = cancel_action(req.status)  # ValueError nếu trạng thái không huỷ được
     row = balance_row(req.employee, leave_year(req.from_date, req.to_date), lock=True, create=False)
     if row is not None and draws_balance(req.leave_type, load_settings()):

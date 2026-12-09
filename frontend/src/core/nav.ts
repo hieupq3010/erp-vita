@@ -1,7 +1,7 @@
 import type { NavItem } from './access'
 
 export const NAV: readonly NavItem[] = [
-  { id: 'home', label: 'Tổng quan', module: 'mod_core', route: '/' },
+  { id: 'home', label: 'Tổng quan', module: 'mod_core', route: '/vita/home' },
   { id: 'approvals', label: 'Phê duyệt', module: 'mod_approvals', route: '/vita/approvals' },
   { id: 'purchase', label: 'Mua hàng', module: 'mod_purchase', route: '/vita/purchase' },
   { id: 'sales', label: 'Bán hàng', module: 'mod_sales', route: '/vita/sales' },
@@ -11,6 +11,6 @@ export const NAV: readonly NavItem[] = [
   { id: 'retail', label: 'Bán lẻ', module: 'mod_retail', route: '/vita/retail' },
   { id: 'hrm', label: 'Nhân sự', module: 'mod_hrm', route: '/vita/hrm' },
   { id: 'tender', label: 'Thầu & MOQ', module: 'mod_tender_moq', route: '/vita/tender' },
-  { id: 'admin-modules', label: 'Bật/Tắt module', module: 'mod_core', route: '/admin/modules', requires: 'lock_unlock' },
-  { id: 'admin-rbac', label: 'Phân quyền vị trí', module: 'mod_core', route: '/admin/rbac', requires: 'lock_unlock' },
+  { id: 'admin-modules', label: 'Bật/Tắt module', module: 'mod_core', route: '/vita/admin/modules', requires: 'lock_unlock' },
+  { id: 'admin-rbac', label: 'Phân quyền vị trí', module: 'mod_core', route: '/vita/admin/rbac', requires: 'lock_unlock' },
 ]

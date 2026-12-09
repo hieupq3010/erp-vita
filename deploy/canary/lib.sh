@@ -32,7 +32,27 @@ reject_unsafe() {
   esac
 }
 
+# Kiểm DEPLOY_SSH: chỉ user@host/alias. Không được bắt đầu bằng '-' (ssh sẽ hiểu là tuỳ chọn, ví dụ -oProxyCommand=...),
+# không chứa khoảng trắng/xuống dòng. `[[ =~ ]]` neo cả chuỗi nên giá trị nhiều dòng không lọt qua.
+validate_ssh_target() {
+  local re='^[A-Za-z0-9._@:-]+$'
+  [[ "$DEPLOY_SSH" =~ $re ]] || die "DEPLOY_SSH không hợp lệ (chỉ cho phép chữ, số, . _ @ : -)."
+  case "$DEPLOY_SSH" in
+    -*) die "DEPLOY_SSH không được bắt đầu bằng '-'." ;;
+  esac
+}
+
+# Kiểm giá trị đưa vào lệnh git từ xa (RELEASE_REF, GIT_REMOTE): ký tự an toàn, không bắt đầu bằng '-', không xuống dòng.
+validate_git_arg() {
+  local label="$1" value="$2" re='^[A-Za-z0-9._/@:+-]+$'
+  [[ "$value" =~ $re ]] || die "$label không hợp lệ (chỉ cho phép chữ, số, . _ / @ : + -)."
+  case "$value" in
+    -*) die "$label không được bắt đầu bằng '-'." ;;
+  esac
+}
+
 init_common() {
+  validate_ssh_target
   REPO_DIR="${REPO_DIR:-$DEPLOY_PATH/src/erp-vita}"
   PYTHON_BIN="${PYTHON_BIN:-python3}"
   WEBAPP_BUILD="${WEBAPP_BUILD:-server}"
@@ -54,7 +74,7 @@ run_remote() {
   if [ "$DRY" -eq 1 ]; then
     echo "[dry-run] ssh $DEPLOY_SSH: $*"
   else
-    ssh -o BatchMode=yes "$DEPLOY_SSH" "$@"
+    ssh -o BatchMode=yes -- "$DEPLOY_SSH" "$@"
   fi
 }
 
@@ -108,7 +128,7 @@ preflight() {
     echo "[dry-run] preflight: sẽ đọc /proc/meminfo và df qua ssh (đặt PREFLIGHT_LIVE=yes để đọc thật)"
     return 0
   fi
-  out="$(ssh -o BatchMode=yes "$DEPLOY_SSH" "awk '/^MemTotal:/{m=\$2} /^SwapTotal:/{s=\$2} END{print m, s}' /proc/meminfo; df -Pk '$DEPLOY_PATH' | awk 'NR==2{print \$4}'")" ||
+  out="$(ssh -o BatchMode=yes -- "$DEPLOY_SSH" "awk '/^MemTotal:/{m=\$2} /^SwapTotal:/{s=\$2} END{print m, s}' /proc/meminfo; df -Pk '$DEPLOY_PATH' | awk 'NR==2{print \$4}'")" ||
     die "Preflight: không đọc được thông tin máy chủ qua ssh."
   mem="$(echo "$out" | sed -n 1p | awk '{print $1}')"
   swap="$(echo "$out" | sed -n 1p | awk '{print $2}')"
@@ -146,6 +166,6 @@ render_nginx() {
     echo "[dry-run] ghi nginx conf (${pct}% canary) vào $DEPLOY_SSH:$NGINX_CONF_PATH rồi nginx -t && reload. Dòng chia lưu lượng:"
     printf '%s\n' "$rendered" | grep -E '^[[:space:]]*(split_clients|[0-9]+% |[*] )' | sed 's/^/    /'
   else
-    printf '%s\n' "$rendered" | ssh -o BatchMode=yes "$DEPLOY_SSH" "sudo tee '$NGINX_CONF_PATH' >/dev/null && sudo nginx -t && sudo nginx -s reload"
+    printf '%s\n' "$rendered" | ssh -o BatchMode=yes -- "$DEPLOY_SSH" "sudo tee '$NGINX_CONF_PATH' >/dev/null && sudo nginx -t && sudo nginx -s reload"
   fi
 }
