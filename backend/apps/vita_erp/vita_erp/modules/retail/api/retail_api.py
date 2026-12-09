@@ -12,18 +12,13 @@ from vita_erp.modules.retail.services import (
     commission_service,
     pricing_service,
 )
-from vita_erp.vita_core.errors import PermissionDeniedError
-from vita_erp.vita_core.frappe_api import check, map_errors, module_guard, record_of
+from vita_erp.vita_core.frappe_api import can, check, map_errors, module_guard, record_of
 
 MOD = "mod_retail"
 
 
 def _allowed(action: str) -> bool:
-    try:
-        check(MOD, action)
-    except PermissionDeniedError:
-        return False
-    return True
+    return can(MOD, action)
 
 
 def _check_record(action: str, doctype: str, name: str) -> None:

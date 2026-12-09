@@ -7,7 +7,7 @@ const who = process.env.WHO || 'Administrator'
 const e = entries.find((x) => (x.user || x.usr || x.name || x.email || '').toString().startsWith(who))
 const usr = e.user || e.usr || e.name || e.email
 const pwd = e.pwd || e.password
-const BASE = 'http://127.0.0.1:5200'
+const BASE = process.env.BASE ?? 'http://127.0.0.1:5200'
 const out = { errors: [], http: [], routes: [] }
 const b = await chromium.launch({ channel: process.env.PW_CHANNEL || 'chrome' })
 const ctx = await b.newContext({ viewport: { width: 1440, height: 900 } })

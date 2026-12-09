@@ -7,18 +7,13 @@ from typing import Any
 import frappe  # type: ignore[import-not-found]
 
 from vita_erp.modules.sales.services import quotation_service as svc
-from vita_erp.vita_core.errors import PermissionDeniedError
-from vita_erp.vita_core.frappe_api import check, map_errors, module_guard, record_of
+from vita_erp.vita_core.frappe_api import can, check, map_errors, module_guard, record_of
 
 MOD = "mod_sales"
 
 
 def _can_override() -> bool:
-    try:
-        check(MOD, "override_price")
-    except PermissionDeniedError:
-        return False
-    return True
+    return can(MOD, "override_price")
 
 
 def _check(action: str, name: str) -> None:

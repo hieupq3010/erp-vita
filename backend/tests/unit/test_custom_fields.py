@@ -46,3 +46,10 @@ def test_compliance_ready_decision() -> None:
     assert not compliance_ready("VERIFIED", "VERIFIED", "  ")
     assert not compliance_ready("PENDING", "VERIFIED", "REG-1")
     assert not compliance_ready("VERIFIED", "REJECTED", "REG-1")
+
+
+def test_warehouse_branch_field_for_branch_scope() -> None:
+    """Phạm vi BRANCH_WAREHOUSE của Thủ kho so chi nhánh theo trường này của Warehouse."""
+    f = next(x for x in CUSTOM_FIELDS["Warehouse"] if x["fieldname"] == "branch")
+    assert f["fieldtype"] == "Link"
+    assert f["options"] == "Branch"

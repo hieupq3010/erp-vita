@@ -324,7 +324,7 @@ def seed_kho_inbound_cash() -> None:
             ),
         )
         api(
-            KEEPER,
+            "Administrator",  # Thủ kho HCM không thao tác kho Hà Nội (BRANCH_WAREHOUSE): quản trị lập phiếu cho kho HN
             WMS + "create_inbound",
             supplier="Medi Supply Co., Ltd",
             po="PO-2026-0418",

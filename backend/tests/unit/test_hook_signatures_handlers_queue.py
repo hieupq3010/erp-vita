@@ -427,3 +427,40 @@ def test_hrm_handler_routes_to_leave_finalize(
     h.on_approval_result("Vita Leave Request", "L-3", "CANCELLED", "R3")
     h.on_approval_result("Vita Purchase Request", "PR-1", "APPROVED", "R4")
     assert seen == [("L-1", True), ("L-2", False)]
+
+
+def test_hooks_stamp_creator_scope_on_every_vita_doc() -> None:
+    assert hooks.doc_events["*"]["before_insert"].endswith("frappe_api.stamp_scope")
+
+
+class _Doc(SimpleNamespace):
+    def get(self, key: str) -> Any:
+        return getattr(self, key, None)
+
+    def set(self, key: str, value: Any) -> None:
+        setattr(self, key, value)
+
+
+def test_stamp_scope_fills_department_and_branch_only_when_empty(
+    api: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    meta = SimpleNamespace(has_field=lambda f: f in ("department", "branch"))
+    monkeypatch.setattr(api.frappe, "get_meta", lambda _dt: meta, raising=False)
+    monkeypatch.setattr(api.frappe, "session", SimpleNamespace(user="me@x"), raising=False)
+    seen: list[list[str]] = []
+
+    def fake_employee(_user: str, fields: list[str]) -> Any:
+        seen.append(list(fields))
+        return _Doc(department="Kinh doanh", branch="HCM")
+
+    monkeypatch.setattr(api, "active_employee", fake_employee)
+    blank = _Doc(doctype="Vita Sales Quotation", department=None, branch=None)
+    api.stamp_scope(blank)
+    assert (blank.department, blank.branch) == ("Kinh doanh", "HCM")
+    keep = _Doc(doctype="Vita Sales Quotation", department="Kế toán", branch=None)
+    api.stamp_scope(keep)
+    assert (keep.department, keep.branch) == ("Kế toán", "HCM")  # không ghi đè giá trị đã có
+    assert seen[-1] == ["branch"]
+    other = _Doc(doctype="Sales Order", department=None, branch=None)
+    api.stamp_scope(other)  # không phải DocType Vita: bỏ qua
+    assert other.department is None

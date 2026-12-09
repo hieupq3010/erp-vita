@@ -76,7 +76,7 @@ def subtree(employee: str) -> frozenset[str]:
 def employee_row(employee: str) -> Any:
     row = frappe.db.get_value(
         "Employee", employee,
-        ["name", "employee_name", "department", "designation", "user_id"], as_dict=True,
+        ["name", "employee_name", "department", "branch", "designation", "user_id"], as_dict=True,
     )  # fmt: skip
     if not row:
         raise NotFoundError("employee")

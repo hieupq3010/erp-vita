@@ -262,7 +262,7 @@ async function exec(a: ActionDef): Promise<void> {
       </table>
     </template>
     <template #side>
-      <NotesThread v-if="!config.isApproval" :ref-doctype="config.doctype" :ref-name="name" />
+      <NotesThread v-if="!config.isApproval && config.notes !== false" :ref-doctype="config.doctype" :ref-name="name" />
       <ChatterSidebar :entries="timeline" />
     </template>
   </DocumentDetailShell>

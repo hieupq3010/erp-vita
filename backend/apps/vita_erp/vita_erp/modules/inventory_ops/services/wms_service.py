@@ -14,7 +14,7 @@ import frappe  # type: ignore[import-not-found]
 
 from vita_erp.vita_core import rbac
 from vita_erp.vita_core.errors import NotFoundError
-from vita_erp.vita_core.frappe_api import check, requested_modules, write_audit
+from vita_erp.vita_core.frappe_api import check, record_of, requested_modules, write_audit
 from vita_erp.vita_core.invariants import assert_invariant
 from vita_erp.vita_core.registry import effective_state
 
@@ -33,6 +33,12 @@ SELF = jobmod.SELF_DELIVERY
 # ---------------------------------------------------------------------------- tiện ích dùng chung
 def _rec() -> rbac.Record:
     return rbac.Record(owner=frappe.session.user)
+
+
+def _wh_rec(warehouse: str) -> rbac.Record:
+    """Phạm vi theo KHO thao tác: owner/chi nhánh đọc từ bản ghi Warehouse (không tin người gọi),
+    nên BRANCH_WAREHOUSE chặn kho chi nhánh khác. Không nêu kho (xem tất cả): phạm vi người gọi."""
+    return record_of("Warehouse", warehouse, scope_fields=("branch",)) if warehouse else _rec()
 
 
 def _today() -> date:
@@ -229,7 +235,7 @@ def create_wms_job(
     remote_owner: bool = False, recipient: str = "", phone: str = "", address: str = "",
     cod_amount: Any = 0, order_ref: str = "",
 ) -> dict[str, Any]:  # fmt: skip
-    check(MODULE, "create", _rec())
+    check(MODULE, "create", _wh_rec(warehouse))
     if not job_id.strip():
         raise InventoryOpsError("thiếu mã việc")
     j = jobmod.Job(job_id=job_id, ship_method=ship_method, remote_owner=remote_owner,
@@ -273,7 +279,7 @@ def finish_job(name: str, action: str, args: dict[str, Any]) -> dict[str, Any]:
 
 # ---------------------------------------------------------------------------- 2. Xuất hàng theo phiếu (G075)
 def issue_queue(warehouse: str = "") -> list[dict[str, Any]]:
-    check(MODULE, "read", _rec())
+    check(MODULE, "read", _wh_rec(warehouse))
     today = _today()
     out = []
     for r, p in _ops("JOB"):
@@ -315,7 +321,7 @@ def _issue_plan(
 
 def simulate_issue_lines(warehouse: str, lines: list[dict[str, Any]]) -> dict[str, Any]:
     """Bước "xem lại" trước khi xác nhận xuất: không ghi DB."""
-    check(MODULE, "read", _rec())
+    check(MODULE, "read", _wh_rec(warehouse))
     try:
         _, _, res = _issue_plan(warehouse, lines)
     except InventoryOpsError as e:
@@ -327,7 +333,7 @@ def post_issue_lines(
     warehouse: str, lines: list[dict[str, Any]], request_id: str, job: str = ""
 ) -> dict[str, Any]:
     """Xuất nhiều dòng trong MỘT giao dịch sổ; idempotent theo `request_id`; nếu có `job` thì đánh dấu Đã soạn."""
-    check(MODULE, "create", _rec())
+    check(MODULE, "create", _wh_rec(warehouse))
     before, after, res = _issue_plan(warehouse, lines)
     total_before = sum(before.values(), Decimal(0))
     issued = sum((Decimal(x["qty"]) for x in res), Decimal(0))
@@ -349,7 +355,7 @@ def create_inbound(
     supplier: str, po: str, warehouse: str, lines: list[dict[str, Any]]
 ) -> dict[str, Any]:
     """Lập phiếu chờ nhận (từ đơn mua đã duyệt): mỗi dòng gồm mã, SL đặt, kiểu theo dõi, danh mục serial của NCC."""
-    check(MODULE, "create", _rec())
+    check(MODULE, "create", _wh_rec(warehouse))
     norm = [
         {"item": str(x["item"]), "ordered": str(to_qty(x["ordered"])), "received": "0",
          "tracking": str(x.get("tracking", "none")), "needs_expiry": bool(x.get("needs_expiry", False)),
@@ -366,7 +372,7 @@ def create_inbound(
 
 
 def inbound_list(warehouse: str = "") -> list[dict[str, Any]]:
-    check(MODULE, "read", _rec())
+    check(MODULE, "read", _wh_rec(warehouse))
     out = []
     for r, p in _ops("INBOUND"):
         if r.status == "Đã nhận đủ" or (warehouse and p.get("warehouse") != warehouse):
@@ -450,12 +456,12 @@ def _lot_rows(warehouse: str) -> list[wms.LotRow]:
 
 
 def expiring_batches(warehouse: str = "", days: int = 270) -> list[dict[str, object]]:
-    check(MODULE, "read", _rec())
+    check(MODULE, "read", _wh_rec(warehouse))
     return wms.expiring_lots(_lot_rows(warehouse), _today(), max(0, int(days)))
 
 
 def below_reorder_items(warehouse: str = "") -> list[dict[str, str]]:
-    check(MODULE, "read", _rec())
+    check(MODULE, "read", _wh_rec(warehouse))
     info = _item_info()
     on_hand: dict[str, Decimal] = {}
     for r in _lot_rows(warehouse):
@@ -468,7 +474,7 @@ def below_reorder_items(warehouse: str = "") -> list[dict[str, str]]:
 
 
 def stock_by_owner(warehouse: str = "") -> list[dict[str, object]]:
-    check(MODULE, "read", _rec())
+    check(MODULE, "read", _wh_rec(warehouse))
     info = _item_info()
     return wms.group_stock_by_owner(
         _lot_rows(warehouse), {c: str(v.get("brand") or "") for c, v in info.items()}, _today()
@@ -477,7 +483,7 @@ def stock_by_owner(warehouse: str = "") -> list[dict[str, object]]:
 
 # ---------------------------------------------------------------------------- 5. Soạn gộp (G080)
 def wave_candidates(warehouse: str) -> list[dict[str, Any]]:
-    check(MODULE, "read", _rec())
+    check(MODULE, "read", _wh_rec(warehouse))
     return [
         {
             "name": r.name,
@@ -516,7 +522,7 @@ def _pack_text(items: list[str], qty_by_item: dict[str, Decimal]) -> dict[str, s
 def simulate_wave_from_jobs(
     warehouse: str, jobs: list[str], allow_partial: bool = True
 ) -> dict[str, Any]:
-    check(MODULE, "read", _rec())
+    check(MODULE, "read", _wh_rec(warehouse))
     res = ops.simulate_wave(warehouse, _orders_from_jobs(warehouse, jobs), allow_partial)
     return {**res, **_wave_overview(res["pick_list"])}
 
@@ -545,7 +551,7 @@ def _wave_overview(pick_list: list[dict[str, Any]]) -> dict[str, Any]:
 def create_wave_from_jobs(
     warehouse: str, jobs: list[str], allow_partial: bool = True
 ) -> dict[str, Any]:
-    check(MODULE, "create", _rec())
+    check(MODULE, "create", _wh_rec(warehouse))
     return ops.create_wave(warehouse, _orders_from_jobs(warehouse, jobs), allow_partial)
 
 

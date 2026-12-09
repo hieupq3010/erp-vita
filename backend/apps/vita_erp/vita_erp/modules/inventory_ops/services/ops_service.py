@@ -10,7 +10,7 @@ from typing import Any
 import frappe  # type: ignore[import-not-found]
 
 from vita_erp.vita_core import rbac
-from vita_erp.vita_core.frappe_api import check, write_audit
+from vita_erp.vita_core.frappe_api import check, record_of, write_audit
 
 from .. import ports
 from ..domain import issuing, receiving, stocktake, transfer, wave
@@ -28,6 +28,12 @@ def _today() -> date:
 
 def _rec() -> rbac.Record:
     return rbac.Record(owner=frappe.session.user)
+
+
+def _wh_rec(warehouse: str) -> rbac.Record:
+    """Phạm vi theo KHO thao tác: owner/chi nhánh đọc từ bản ghi Warehouse (không tin người gọi),
+    nên BRANCH_WAREHOUSE chặn kho chi nhánh khác. Không nêu kho (xem tất cả): phạm vi người gọi."""
+    return record_of("Warehouse", warehouse, scope_fields=("branch",)) if warehouse else _rec()
 
 
 def _expiries(items: list[str]) -> dict[tuple[str, str], date]:
@@ -96,7 +102,7 @@ def _receipt_lines(raw: list[dict[str, Any]]) -> list[receiving.ReceiptLine]:
 
 
 def simulate_receipt(warehouse: str, lines: list[dict[str, Any]]) -> dict[str, Any]:
-    check(MODULE, "read", _rec())
+    check(MODULE, "read", _wh_rec(warehouse))
     ls = _receipt_lines(lines)
     plan = receiving.simulate_receipt(
         _stock([warehouse], sorted({x.item for x in ls})), warehouse, ls, _today()
@@ -110,7 +116,7 @@ def simulate_receipt(warehouse: str, lines: list[dict[str, Any]]) -> dict[str, A
 
 
 def post_receipt(warehouse: str, lines: list[dict[str, Any]], request_id: str) -> dict[str, Any]:
-    check(MODULE, "create", _rec())
+    check(MODULE, "create", _wh_rec(warehouse))
     ls = _receipt_lines(lines)
     items = sorted({x.item for x in ls})
     before = _stock([warehouse], items)
@@ -124,7 +130,7 @@ def post_receipt(warehouse: str, lines: list[dict[str, Any]], request_id: str) -
 def simulate_issue(
     warehouse: str, item: str, qty: Any, designated_lot: str | None = None
 ) -> dict[str, Any]:
-    check(MODULE, "read", _rec())
+    check(MODULE, "read", _wh_rec(warehouse))
     q = to_qty(qty)
     before = _stock([warehouse], [item])
     exp = {lot: d for (i, lot), d in _expiries([item]).items() if i == item}
@@ -141,7 +147,7 @@ def simulate_issue(
 def post_issue(
     warehouse: str, item: str, qty: Any, request_id: str, designated_lot: str | None = None
 ) -> dict[str, Any]:
-    check(MODULE, "create", _rec())
+    check(MODULE, "create", _wh_rec(warehouse))
     q = to_qty(qty)
     before = _stock([warehouse], [item])
     exp = {lot: d for (i, lot), d in _expiries([item]).items() if i == item}
@@ -196,7 +202,7 @@ def _t_payload(t: transfer.Transfer) -> dict[str, Any]:
 
 
 def create_transfer(source: str, dest: str, lines: list[dict[str, Any]]) -> dict[str, Any]:
-    check(MODULE, "create", _rec())
+    check(MODULE, "create", _wh_rec(source))
     payload = {
         "source": source,
         "dest": dest,
@@ -215,7 +221,7 @@ def _t_world(t: transfer.Transfer) -> dict[Key, Decimal]:
 
 
 def simulate_transfer(source: str, dest: str, lines: list[dict[str, Any]]) -> dict[str, Any]:
-    check(MODULE, "read", _rec())
+    check(MODULE, "read", _wh_rec(source))
     t = transfer.Transfer(
         "SIM",
         source,
@@ -306,7 +312,7 @@ def _wave_json(plan: wave.WavePlan) -> dict[str, Any]:
 def simulate_wave(
     warehouse: str, orders: list[dict[str, Any]], allow_partial: bool = True
 ) -> dict[str, Any]:
-    check(MODULE, "read", _rec())
+    check(MODULE, "read", _wh_rec(warehouse))
     po, lots = _wave_inputs(warehouse, orders)
     return {
         "simulated": True,
@@ -317,7 +323,7 @@ def simulate_wave(
 def create_wave(
     warehouse: str, orders: list[dict[str, Any]], allow_partial: bool = True
 ) -> dict[str, Any]:
-    check(MODULE, "create", _rec())
+    check(MODULE, "create", _wh_rec(warehouse))
     po, lots = _wave_inputs(warehouse, orders)
     plan = wave.plan_wave(po, lots, _today(), allow_partial=allow_partial)
     doc = _create(
@@ -351,7 +357,7 @@ def advance_wave(name: str, to: str) -> dict[str, Any]:
 
 # ---- 5. Kiểm kê --------------------------------------------------------------------------------
 def create_stocktake(warehouse: str) -> dict[str, Any]:
-    check(MODULE, "create", _rec())
+    check(MODULE, "create", _wh_rec(warehouse))
     doc = _create(
         "STOCKTAKE",
         stocktake.StocktakeState.DRAFT.value,

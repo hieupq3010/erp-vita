@@ -9,7 +9,7 @@ import frappe  # type: ignore[import-not-found]
 
 from vita_erp.vita_core import rbac
 from vita_erp.vita_core.errors import InvalidArgumentError, NotFoundError, PermissionDeniedError
-from vita_erp.vita_core.frappe_api import check, write_audit
+from vita_erp.vita_core.frappe_api import can, check, write_audit
 
 from ..domain import profile as pf
 from ..domain import request_view as rv
@@ -37,11 +37,7 @@ def _record(e: Any) -> rbac.Record:
 
 
 def _allowed(action: str, e: Any) -> bool:
-    try:
-        check(MODULE, action, _record(e))
-    except PermissionDeniedError:
-        return False
-    return True
+    return can(MODULE, action, _record(e))
 
 
 def _pos_rows(user: str) -> list[dict[str, Any]]:

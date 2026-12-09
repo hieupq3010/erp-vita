@@ -24,6 +24,9 @@ def warehouse_keeper() -> list[dict[str, Any]]:
     """
     own_branch = ("BRANCH_WAREHOUSE", "OWN_ONLY")
     return [
+        *_rows(
+            ("mod_core",), ("read",), ("OWN_ONLY",)
+        ),  # trang Tổng quan: guard FE cần mod_core:read
         *_rows(("mod_inventory", "mod_inventory_ops", "mod_tender_moq"), _WRITE, own_branch),
         *_rows(("mod_inventory", "mod_tender_moq"), ("lock_unlock",), ("BRANCH_WAREHOUSE",)),
         *_rows(("mod_inventory_ops",), ("approve",), ("BRANCH_WAREHOUSE",)),

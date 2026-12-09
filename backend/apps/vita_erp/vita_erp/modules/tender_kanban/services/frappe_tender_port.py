@@ -11,8 +11,8 @@ from typing import Any
 import frappe  # type: ignore[import-not-found]
 
 from vita_erp.vita_core import rbac
-from vita_erp.vita_core.errors import NotFoundError, VitaError
-from vita_erp.vita_core.frappe_api import check, write_audit
+from vita_erp.vita_core.errors import NotFoundError
+from vita_erp.vita_core.frappe_api import can, write_audit
 
 from ..domain.kanban import MovePlan, TenderCard
 
@@ -74,11 +74,7 @@ class FrappeTenderPort:
         if actor in (doc.get("handler"), doc.get("phu_trach"), doc.get("sales_person")):
             return True
         record = rbac.Record(owner=doc.owner, department=getattr(doc, "department", None))
-        try:
-            check(MODULE, "write", record)
-        except (VitaError, frappe.PermissionError):
-            return False
-        return True
+        return can(MODULE, "write", record)
 
     def apply_move(self, name: str, plan: MovePlan, actor: str) -> None:
         try:

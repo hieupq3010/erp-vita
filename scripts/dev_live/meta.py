@@ -70,7 +70,7 @@ STANDARD: dict[str, dict[str, Any]] = {
         "fields": _fields(
             "employee_name first_name middle_name last_name gender date_of_birth:Date "
             "date_of_joining:Date final_confirmation_date:Date relieving_date:Date status user_id "
-            "designation department branch company reports_to holiday_list cell_phone "
+            "designation department branch company reports_to holiday_list cell_phone cell_number "
             "personal_email company_email naming_series create_user_permission:Check "
             "employment_type grade"
         ),

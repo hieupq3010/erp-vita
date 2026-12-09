@@ -75,6 +75,16 @@ CUSTOM_FIELDS: dict[str, list[dict[str, Any]]] = {
             "insert_after": "custom_registration_number",
         },
     ],
+    "Warehouse": [
+        {
+            # Chi nhánh sở hữu kho: phạm vi BRANCH_WAREHOUSE của Thủ kho so khớp theo trường này.
+            "fieldname": "branch",
+            "label": "Branch",
+            "fieldtype": "Link",
+            "options": "Branch",
+            "insert_after": "company",
+        },
+    ],
 }
 
 # G084: hạn giao + lô chỉ định trên dòng hàng đơn bán / phiếu giao (việc kho đọc lại hai trường này)

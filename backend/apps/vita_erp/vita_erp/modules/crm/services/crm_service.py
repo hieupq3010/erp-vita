@@ -332,19 +332,20 @@ def convert_lead(lead: str, opts: dict[str, Any] | None = None) -> dict[str, Any
     plan = cv.plan_conversion(req, _existing_parties(), _existing_conversion(lead))
     if not plan.writes:
         return _jsonable(plan)  # type: ignore[no-any-return]  # ALREADY/DUPLICATES: không ghi gì
+    # Đã `check(write)` ở bản ghi lead: các bản ghi phát sinh ghi qua service (DocPerm Employee chỉ đọc).
     cust_id = plan.reuse_customer_id
     if plan.customer is not None:
         cust = frappe.get_doc(
             {"doctype": "Customer", "customer_name": plan.customer.name,
              "customer_type": plan.customer.kind, "tax_id": plan.customer.tax_id}
-        ).insert()  # fmt: skip
+        ).insert(ignore_permissions=True)  # fmt: skip
         cust_id = cust.name
     assert plan.contact is not None
     contact = frappe.get_doc(
         {"doctype": "Vita CRM Contact", "customer": cust_id, "first_name": plan.contact.first_name,
          "phone": canonical_phone(plan.contact.phone) or plan.contact.phone,
          "email": plan.contact.email}
-    ).insert()  # fmt: skip
+    ).insert(ignore_permissions=True)  # fmt: skip
     deal_id = ""
     if plan.deal is not None:
         deal_doc = frappe.get_doc(
@@ -353,7 +354,7 @@ def convert_lead(lead: str, opts: dict[str, Any] | None = None) -> dict[str, Any
              "stage_since": date.today(), "probability": plan.deal.probability, "status": "Open",
              "product_line": plan.deal.product_line, "sales_person": plan.deal.sales_person,
              "lead": lead, "amount": "0", **_scope_of()}
-        ).insert()  # fmt: skip
+        ).insert(ignore_permissions=True)  # fmt: skip
         deal_id = deal_doc.name
     down = ports.downstream_port(requested_modules())
     quotation = (
@@ -366,10 +367,10 @@ def convert_lead(lead: str, opts: dict[str, Any] | None = None) -> dict[str, Any
         {"doctype": CONVERSION, "conversion_key": plan.key, "lead": lead, "customer": cust_id,
          "contact": contact.name, "deal": deal_id, "quotation_key": quotation,
          "contract_key": contract, "lead_source": doc.source, "lead_city": doc.city}
-    ).insert()  # fmt: skip
+    ).insert(ignore_permissions=True)  # fmt: skip
     ld.check_lead_transition(doc.status, ld.CONVERTED, via_convert=True)
     doc.status = ld.CONVERTED
-    doc.save()
+    doc.save(ignore_permissions=True)
     assert_invariant(_existing_conversion(lead) is not None, "crm.convert_recorded")
     write_audit(LEAD, lead, "convert", {"customer": cust_id, "deal": deal_id})
     return {"status": cv.PLAN_CREATE, "customer": cust_id, "contact": contact.name,

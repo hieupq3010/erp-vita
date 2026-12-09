@@ -316,6 +316,16 @@ def check(module: str, action: str, record: rbac.Record | None = None) -> None:
         raise PermissionDeniedError(d.reason)
 
 
+def can(module: str, action: str, record: rbac.Record | None = None) -> bool:
+    """Thăm dò quyền: như `check` nhưng không ném và KHÔNG đặt `http_status_code`.
+    Dùng thay cho `try: check() except PermissionDeniedError` (ngoại lệ bị nuốt vẫn để lại 403 trên một phản hồi thành công)."""
+    if frappe.session.user == "Guest":
+        return False
+    return rbac.decide(
+        _current_user(), _load_matrix(), _requested_modules(), module, action, record
+    ).allowed
+
+
 def action_predicate(module: str, action: str) -> Callable[[rbac.Record | None], bool]:
     """Bộ lọc không ném lỗi cho danh sách/tìm kiếm: dựng user + ma trận một lần, kiểm từng bản ghi."""
     if frappe.session.user == "Guest":
@@ -459,6 +469,25 @@ def _pending_approvers_for(
     for t in texts:
         out |= approver_queue.parse_pending(t)
     return frozenset(out)
+
+
+def stamp_scope(doc: Any, _method: str | None = None) -> None:
+    """Hook before_insert cho mọi DocType Vita: đóng dấu phòng ban/chi nhánh của người tạo khi chưa có.
+
+    Không có dấu này, phạm vi DEPARTMENT/BRANCH_WAREHOUSE của ma trận Vị trí không khớp được bản ghi
+    (chứng từ bán/mua/hợp đồng/phiếu duyệt) nên Trưởng phòng không thấy chứng từ của phòng mình.
+    """
+    if not str(doc.doctype).startswith("Vita "):
+        return
+    meta = frappe.get_meta(doc.doctype)
+    wanted = [f for f in ("department", "branch") if meta.has_field(f) and not doc.get(f)]
+    if not wanted or frappe.session.user in ("", "Guest"):
+        return
+    emp = active_employee(frappe.session.user, wanted)
+    if emp:
+        for f in wanted:
+            if emp.get(f):
+                doc.set(f, emp.get(f))
 
 
 def record_of(

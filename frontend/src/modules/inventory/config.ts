@@ -70,6 +70,7 @@ export const batchConfig: DocConfig = {
   title: 'Lô và hạn dùng',
   singular: 'lô',
   doctype: 'Batch',
+  notes: false,
   sources: [{ id: 'all', label: 'Tất cả', doctype: 'Batch', emptyText: 'Chưa có lô nào.' }],
   columns: [
     { key: 'name', label: 'Mã lô' },

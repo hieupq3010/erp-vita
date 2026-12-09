@@ -2,7 +2,7 @@ import vue from 'eslint-plugin-vue'
 import tseslint from 'typescript-eslint'
 
 export default tseslint.config(
-  { ignores: ['dist/**', 'node_modules/**', '../backend/**', 'playwright.config.ts', 'tests/e2e/**', '*.cjs'] },
+  { ignores: ['dist/**', 'node_modules/**', '../backend/**', 'playwright.config.ts', 'playwright.live.config.ts', 'tests/e2e/**', 'e2e/**', '*.cjs'] },
   ...tseslint.configs.recommended,
   ...vue.configs['flat/recommended'],
   {

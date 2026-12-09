@@ -100,6 +100,8 @@ export interface DocConfig {
   readonly linkedApproval: boolean
   /** Phiếu duyệt chính là chứng từ (mod_approvals). */
   readonly isApproval?: boolean
+  /** false: DocType không thuộc sổ ghi chú/đã xem của Vita (vd. Batch của ERPNext) nên không hiện luồng ghi chú. */
+  readonly notes?: boolean
   /** Mở chi tiết trong ngăn trượt bên phải ngay trên danh sách (chuẩn Base); Ctrl/Cmd+click vẫn mở trang đầy đủ. */
   readonly peek?: boolean
   /** Hiện tồn khả dụng / giữ chỗ (bán hàng). */

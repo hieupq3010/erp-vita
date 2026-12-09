@@ -242,13 +242,13 @@ def build_matrix() -> dict[str, list[dict[str, Any]]]:
     from vita_erp.vita_core.registry import ALL_MODULES  # noqa: PLC0415
 
     allm = [m for m in ALL_MODULES if m != "mod_core"]
-    every = ["read", "create", "write", "delete", "submit", "cancel", "approve", "export", "print", "view_cost_margin", "override_price", "lock_unlock", "manage_config"]
+    every = ["read", "create", "write", "delete", "submit", "cancel", "approve", "export", "print", "view_cost_margin", "override_price", "lock_unlock", "manage_config", "edit_profile"]
     own = ["OWN_ONLY"]
     own_dep = ["OWN_ONLY", "DEPARTMENT"]
     mgr_mods = ["mod_hrm", "mod_purchase", "mod_sales", "mod_crm", "mod_projects", "mod_collab", "mod_contracts", "mod_approvals", "mod_tender_kanban", "mod_retail", "mod_tender_moq"]
     staff_mods = ["mod_hrm", "mod_purchase", "mod_sales", "mod_crm", "mod_projects", "mod_collab"]
     m: dict[str, list[dict[str, Any]]] = {}
-    m["IT Admin"] = _full(allm, every, ["COMPANY_ALL"])
+    m["IT Admin"] = _full([*allm, "mod_core"], every, ["COMPANY_ALL"])  # mod_core: màn Bật/Tắt module + Phân quyền (guard FE cần lock_unlock)
     m["CEO"] = _full(allm, every, ["COMPANY_ALL", "APPROVER_QUEUE"])
     mgr = _full(mgr_mods, ["read", "create", "write", "submit", "export", "print"], own_dep)
     mgr += _full(["mod_hrm", "mod_purchase", "mod_sales", "mod_projects", "mod_approvals"], ["approve"], ["APPROVER_QUEUE", "DEPARTMENT"])
@@ -272,6 +272,9 @@ def build_matrix() -> dict[str, list[dict[str, Any]]]:
         + _full(["mod_approvals"], ["read", "create", "approve"], ["OWN_ONLY", "APPROVER_QUEUE"])
     )
     m["Nhân viên thực tập"] = _full(["mod_hrm"], ["read", "create"], own) + _full(["mod_collab"], ["read"], own)
+    for pos, grants in m.items():  # mọi vị trí cần mod_core:read để mở trang Tổng quan (guard FE); IT Admin đã có đủ
+        if pos != "IT Admin" and not any(g["module"] == "mod_core" for g in grants):
+            grants += _full(["mod_core"], ["read"], own)
     return m
 
 

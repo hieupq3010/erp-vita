@@ -94,15 +94,32 @@ def seed_balances() -> None:
     accrual_service.recompute_leave_balances()
 
 
+def _leave_span(offset: int, extra: int) -> tuple[dt.date, dt.date]:
+    """Khoảng nghỉ bắt đầu ở ngày làm việc (T2-T6) gần TODAY+offset, dài tối đa `extra`+1 ngày làm việc, không vắt qua năm (leave_year)."""
+    start = TODAY + dt.timedelta(days=offset)
+    step = -1 if offset < 0 else 1
+    while start.weekday() >= 5:
+        start += dt.timedelta(days=step)
+    end = start
+    for _ in range(extra):
+        nxt = end + dt.timedelta(days=1)
+        while nxt.weekday() >= 5:
+            nxt += dt.timedelta(days=1)
+        if nxt.year != start.year:
+            break
+        end = nxt
+    return start, end
+
+
 def seed_hrm_api() -> None:
     api(SALES, M + "hrm.api.hrm.checkin", lat=10.77695, lng=106.70095, accuracy=12)
     api(KEEPER, M + "hrm.api.hrm.checkin", lat=10.7770, lng=106.7010, accuracy=8)
     api(INTERN, M + "hrm.api.hrm.checkin", lat=21.0286, lng=105.8541, accuracy=15)
     plan = [
-        (SALES, "Phép năm", TODAY + dt.timedelta(days=14), TODAY + dt.timedelta(days=16)),
-        (TENDER, "Phép năm", TODAY + dt.timedelta(days=21), TODAY + dt.timedelta(days=22)),
-        (KEEPER, "Ốm đau", TODAY - dt.timedelta(days=12), TODAY - dt.timedelta(days=11)),
-        (INTERN, "Việc riêng có lương", TODAY + dt.timedelta(days=7), TODAY + dt.timedelta(days=7)),
+        (SALES, "Phép năm", *_leave_span(14, 2)),
+        (TENDER, "Phép năm", *_leave_span(21, 1)),
+        (KEEPER, "Ốm đau", *_leave_span(-12, 1)),
+        (INTERN, "Việc riêng có lương", *_leave_span(7, 0)),
     ]
     made: dict[str, str] = {}
     for user, kind, a, b in plan:

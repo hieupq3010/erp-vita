@@ -23,6 +23,8 @@ after_request = ["vita_erp.vita_core.request_context.after_request"]
 
 # Module Registry nap cau hinh bat/tat vao cache sau migrate
 doc_events = {
+    # Đóng dấu phòng ban/chi nhánh người tạo lên mọi chứng từ Vita (scope DEPARTMENT/BRANCH)
+    "*": {"before_insert": "vita_erp.vita_core.frappe_api.stamp_scope"},
     "Vita Module Config": {
         "on_update": "vita_erp.vita_core.frappe_api.on_module_config_change",
         "on_trash": "vita_erp.vita_core.frappe_api.on_module_config_trash",

@@ -10,8 +10,8 @@ from typing import Any
 
 import frappe  # type: ignore[import-not-found]
 
-from vita_erp.vita_core.errors import InvalidArgumentError, PermissionDeniedError
-from vita_erp.vita_core.frappe_api import check, write_audit
+from vita_erp.vita_core.errors import InvalidArgumentError
+from vita_erp.vita_core.frappe_api import can, check, write_audit
 from vita_erp.vita_core.rbac import Record
 
 from ..domain import timesheet as ts
@@ -76,7 +76,15 @@ def _assert_can_view(employee: str) -> None:
     me = c.current_employee()
     row = c.employee_row(employee)
     if me == employee:
-        check(c.M, "read", Record(owner=str(row.user_id or frappe.session.user)))
+        check(
+            c.M,
+            "read",
+            Record(
+                owner=str(row.user_id or frappe.session.user),
+                department=row.department,
+                branch=row.branch,
+            ),
+        )  # kèm phòng ban/chi nhánh: vị trí chỉ có scope DEPARTMENT/BRANCH vẫn xem công của mình
     elif me is not None and employee in c.subtree(me):
         check(c.M, "read")
     else:
@@ -106,14 +114,14 @@ def _visible_employees() -> list[str]:
         str(n) for n in frappe.get_all("Employee", filters={"status": "Active"}, pluck="name")
     ]
     me = c.current_employee()
-    try:
-        check(c.M, "export")  # HC-NS-KT / CEO / admin: xem tất cả
+    if can(c.M, "export"):  # HC-NS-KT / CEO / admin: xem tất cả
         return everyone
-    except PermissionDeniedError:
-        return ts.visible_employees(
-            me or "", all_access=False,
-            subordinates=c.subtree(me) if me else frozenset(), employees=everyone,
-        )  # fmt: skip
+    return ts.visible_employees(
+        me or "",
+        all_access=False,
+        subordinates=c.subtree(me) if me else frozenset(),
+        employees=everyone,
+    )
 
 
 def month_list(period: str) -> list[dict[str, Any]]:
