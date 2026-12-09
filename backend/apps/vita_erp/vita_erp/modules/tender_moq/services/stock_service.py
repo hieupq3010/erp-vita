@@ -54,7 +54,7 @@ def _batch_rows(item: str, *, lock: bool = True) -> list[dict[str, Any]]:
             from {BATCH_MOVEMENTS_OF_ITEM} join `tabBatch` b on b.name = mv.batch_no
             where b.expiry_date is not null
             group by mv.batch_no, mv.warehouse
-            having sum(mv.qty) > 0""",
+            having sum(mv.qty) > 0""",  # noqa: S608
         batch_movements_params(item),
         as_dict=True,
     )

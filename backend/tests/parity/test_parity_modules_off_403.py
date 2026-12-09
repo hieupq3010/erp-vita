@@ -67,9 +67,9 @@ def test_every_whitelisted_endpoint_has_module_guard(pkg: str) -> None:
                 _has(d, "whitelist") for d in node.decorator_list
             ):
                 checked += 1
-                assert any(
-                    _has(d, "module_guard") for d in node.decorator_list
-                ), f"{f.name}:{node.name}"
+                assert any(_has(d, "module_guard") for d in node.decorator_list), (
+                    f"{f.name}:{node.name}"
+                )
     assert checked >= 1
 
 

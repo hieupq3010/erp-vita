@@ -59,7 +59,10 @@ SETTINGS_DOCTYPE = "Vita ERP Settings"
 def get_setting(key: str) -> Any:
     """Vita ERP Settings -> frappe.conf -> mặc định an toàn (không bao giờ ném lỗi vì thiếu cấu hình)."""
     try:
-        from_doc = frappe.db.get_single_value(SETTINGS_DOCTYPE, key)
+        # Đọc thẳng tabSingles: get_single_value ép trường số chưa lưu thành 0 và che mất mặc định
+        from_doc = frappe.db.get_value(
+            "Singles", {"doctype": SETTINGS_DOCTYPE, "field": key}, "value"
+        )
     except Exception:  # DocType chưa migrate: dùng nguồn kế tiếp
         from_doc = None
     return resolve(key, from_doc, frappe.conf.get(key))

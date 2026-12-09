@@ -167,6 +167,8 @@ def get_or_create_employee(
             {"designation": designation, "department": department, "branch": branch},
         )
         return str(existing)
+    if not frappe.db.exists("Gender", "Male"):  # site CI mới chưa có dữ liệu mặc định của wizard
+        frappe.get_doc({"doctype": "Gender", "gender": "Male"}).insert(ignore_permissions=True)
     doc = frappe.get_doc(
         {
             "doctype": "Employee",

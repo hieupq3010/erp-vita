@@ -40,7 +40,7 @@ class AnthropicProvider:
                 "messages": [{"role": "user", "content": request.prompt}],
             }
         ).encode()
-        req = urllib.request.Request(  # noqa: S310  # URL https cố định, không nhận từ người dùng
+        req = urllib.request.Request(  # URL https cố định, không nhận từ người dùng
             _ANTHROPIC_URL,
             data=body,
             method="POST",
