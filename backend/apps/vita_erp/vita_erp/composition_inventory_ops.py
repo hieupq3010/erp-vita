@@ -33,7 +33,7 @@ def _frappe() -> Any:
 
 
 class FrappeStockPort:
-    """StockPort trên Stock Ledger Entry + Batch (khoá = kho, mặt hàng, lô); kho đường cũng ở đây."""
+    """StockPort trên Stock Ledger Entry + Batch (khoá = kho, mặt hàng, lô)."""
 
     def snapshot(
         self, warehouses: list[str], items: list[str]

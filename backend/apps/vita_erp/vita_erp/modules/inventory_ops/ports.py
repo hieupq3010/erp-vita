@@ -88,7 +88,7 @@ DEFAULT_STOCK_FACTORY = "vita_erp.composition_inventory_ops:build_stock_port"
 
 
 def _default_stock_port() -> StockPort:
-    """Mặc định nạp adapter Frappe ở composition root bằng importlib (module không import trực tiếp)."""
+    """Mặc định nạp adapter Frappe ở composition root bằng importlib."""
     try:
         mod, _, fn = DEFAULT_STOCK_FACTORY.partition(":")
         port: StockPort = getattr(importlib.import_module(mod), fn)()

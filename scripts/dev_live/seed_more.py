@@ -278,3 +278,4 @@ def run_more() -> None:
             frappe.db.commit()
         except Exception:  # noqa: BLE001
             pass
+    __import__(f"{__package__}.seed_B", fromlist=["run_B"]).run_B()  # Agent B: kho, thầu, việc
