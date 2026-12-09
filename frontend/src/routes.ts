@@ -1,6 +1,7 @@
 import type { RouteRecordRaw, RouteRecordSingleView } from 'vue-router'
 import type { DocConfig } from './core/docConfig'
 import ForbiddenView from './core/ForbiddenView.vue'
+import { parityRoutes } from './router/parity_routes'
 import ModuleAdmin from './modules/admin/ModuleAdmin.vue'
 import RbacMatrix from './modules/admin/RbacMatrix.vue'
 import { accountingConfig } from './modules/accounting/config'
@@ -68,6 +69,7 @@ export const routes: RouteRecordRaw[] = [
   page('/vita/tender/fefo', 'mod_tender_moq', 'Giữ hàng FEFO', () => import('./modules/tender/FefoSimView.vue')),
   { path: '/vita/admin/modules', component: ModuleAdmin, meta: { module: 'mod_core', requires: 'lock_unlock', title: 'Bật/Tắt module' } },
   { path: '/vita/admin/rbac', component: RbacMatrix, meta: { module: 'mod_core', requires: 'lock_unlock', title: 'Phân quyền vị trí' } },
+  ...parityRoutes,
   { path: '/vita/forbidden', component: ForbiddenView, meta: { title: 'Không có quyền' } },
   { path: '/:rest(.*)*', redirect: '/vita/forbidden' },
 ]

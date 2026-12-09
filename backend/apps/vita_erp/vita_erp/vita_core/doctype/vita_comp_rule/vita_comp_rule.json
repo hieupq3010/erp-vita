@@ -1,0 +1,59 @@
+{
+ "doctype": "DocType",
+ "name": "Vita Comp Rule",
+ "module": "Vita Core",
+ "modified": "2026-12-09 00:00:00.000000",
+ "engine": "InnoDB",
+ "track_changes": 1,
+ "issingle": 0,
+ "istable": 0,
+ "fields": [
+  {
+   "fieldname": "rule_key",
+   "fieldtype": "Data",
+   "label": "Rule Key",
+   "reqd": 1,
+   "unique": 1
+  },
+  {
+   "fieldname": "code",
+   "fieldtype": "Data",
+   "label": "Code",
+   "reqd": 1
+  },
+  {
+   "fieldname": "effective_from",
+   "fieldtype": "Date",
+   "label": "Effective From",
+   "reqd": 1
+  },
+  {
+   "fieldname": "definition",
+   "fieldtype": "Long Text",
+   "label": "Definition",
+   "reqd": 1
+  },
+  {
+   "fieldname": "department",
+   "fieldtype": "Link",
+   "label": "Phòng ban",
+   "options": "Department"
+  },
+  {
+   "fieldname": "branch",
+   "fieldtype": "Link",
+   "label": "Chi nhánh",
+   "options": "Branch"
+  }
+ ],
+ "autoname": "field:rule_key",
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1
+  }
+ ]
+}

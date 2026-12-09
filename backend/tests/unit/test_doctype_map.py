@@ -8,7 +8,12 @@ from typing import Any
 
 from vita_erp import hooks
 from vita_erp.vita_core import registry
-from vita_erp.vita_core.doctype_map import APPROVAL_OPEN_STATUSES, DOCTYPE_MODULE, SINGLE_DOCTYPES
+from vita_erp.vita_core.doctype_map import (
+    APPROVAL_OPEN_STATUSES,
+    CHILD_DOCTYPES,
+    DOCTYPE_MODULE,
+    SINGLE_DOCTYPES,
+)
 
 
 def _root() -> Path:
@@ -33,7 +38,7 @@ def test_every_mapped_doctype_has_json_and_valid_module():
 
 def test_every_vita_doctype_is_mapped_or_core():
     core = {"Vita Module Config", "Vita Position Role Matrix", "Vita ERP Settings"}
-    unmapped = set(_doctypes()) - set(DOCTYPE_MODULE) - core
+    unmapped = set(_doctypes()) - set(DOCTYPE_MODULE) - core - set(CHILD_DOCTYPES)
     assert not unmapped, unmapped
 
 
@@ -47,7 +52,7 @@ def test_hooks_wire_all_doctypes():
 
 def test_scoped_doctypes_have_department_branch_fields():
     for name, d in _doctypes().items():
-        if name in DOCTYPE_MODULE and not d.get("issingle"):
+        if name in DOCTYPE_MODULE and not d.get("issingle") and not d.get("istable"):
             fields = {f["fieldname"] for f in d["fields"]}
             assert {"department", "branch"} <= fields, name
 
@@ -56,7 +61,13 @@ def test_scoped_doctypes_have_department_branch_fields():
 # trò chuẩn "Employee"; hook ma trận (deny by default) mới là lớp quyết định thật. Employee KHÔNG có
 # quyền ghi trực tiếp: mọi thay đổi đi qua service (ignore_permissions) để không vòng qua quy tắc
 # nghiệp vụ bằng REST /api/resource.
-SYSTEM_MANAGER_ONLY = {"Vita HRM Settings"}
+SYSTEM_MANAGER_ONLY = {
+    "Vita HRM Settings",
+    # Dữ liệu lương/sổ quỹ/hóa đơn: chỉ đi qua service, không mở REST trực tiếp cho Employee.
+    "Vita Comp Rule", "Vita Comp Run", "Vita Timesheet Month", "Vita Policy Ack",
+    "Vita Cashbook", "Vita Cash Entry", "Vita Warehouse Cash Shift",
+    "Vita E-Invoice", "Vita E-Invoice Log",
+}  # fmt: skip
 EMPLOYEE_ONLY_READ = {"read", "print", "export", "report"}
 WRITE_PTYPES = ("write", "create", "delete", "submit", "cancel", "amend", "import", "share")
 
@@ -138,7 +149,9 @@ def test_controller_class_name_matches_doctype_name_without_spaces():
         name = json.loads(f.read_text(encoding="utf-8"))["name"]
         controller = f.with_suffix(".py")
         assert controller.exists(), name
-        assert f"class {name.replace(' ', '')}(" in controller.read_text(encoding="utf-8"), name
+        # Frappe: doctype.replace(" ", "").replace("-", "")
+        cls = name.replace(" ", "").replace("-", "")
+        assert f"class {cls}(" in controller.read_text(encoding="utf-8"), name
 
 
 def test_single_doctypes_constant_matches_json():

@@ -6,7 +6,9 @@ from collections.abc import Mapping
 
 from .errors import CoreModuleLockedError, ModuleDisabledError, UnknownModuleError, VitaError
 
-ALL_MODULES: tuple[str, ...] = (
+from .parity_registry import PARITY_HARD_DEPS, PARITY_KEYS
+
+CORE_MODULES: tuple[str, ...] = (
     "mod_core",
     "mod_approvals",
     "mod_purchase",
@@ -18,11 +20,14 @@ ALL_MODULES: tuple[str, ...] = (
     "mod_hrm",
     "mod_tender_moq",
 )
+# 12 module parity đứng sau lõi: phụ thuộc cứng của chúng chỉ trỏ tới module lõi đứng trước.
+ALL_MODULES: tuple[str, ...] = (*CORE_MODULES, *PARITY_KEYS)
 ALWAYS_ON: frozenset[str] = frozenset({"mod_core"})
 # Phụ thuộc CỨNG (không có fallback). Phụ thuộc mềm (vd approvals) đi qua Port + fallback.
 HARD_DEPS: Mapping[str, frozenset[str]] = {
     "mod_retail": frozenset({"mod_inventory"}),
     "mod_tender_moq": frozenset({"mod_inventory"}),
+    **PARITY_HARD_DEPS,
 }
 
 

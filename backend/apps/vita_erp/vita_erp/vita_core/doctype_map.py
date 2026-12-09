@@ -24,7 +24,39 @@ DOCTYPE_MODULE: dict[str, str] = {
     "Vita Tender": "mod_tender_moq",
     "Vita Tender Call Off": "mod_tender_moq",
     "Vita Purchase Pool": "mod_tender_moq",
+    # --- 12 module parity (Phiên #2) ---
+    "Vita Calendar Event": "mod_collab",
+    "Vita Chat Channel": "mod_collab",
+    "Vita Chat Message": "mod_collab",
+    "Vita Meeting": "mod_collab",
+    "Vita CRM Contact": "mod_crm",
+    "Vita CRM Conversion": "mod_crm",
+    "Vita Deal": "mod_crm",
+    "Vita Lead": "mod_crm",
+    "Vita E-Invoice": "mod_einvoice",
+    "Vita E-Invoice Log": "mod_einvoice",
+    "Vita Comp Rule": "mod_hrm_comp",
+    "Vita Comp Run": "mod_hrm_comp",
+    "Vita Policy": "mod_hrm_comp",
+    "Vita Policy Ack": "mod_hrm_comp",
+    "Vita Policy Version": "mod_hrm_comp",
+    "Vita Timesheet Month": "mod_hrm_comp",
+    "Vita Inventory Op": "mod_inventory_ops",
+    "Vita Project": "mod_projects",
+    "Vita Work Item": "mod_projects",
+    "Vita Tender Package": "mod_tender_kanban",
+    "Vita Tender Package Task": "mod_tender_kanban",
+    "Vita Cash Entry": "mod_treasury",
+    "Vita Cashbook": "mod_treasury",
+    "Vita Warehouse Cash Shift": "mod_treasury",
+    "Vita Omni Conversation": "mod_omnichannel",
+    "Vita Omni Message": "mod_omnichannel",
+    "Vita AI Usage Log": "mod_ai_copilot",
+    "Vita KB Article": "mod_portal_miniapp",
 }
+
+# DocType con (istable): không có hook quyền riêng, quyền theo DocType cha.
+CHILD_DOCTYPES: frozenset[str] = frozenset({"Vita Deal Line", "Vita Tender Package Watcher"})
 
 # DocType Single (không có hàng riêng để đọc owner/department/branch từ DB).
 SINGLE_DOCTYPES: frozenset[str] = frozenset({"Vita HRM Settings"})

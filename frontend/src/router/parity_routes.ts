@@ -2,7 +2,6 @@
  * Gộp route + menu của 12 module parity. File này là điểm nối (composition root) cho router gốc.
  * Lọc theo module bật HIỆU LỰC (bootstrap do server tính) để route/menu ẩn ngay khi tắt.
  */
-/* eslint-disable no-restricted-imports -- composition root: import trực tiếp routes của module (như src/router.ts). */
 import type { RouteRecordRaw } from 'vue-router'
 import { can, isModuleEnabled, type Bootstrap } from '../core/access'
 import { accounting_reportsRoutes } from '../modules/accounting_reports/routes'

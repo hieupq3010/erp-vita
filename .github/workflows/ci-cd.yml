@@ -153,7 +153,7 @@ jobs:
           npm install -g yarn
       - name: Cấu hình MariaDB utf8mb4 (service container không nhận tham số dòng lệnh)
         run: |
-          mysql --host 127.0.0.1 --port 3306 -u root -p"$DB_ROOT_PASSWORD" -e "SET GLOBAL character_set_server='utf8mb4'; SET GLOBAL collation_server='utf8mb4_unicode_ci';"
+          mysql --skip-ssl --host 127.0.0.1 --port 3306 -u root -p"$DB_ROOT_PASSWORD" -e "SET GLOBAL character_set_server='utf8mb4'; SET GLOBAL collation_server='utf8mb4_unicode_ci';"
       - name: Cài bench
         run: pip install frappe-bench
       - name: Dựng bench + site (frappe v15, erpnext v15, vita_erp qua symlink)

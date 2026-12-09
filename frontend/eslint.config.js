@@ -32,7 +32,7 @@ export default tseslint.config(
   },
   {
     // router/routes là composition root: được import trực tiếp view của module
-    files: ['src/router.ts', 'src/routes.ts', 'tests/**'],
+    files: ['src/router.ts', 'src/routes.ts', 'src/router/**', 'src/parity_harness*', 'src/__tests__/**', 'tests/**'],
     rules: { 'no-restricted-imports': 'off' },
   },
 )

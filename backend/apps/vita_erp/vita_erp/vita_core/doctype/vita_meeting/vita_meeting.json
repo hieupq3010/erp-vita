@@ -1,0 +1,96 @@
+{
+ "doctype": "DocType",
+ "name": "Vita Meeting",
+ "module": "Vita Core",
+ "modified": "2026-12-09 00:00:00.000000",
+ "engine": "InnoDB",
+ "track_changes": 1,
+ "issingle": 0,
+ "istable": 0,
+ "fields": [
+  {
+   "fieldname": "title",
+   "fieldtype": "Data",
+   "label": "Title"
+  },
+  {
+   "fieldname": "organizer",
+   "fieldtype": "Link",
+   "label": "Organizer",
+   "options": "User"
+  },
+  {
+   "fieldname": "starts_at",
+   "fieldtype": "Datetime",
+   "label": "Starts At"
+  },
+  {
+   "fieldname": "ends_at",
+   "fieldtype": "Datetime",
+   "label": "Ends At"
+  },
+  {
+   "fieldname": "room",
+   "fieldtype": "Data",
+   "label": "Room"
+  },
+  {
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "label": "Status",
+   "options": "DRAFT\nFINAL\nCANCELLED"
+  },
+  {
+   "fieldname": "participants_json",
+   "fieldtype": "Long Text",
+   "label": "Participants Json"
+  },
+  {
+   "fieldname": "agenda_json",
+   "fieldtype": "Long Text",
+   "label": "Agenda Json"
+  },
+  {
+   "fieldname": "minutes",
+   "fieldtype": "Long Text",
+   "label": "Minutes"
+  },
+  {
+   "fieldname": "action_items_json",
+   "fieldtype": "Long Text",
+   "label": "Action Items Json"
+  },
+  {
+   "fieldname": "calendar_event",
+   "fieldtype": "Data",
+   "label": "Calendar Event"
+  },
+  {
+   "fieldname": "department",
+   "fieldtype": "Data",
+   "label": "Department"
+  },
+  {
+   "fieldname": "branch",
+   "fieldtype": "Link",
+   "label": "Chi nhánh",
+   "options": "Branch"
+  }
+ ],
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1
+  },
+  {
+   "role": "Employee",
+   "read": 1,
+   "print": 1,
+   "export": 1,
+   "report": 1
+  }
+ ]
+}

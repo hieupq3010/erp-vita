@@ -11,9 +11,12 @@ quy định; System Manager khác không có dữ liệu nghiệp vụ nếu kh�
 
 from __future__ import annotations
 
+from vita_erp.vita_core.parity_registry import PARITY_MODULES
 from vita_erp.vita_core.registry import ALL_MODULES, ALWAYS_ON
 
 CONFIG_DOCTYPE = "Vita Module Config"
+# Module parity có cờ mặc định riêng (4 module cần khoá/webhook production mặc định TẮT).
+PARITY_DEFAULT: dict[str, bool] = {m.module_key: m.default_enabled for m in PARITY_MODULES}
 
 
 def modules_to_seed(existing: set[str]) -> list[str]:
@@ -37,7 +40,7 @@ def seed_module_configs() -> int:
     existing = {str(m) for m in frappe.get_all(CONFIG_DOCTYPE, pluck="module_id")}
     created = 0
     for module in modules_to_seed(existing):
-        frappe.get_doc({"doctype": CONFIG_DOCTYPE, "module_id": module, "enabled": 1}).insert(
+        frappe.get_doc({"doctype": CONFIG_DOCTYPE, "module_id": module, "enabled": int(PARITY_DEFAULT.get(module, True))}).insert(
             ignore_permissions=True
         )
         created += 1

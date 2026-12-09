@@ -1363,7 +1363,7 @@ def test_modules_to_seed_excludes_core_and_existing() -> None:
     from vita_erp.setup.install import modules_to_seed
 
     assert modules_to_seed(set()) == [m for m in registry.ALL_MODULES if m != "mod_core"]
-    assert len(modules_to_seed(set())) == 9
+    assert len(modules_to_seed(set())) == 21  # 9 lõi + 12 parity
     assert modules_to_seed({"mod_hrm", "mod_sales"}) == [
         m for m in registry.ALL_MODULES if m not in {"mod_core", "mod_hrm", "mod_sales"}
     ]
@@ -1378,16 +1378,20 @@ def test_seed_module_configs_is_idempotent_and_keeps_admin_choices(fake_frappe: 
     from vita_erp.vita_core import frappe_api
 
     fake_frappe.put("Vita Module Config", "mod_hrm", module_id="mod_hrm", enabled=0)
-    assert seed_module_configs() == 8
+    assert seed_module_configs() == 20
     rows = {r["module_id"]: r["enabled"] for r in fake_frappe.store["Vita Module Config"].values()}
     assert set(rows) == {m for m in registry.ALL_MODULES if m != "mod_core"}
     assert rows.pop("mod_hrm") == 0  # không ghi đè lựa chọn của quản trị viên
-    assert set(rows.values()) == {1}
+    from vita_erp.vita_core.parity_registry import PARITY_MODULES
+
+    off = {m.module_key for m in PARITY_MODULES if not m.default_enabled}
+    assert {k for k, v in rows.items() if v == 0} == off  # 4 module parity cần khoá/webhook: tắt
+    assert all(v == 1 for k, v in rows.items() if k not in off)
     assert (
         fake_frappe.cache().get_value("vita_module_flags")["mod_sales"] is True
     )  # đã làm ấm cache
     assert seed_module_configs() == 0  # chạy lại không tạo thêm
-    assert len(fake_frappe.store["Vita Module Config"]) == 9
+    assert len(fake_frappe.store["Vita Module Config"]) == 21
     assert frappe_api.requested_modules()["mod_tender_moq"] is True
 
 

@@ -1,4 +1,5 @@
 import type { NavItem } from './access'
+import { PARITY_NAV } from '../router/parity_routes'
 
 export const NAV: readonly NavItem[] = [
   { id: 'home', label: 'Tổng quan', module: 'mod_core', route: '/vita/home' },
@@ -11,6 +12,7 @@ export const NAV: readonly NavItem[] = [
   { id: 'retail', label: 'Bán lẻ', module: 'mod_retail', route: '/vita/retail' },
   { id: 'hrm', label: 'Nhân sự', module: 'mod_hrm', route: '/vita/hrm' },
   { id: 'tender', label: 'Thầu & MOQ', module: 'mod_tender_moq', route: '/vita/tender' },
+  ...PARITY_NAV,
   { id: 'admin-modules', label: 'Bật/Tắt module', module: 'mod_core', route: '/vita/admin/modules', requires: 'lock_unlock' },
   { id: 'admin-rbac', label: 'Phân quyền vị trí', module: 'mod_core', route: '/vita/admin/rbac', requires: 'lock_unlock' },
 ]

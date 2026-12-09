@@ -1,0 +1,88 @@
+{
+ "doctype": "DocType",
+ "name": "Vita CRM Conversion",
+ "module": "Vita Core",
+ "modified": "2026-12-09 00:00:00.000000",
+ "engine": "InnoDB",
+ "track_changes": 1,
+ "issingle": 0,
+ "istable": 0,
+ "fields": [
+  {
+   "fieldname": "conversion_key",
+   "fieldtype": "Data",
+   "label": "Conversion Key",
+   "unique": 1
+  },
+  {
+   "fieldname": "lead",
+   "fieldtype": "Data",
+   "label": "Lead",
+   "unique": 1
+  },
+  {
+   "fieldname": "customer",
+   "fieldtype": "Data",
+   "label": "Customer"
+  },
+  {
+   "fieldname": "contact",
+   "fieldtype": "Data",
+   "label": "Contact"
+  },
+  {
+   "fieldname": "deal",
+   "fieldtype": "Data",
+   "label": "Deal"
+  },
+  {
+   "fieldname": "quotation_key",
+   "fieldtype": "Data",
+   "label": "Quotation Key"
+  },
+  {
+   "fieldname": "contract_key",
+   "fieldtype": "Data",
+   "label": "Contract Key"
+  },
+  {
+   "fieldname": "lead_source",
+   "fieldtype": "Data",
+   "label": "Lead Source"
+  },
+  {
+   "fieldname": "lead_city",
+   "fieldtype": "Data",
+   "label": "Lead City"
+  },
+  {
+   "fieldname": "department",
+   "fieldtype": "Link",
+   "label": "Phòng ban",
+   "options": "Department"
+  },
+  {
+   "fieldname": "branch",
+   "fieldtype": "Link",
+   "label": "Chi nhánh",
+   "options": "Branch"
+  }
+ ],
+ "autoname": "field:conversion_key",
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1
+  },
+  {
+   "role": "Employee",
+   "read": 1,
+   "print": 1,
+   "export": 1,
+   "report": 1
+  }
+ ]
+}

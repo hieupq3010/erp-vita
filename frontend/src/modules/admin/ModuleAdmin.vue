@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import { MODULE_IDS } from '../../core/access'
+import { CORE_MODULE_IDS } from '../../core/access'
 import { callMethod } from '../../core/api'
 import { describeError } from '../../core/apiError'
 import { loadSession, session } from '../../core/session'
+import ParityModulesSettingsPanel from '../settings/ParityModulesSettingsPanel.vue'
 
 const error = ref<string | null>(null)
 
@@ -29,7 +30,7 @@ async function toggle(id: string, enabled: boolean): Promise<void> {
         <tr><th>Module</th><th>Trạng thái</th><th /></tr>
       </thead>
       <tbody>
-        <tr v-for="id in MODULE_IDS" :key="id">
+        <tr v-for="id in CORE_MODULE_IDS" :key="id">
           <td><code>{{ id }}</code></td>
           <td>
             <span class="badge" :class="{ on: session.data?.modules[id] }">
@@ -52,5 +53,6 @@ async function toggle(id: string, enabled: boolean): Promise<void> {
         </tr>
       </tbody>
     </table>
+    <ParityModulesSettingsPanel />
   </section>
 </template>

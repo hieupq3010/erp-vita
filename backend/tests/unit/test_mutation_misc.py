@@ -229,7 +229,7 @@ def test_collect_css_tolerates_missing_imports_and_none_fields() -> None:
 
 def test_admin_constants_and_dataclasses() -> None:
     assert ma.ADMIN_ROLE == "System Manager"
-    assert ma.MAX_GRANTS == len(ALL_MODULES) * len(rbac.ACTIONS) == 120
+    assert ma.MAX_GRANTS == len(ALL_MODULES) * len(rbac.ACTIONS) == 22 * 13
     row = ma.GrantRow("mod_core", "read", ("A", "B"))
     assert row.scopes_text == "A,B"
     with pytest.raises(dataclasses.FrozenInstanceError):

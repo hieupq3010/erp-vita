@@ -13,8 +13,18 @@ def test_twelve_modules_four_categories() -> None:
     assert {m.category for m in pr.PARITY_MODULES} == set(pr.CATEGORIES)
 
 
-def test_default_all_off() -> None:
-    assert not any(pr.effective_state({}, CORE_ON).values())
+ON_BY_DEFAULT = {
+    "mod_crm", "mod_treasury", "mod_inventory_ops", "mod_hrm_comp",
+    "mod_projects", "mod_collab", "mod_accounting_reports", "mod_tender_kanban",
+}  # fmt: skip
+
+
+def test_defaults_8_on_4_off() -> None:
+    eff = pr.effective_state({}, CORE_ON)
+    assert {k for k, v in eff.items() if v} == ON_BY_DEFAULT
+    assert {k for k, v in eff.items() if not v} == {
+        "mod_omnichannel", "mod_einvoice", "mod_ai_copilot", "mod_portal_miniapp",
+    }  # fmt: skip
 
 
 def test_dependency_off_forces_off() -> None:
@@ -28,7 +38,7 @@ def test_enable_requires_dep_and_disabled_raises() -> None:
         pr.validate_toggle({}, CORE_OFF, "mod_treasury", True)
     pr.validate_toggle({}, CORE_ON, "mod_treasury", True)
     with pytest.raises(ModuleDisabledError):
-        pr.require_enabled({}, CORE_ON, "mod_crm")
+        pr.require_enabled({}, CORE_ON, "mod_omnichannel")
 
 
 def test_permission_rows_complete() -> None:

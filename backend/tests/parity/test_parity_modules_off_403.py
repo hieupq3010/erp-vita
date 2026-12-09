@@ -71,3 +71,33 @@ def test_every_whitelisted_endpoint_has_module_guard(pkg: str) -> None:
                     _has(d, "module_guard") for d in node.decorator_list
                 ), f"{f.name}:{node.name}"
     assert checked >= 1
+
+
+def _put_all(fake_frappe: Any, enabled: dict[str, int]) -> None:
+    for k, v in enabled.items():
+        fake_frappe.put("Vita Module Config", k, module_id=k, enabled=v)
+
+
+CORE_DEPS = ("mod_accounting", "mod_inventory", "mod_hrm", "mod_tender_moq")
+
+
+@pytest.mark.parametrize(("key", "pkg", "sub", "fn", "args"), CASES, ids=[c[0] for c in CASES])
+def test_enabled_module_passes_guard_and_toggle_is_immediate(
+    fake_frappe: Any, key: str, pkg: str, sub: str, fn: str, args: tuple[Any, ...]
+) -> None:
+    """Đã nối registry lõi: module BẬT qua được guard (không còn kẹt 403); tắt lại có hiệu lực ngay."""
+    from vita_erp.vita_core import frappe_api
+
+    mod = importlib.import_module(API.format(m=pkg, sub=sub))
+    _put_all(fake_frappe, {**dict.fromkeys(CORE_DEPS, 1), key: 1})
+    frappe_api.invalidate_module_cache()
+    try:
+        getattr(mod, fn)(*args)
+    except Exception as e:  # noqa: BLE001 - lỗi nghiệp vụ/quyền khác là chấp nhận, chỉ cấm 403 do module tắt
+        assert "ERR_MODULE_DISABLED" not in str(e), f"{key} vẫn bị chặn dù đã bật"
+    # tắt -> 403 ngay, không cần reload
+    _put_all(fake_frappe, {key: 0})
+    frappe_api.invalidate_module_cache()
+    with pytest.raises(Exception) as ei:
+        getattr(mod, fn)(*args)
+    assert "ERR_MODULE_DISABLED" in str(ei.value)

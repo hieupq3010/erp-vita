@@ -11,8 +11,24 @@ export const MODULE_IDS = [
   'mod_retail',
   'mod_hrm',
   'mod_tender_moq',
+  // 12 module parity (Hynozen/Novamed): bật/tắt trong Settings, mặc định theo parity_registry.py
+  'mod_crm',
+  'mod_omnichannel',
+  'mod_portal_miniapp',
+  'mod_treasury',
+  'mod_einvoice',
+  'mod_accounting_reports',
+  'mod_inventory_ops',
+  'mod_tender_kanban',
+  'mod_hrm_comp',
+  'mod_projects',
+  'mod_collab',
+  'mod_ai_copilot',
 ] as const
 export type ModuleId = (typeof MODULE_IDS)[number]
+
+/** Module lõi (hiển thị ở bảng Bật/Tắt cũ); 12 module parity có panel riêng theo nhóm. */
+export const CORE_MODULE_IDS: readonly ModuleId[] = MODULE_IDS.slice(0, 10)
 
 export interface Bootstrap {
   readonly user: string

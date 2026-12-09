@@ -10,7 +10,7 @@ from .registry import effective_state
 
 ACTIONS: tuple[str, ...] = (
     "read", "create", "write", "delete", "submit", "cancel", "approve",
-    "export", "print", "view_cost_margin", "override_price", "lock_unlock",
+    "export", "print", "view_cost_margin", "override_price", "lock_unlock", "manage_config",
 )  # fmt: skip
 
 

@@ -20,6 +20,8 @@ BACKEND = ROOT / "backend"
 FRONTEND = ROOT / "frontend"
 PY = sys.executable
 VENV_SCRIPTS = Path(PY).parent
+if not any((VENV_SCRIPTS / n).exists() for n in ("ruff", "ruff.exe")):
+    VENV_SCRIPTS = VENV_SCRIPTS / "Scripts"  # Python hệ thống trên Windows: công cụ nằm ở Scripts/
 NPX = shutil.which("npx") or "npx"
 NPM = shutil.which("npm") or "npm"
 

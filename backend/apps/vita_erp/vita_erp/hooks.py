@@ -61,6 +61,7 @@ after_install = [
 ]
 after_migrate = [
     "vita_erp.setup.custom_fields.ensure_custom_fields",
+    "vita_erp.setup.install.seed_module_configs",  # idempotent: thêm hàng cho module mới (parity), không ghi đè
     "vita_erp.vita_core.frappe_api.warm_module_cache",
 ]
 

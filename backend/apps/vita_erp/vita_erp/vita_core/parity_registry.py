@@ -59,6 +59,7 @@ PARITY_MODULES: tuple[ParityModule, ...] = (
         "Pipeline Lead/Deal, hồ sơ khách hàng 360°, chuyển đổi Lead→Deal→Báo giá/Hợp đồng.",
         source="novamed Lead/Deal/KhachHang + hynozen c360", api_prefix="vita_crm",
         doctypes=("Vita Lead", "Vita Deal", "Vita Customer Profile"),
+        default_enabled=True,
     ),
     ParityModule(
         "mod_omnichannel", "Hộp thư đa kênh", CATEGORIES[0],
@@ -85,6 +86,7 @@ PARITY_MODULES: tuple[ParityModule, ...] = (
         source="hynozen payos/cash/cashbook/cash_import + novamed KhoTien",
         api_prefix="vita_treasury",
         doctypes=("Vita Cashbook", "Vita Cash Entry", "Vita Warehouse Cash Shift"),
+        default_enabled=True,
     ),
     ParityModule(
         "mod_einvoice", "Hóa đơn điện tử", CATEGORIES[1],
@@ -96,6 +98,7 @@ PARITY_MODULES: tuple[ParityModule, ...] = (
         "mod_accounting_reports", "Báo cáo kế toán mở rộng", CATEGORIES[1],
         "Công nợ, doanh thu - chi phí, dòng tiền, sổ quỹ, export Excel.",
         depends_on=("mod_accounting",), source="hynozen acc_reports", api_prefix="vita_accrep",
+        default_enabled=True,
     ),
     ParityModule(
         "mod_inventory_ops", "Quy trình kho chi tiết", CATEGORIES[2],
@@ -103,11 +106,13 @@ PARITY_MODULES: tuple[ParityModule, ...] = (
         depends_on=("mod_inventory",), source="novamed quy trình kho", api_prefix="vita_invops",
         doctypes=("Vita Goods Receipt", "Vita Goods Issue", "Vita Stock Transfer",
                   "Vita Pick Wave", "Vita Stock Count", "Vita Warehouse Task"),
+        default_enabled=True,
     ),
     ParityModule(
         "mod_tender_kanban", "Kanban gói thầu", CATEGORIES[2],
         "Bảng Kanban điều phối gói thầu/hợp đồng thầu qua Ports của mod_tender_moq.",
         depends_on=("mod_tender_moq",), source="novamed ThauKanban", api_prefix="vita_tkanban",
+        default_enabled=True,
     ),
     ParityModule(
         "mod_hrm_comp", "Bảng công, Chính sách & Lương thưởng", CATEGORIES[3],
@@ -115,18 +120,21 @@ PARITY_MODULES: tuple[ParityModule, ...] = (
         depends_on=("mod_hrm",), source="novamed BangCong + hynozen compensation/comp_rules/policy",
         api_prefix="vita_hrmcomp",
         doctypes=("Vita Timesheet Month", "Vita Policy", "Vita Comp Rule", "Vita Comp Run"),
+        default_enabled=True,
     ),
     ParityModule(
         "mod_projects", "Dự án & Bảng việc", CATEGORIES[3],
         "Dự án, bảng việc Kanban/List/Calendar, checklist, liên kết CRM/HĐ/Thầu.",
         source="novamed DuAn/BangViec", api_prefix="vita_projects",
         doctypes=("Vita Project", "Vita Work Item"),
+        default_enabled=True,
     ),
     ParityModule(
         "mod_collab", "Chat, Cuộc họp & Lịch", CATEGORIES[3],
         "Chat nội bộ, cuộc họp (agenda/biên bản/action items), lịch dùng chung.",
         source="novamed Chat/Hop/Lich", api_prefix="vita_collab",
         doctypes=("Vita Chat Channel", "Vita Chat Message", "Vita Meeting", "Vita Calendar Event"),
+        default_enabled=True,
     ),
     ParityModule(
         "mod_ai_copilot", "Trợ lý AI / Copilot", CATEGORIES[3],

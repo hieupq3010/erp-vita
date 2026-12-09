@@ -1,9 +1,0 @@
-"""Controller tối thiểu: nghiệp vụ nằm ở domain/ và services/."""
-
-from __future__ import annotations
-
-from frappe.model.document import Document  # type: ignore[import-not-found]
-
-
-class VitaCompRun(Document):
-    pass
