@@ -16,6 +16,7 @@ const LINES: LinesConfig = {
 export const salesConfig: DocConfig = {
   module: 'mod_sales',
   slug: 'sales',
+  peek: true,
   basePath: '/vita/sales',
   title: 'Báo giá và đơn bán',
   singular: 'báo giá',

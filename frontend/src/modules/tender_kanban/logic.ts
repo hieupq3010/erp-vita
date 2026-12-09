@@ -3,7 +3,16 @@ import type { Board, BoardColumn, ColumnKey, DeadlineKind, KetQua, SlaBucket, Te
 
 export const COLUMN_ORDER: readonly ColumnKey[] = ['thong_bao', 'chuan_bi', 'nop_thau', 'mo_thau', 'ket_qua', 'thang_thua']
 
-export const WON_STATUSES = ['Trúng toàn bộ', 'Trúng một phần', 'Đã ký hợp đồng'] as const
+export const COLUMN_LABEL: Readonly<Record<ColumnKey, string>> = {
+  thong_bao: 'Thông báo mời thầu',
+  chuan_bi: 'Chuẩn bị hồ sơ',
+  nop_thau: 'Nộp thầu',
+  mo_thau: 'Biên bản mở thầu',
+  ket_qua: 'Kết quả lựa chọn nhà thầu',
+  thang_thua: 'Thắng / Thua',
+}
+
+export const WON_STATUSES =['Trúng toàn bộ', 'Trúng một phần', 'Đã ký hợp đồng'] as const
 export const LOST_STATUSES = ['Trượt', 'Hủy thầu'] as const
 
 const STATUS_COLUMN: Readonly<Record<string, ColumnKey>> = {

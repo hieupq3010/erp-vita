@@ -5,6 +5,7 @@ import { formatVnd, needsApproval } from '../../core/money'
 export const purchaseConfig: DocConfig = {
   module: 'mod_purchase',
   slug: 'purchase',
+  peek: true,
   basePath: '/vita/purchase',
   title: 'Yêu cầu mua hàng',
   singular: 'yêu cầu mua hàng',

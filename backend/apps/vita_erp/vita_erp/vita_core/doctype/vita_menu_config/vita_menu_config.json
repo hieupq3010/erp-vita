@@ -1,0 +1,18 @@
+{
+ "doctype": "DocType",
+ "name": "Vita Menu Config",
+ "module": "Vita Core",
+ "modified": "2026-12-09 00:00:00.000000",
+ "engine": "InnoDB",
+ "track_changes": 1,
+ "issingle": 0,
+ "istable": 0,
+ "fields": [
+  {"fieldname": "position", "fieldtype": "Data", "label": "Position", "reqd": 1},
+  {"fieldname": "items_json", "fieldtype": "Long Text", "label": "Items (JSON: thứ tự, ẩn)"},
+  {"fieldname": "mobile_pins_json", "fieldtype": "Long Text", "label": "Mobile Pins (JSON)"}
+ ],
+ "permissions": [
+  {"role": "System Manager", "read": 1, "write": 1, "create": 1, "delete": 1}
+ ]
+}

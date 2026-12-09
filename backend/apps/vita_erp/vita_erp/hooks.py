@@ -38,7 +38,12 @@ doc_events = {
     },
     # Huỷ chứng từ thì trả 100% hàng đã giữ (hook tự kiểm cờ mod_inventory)
     "Sales Order": {
-        "on_cancel": "vita_erp.modules.inventory.services.reservation_hooks.on_document_cancel",
+        "on_cancel": [
+            "vita_erp.modules.inventory.services.reservation_hooks.on_document_cancel",
+            "vita_erp.modules.inventory_ops.services.wms_service.on_sales_order_cancel",
+        ],
+        # Đơn bán đã duyệt -> việc kho (hook tự kiểm cờ mod_inventory_ops)
+        "on_submit": "vita_erp.modules.inventory_ops.services.wms_service.on_sales_order_submit",
     },
     "Vita Sales Quotation": {
         "on_cancel": "vita_erp.modules.inventory.services.reservation_hooks.on_document_cancel",
@@ -74,12 +79,13 @@ permission_query_conditions = dict.fromkeys(DOCTYPE_MODULE, HOOK_QUERY)
 scheduler_events = {
     "hourly": ["vita_erp.modules.approvals.services.approval_service.send_sla_reminders"],
     "monthly": ["vita_erp.modules.hrm.services.accrual_service.recompute_leave_balances"],
-    "daily": [
-        "vita_erp.modules.contracts.services.contract_service.expire_due_contracts",
-        "vita_erp.modules.projects.services.task_service.spawn_recurring",
-    ],
-    # 07:00 mỗi ngày: nhắc việc hạn hôm nay / quá hạn (chỉ nhắc)
     "cron": {
-        "0 7 * * *": ["vita_erp.modules.projects.services.task_service.send_morning_reminders"]
+        "0 7 * * *": ["vita_erp.modules.projects.services.task_service.send_daily_digest"],
     },
+    "daily": [
+        "vita_erp.modules.projects.services.task_service.run_recurring",
+        "vita_erp.modules.contracts.services.contract_service.expire_due_contracts",
+        "vita_erp.modules.inventory_ops.services.wms_service.purge_expired_pii",
+        "vita_erp.modules.crm.services.sla_service.run_daily",
+    ],
 }

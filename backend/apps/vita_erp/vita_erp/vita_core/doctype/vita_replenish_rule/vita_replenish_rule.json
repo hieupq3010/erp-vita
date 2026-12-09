@@ -1,0 +1,98 @@
+{
+	"doctype": "DocType",
+	"name": "Vita Replenish Rule",
+	"module": "Vita Core",
+	"modified": "2026-12-09 00:00:00.000000",
+	"engine": "InnoDB",
+	"track_changes": 1,
+	"issingle": 0,
+	"istable": 0,
+	"autoname": "hash",
+	"fields": [
+		{
+			"fieldname": "item",
+			"fieldtype": "Data",
+			"label": "Item",
+			"reqd": 1
+		},
+		{
+			"fieldname": "warehouse",
+			"fieldtype": "Data",
+			"label": "Warehouse"
+		},
+		{
+			"fieldname": "strategy",
+			"fieldtype": "Select",
+			"label": "Strategy",
+			"options": "MTS_MIN_MAX\nMTO_TENDER"
+		},
+		{
+			"fieldname": "reorder_level",
+			"fieldtype": "Float",
+			"label": "Reorder Level"
+		},
+		{
+			"fieldname": "max_qty",
+			"fieldtype": "Float",
+			"label": "Max Qty"
+		},
+		{
+			"fieldname": "lead_production",
+			"fieldtype": "Int",
+			"label": "Lead Production (days)"
+		},
+		{
+			"fieldname": "lead_transit_sea",
+			"fieldtype": "Int",
+			"label": "Lead Transit Sea (days)"
+		},
+		{
+			"fieldname": "lead_transit_air",
+			"fieldtype": "Int",
+			"label": "Lead Transit Air (days)"
+		},
+		{
+			"fieldname": "lead_customs_qc",
+			"fieldtype": "Int",
+			"label": "Lead Customs QC (days)"
+		},
+		{
+			"fieldname": "lead_buffer",
+			"fieldtype": "Int",
+			"label": "Lead Internal Buffer (days)"
+		},
+		{
+			"fieldname": "required_date",
+			"fieldtype": "Date",
+			"label": "Required Date"
+		},
+		{
+			"fieldname": "department",
+			"fieldtype": "Link",
+			"label": "Phòng ban",
+			"options": "Department"
+		},
+		{
+			"fieldname": "branch",
+			"fieldtype": "Link",
+			"label": "Chi nhánh",
+			"options": "Branch"
+		}
+	],
+	"permissions": [
+		{
+			"role": "System Manager",
+			"read": 1,
+			"write": 1,
+			"create": 1,
+			"delete": 1
+		},
+		{
+			"role": "Employee",
+			"read": 1,
+			"print": 1,
+			"export": 1,
+			"report": 1
+		}
+	]
+}

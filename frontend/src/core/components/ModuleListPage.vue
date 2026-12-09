@@ -22,8 +22,10 @@ const props = defineProps<{
   createLabel: string
   canExport: boolean
   rowTo: (row: Row) => string
+  /** Bấm tên dòng mở ngăn trượt thay vì chuyển trang. */
+  peek?: boolean
 }>()
-const emit = defineEmits<{ 'update:activeTab': [id: string]; retry: []; export: [rows: readonly Row[]] }>()
+const emit = defineEmits<{ 'update:activeTab': [id: string]; retry: []; export: [rows: readonly Row[]]; open: [row: Row] }>()
 
 const search = ref('')
 const status = ref('')
@@ -39,6 +41,11 @@ const filtered = computed(() => {
 })
 const first = computed(() => props.columns[0])
 const rest = computed(() => props.columns.slice(1))
+function peekClick(e: MouseEvent, r: Row): void {
+  if (!props.peek || e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0) return
+  e.preventDefault()
+  emit('open', r)
+}
 const filtering = computed(() => search.value.trim() !== '' || status.value !== '')
 </script>
 
@@ -84,7 +91,9 @@ const filtering = computed(() => search.value.trim() !== '' || status.value !== 
           <tbody>
             <tr v-for="r in filtered" :key="String(r['name'])" data-testid="list-row">
               <td v-for="(c, i) in columns" :key="c.key" :class="{ num: c.format === 'money' }">
-                <router-link v-if="i === 0" :to="rowTo(r)" :data-row-link="String(r['name'])"><CellValue :column="c" :row="r" /></router-link>
+                <router-link v-if="i === 0" v-slot="{ href }" custom :to="rowTo(r)">
+                  <a :href="href" :data-row-link="String(r['name'])" @click="peekClick($event, r)"><CellValue :column="c" :row="r" /></a>
+                </router-link>
                 <CellValue v-else :column="c" :row="r" />
               </td>
             </tr>
@@ -92,7 +101,9 @@ const filtering = computed(() => search.value.trim() !== '' || status.value !== 
         </table>
         <ul class="cards" data-testid="list-cards" :aria-label="title">
           <li v-for="r in filtered" :key="String(r['name'])" data-testid="list-card">
-            <router-link v-if="first" :to="rowTo(r)" class="card-title"><CellValue :column="first" :row="r" /></router-link>
+            <router-link v-if="first" v-slot="{ href }" custom :to="rowTo(r)">
+              <a :href="href" class="card-title" @click="peekClick($event, r)"><CellValue :column="first" :row="r" /></a>
+            </router-link>
             <dl>
               <template v-for="c in rest" :key="c.key">
                 <dt>{{ c.label }}</dt>

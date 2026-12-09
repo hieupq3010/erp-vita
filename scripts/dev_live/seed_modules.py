@@ -187,3 +187,4 @@ def run_all() -> None:
     from .seed_more import run_more  # noqa: PLC0415
 
     run_more()
+    __import__(f"{__package__}.seed_C", fromlist=["run_c"]).run_c()  # Agent C

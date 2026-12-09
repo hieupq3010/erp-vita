@@ -1,0 +1,30 @@
+{
+ "doctype": "DocType",
+ "name": "Vita Cash Handover",
+ "module": "Vita Core",
+ "modified": "2026-12-09 00:00:00.000000",
+ "engine": "InnoDB",
+ "track_changes": 1,
+ "issingle": 0,
+ "istable": 0,
+ "fields": [
+  {"fieldname": "warehouse", "fieldtype": "Data", "label": "Warehouse", "reqd": 1},
+  {"fieldname": "owner_party", "fieldtype": "Data", "label": "Chủ hàng", "reqd": 1},
+  {"fieldname": "keeper", "fieldtype": "Link", "label": "Người giao", "options": "User", "reqd": 1},
+  {"fieldname": "receiver", "fieldtype": "Link", "label": "Người nhận", "options": "User", "reqd": 1},
+  {"fieldname": "items_json", "fieldtype": "Long Text", "label": "Items"},
+  {"fieldname": "total", "fieldtype": "Currency", "label": "Tổng bàn giao"},
+  {"fieldname": "ship_advance", "fieldtype": "Currency", "label": "Phí ship đã ứng"},
+  {"fieldname": "net_amount", "fieldtype": "Currency", "label": "Thực chuyển"},
+  {"fieldname": "status", "fieldtype": "Select", "label": "Status", "options": "PENDING\nCONFIRMED\nCANCELLED", "default": "PENDING"},
+  {"fieldname": "photo_ref", "fieldtype": "Data", "label": "Ảnh phiếu ký"},
+  {"fieldname": "note", "fieldtype": "Small Text", "label": "Note"},
+  {"fieldname": "confirmed_by", "fieldtype": "Link", "label": "Confirmed By", "options": "User"},
+  {"fieldname": "confirmed_at", "fieldtype": "Datetime", "label": "Confirmed At"},
+  {"fieldname": "department", "fieldtype": "Data", "label": "Department"},
+  {"fieldname": "branch", "fieldtype": "Link", "label": "Branch", "options": "Branch"}
+ ],
+ "permissions": [
+  {"role": "System Manager", "read": 1, "write": 1, "create": 1, "delete": 1}
+ ]
+}

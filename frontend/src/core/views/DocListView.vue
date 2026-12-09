@@ -3,11 +3,13 @@ import { computed, ref, watch } from 'vue'
 import { can } from '../access'
 import { callMethod, listDocs } from '../api'
 import { describeError, isForbidden } from '../apiError'
+import BaseSlideOverDrawer from '../../design-system/BaseSlideOverDrawer.vue'
 import ModuleListPage from '../components/ModuleListPage.vue'
 import { methodPath, type DocConfig } from '../docConfig'
 import { toCsv } from '../format'
 import ForbiddenView from '../ForbiddenView.vue'
 import { session } from '../session'
+import DocDetailView from './DocDetailView.vue'
 
 type Row = Record<string, unknown>
 
@@ -18,6 +20,7 @@ const rows = ref<Row[]>([])
 const loading = ref(true)
 const error = ref<string | null>(null)
 const forbidden = ref<string | null>(null)
+const peeked = ref<string | null>(null)
 let seq = 0
 
 const source = computed(() => props.config.sources.find((s) => s.id === activeTab.value) ?? props.config.sources[0])
@@ -88,6 +91,8 @@ function exportCsv(list: readonly Row[]): void {
     :create-label="`Tạo ${config.singular}`"
     :can-export="canExport"
     :row-to="(r) => `${config.basePath}/${encodeURIComponent(String(r['name']))}`"
+    :peek="config.peek === true"
+    @open="peeked = String($event['name'])"
     @retry="load"
     @export="exportCsv"
   >
@@ -102,4 +107,10 @@ function exportCsv(list: readonly Row[]): void {
       </router-link>
     </template>
   </ModuleListPage>
+  <BaseSlideOverDrawer v-if="config.peek" :open="peeked !== null" :title="`${config.singular} ${peeked ?? ''}`" @close="peeked = null; void load()">
+    <DocDetailView v-if="peeked !== null" :config="config" :doc-name="peeked" embedded />
+    <template #footer>
+      <router-link v-if="peeked !== null" :to="`${config.basePath}/${encodeURIComponent(peeked)}`" class="bbtn">Mở toàn trang</router-link>
+    </template>
+  </BaseSlideOverDrawer>
 </template>

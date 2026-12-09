@@ -76,7 +76,7 @@ const statusLabel = (i: WorkItem): string => (i.column ? COLUMN_LABEL[i.column] 
   <div v-else class="bpage" data-testid="work-page">
     <BasePageHeader eyebrow="Công việc" title="Việc của tôi" subtitle="Việc bạn làm, bạn giao và đang chờ bạn duyệt">
       <template #actions>
-        <router-link v-if="canCreate" class="bbtn primary" to="/vita/projects/task/new">Tạo việc</router-link>
+        <router-link v-if="canCreate" class="bbtn primary" to="/vita/projects/new">Tạo việc</router-link>
         <router-link class="bbtn" to="/vita/projects/board">Bảng Kanban</router-link>
         <router-link class="bbtn" to="/vita/projects/portfolio">Danh mục dự án</router-link>
       </template>

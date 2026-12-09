@@ -485,7 +485,9 @@ def create_job(
     j = jobmod.Job(
         job_id=job_id, ship_method=ship_method, remote_owner=remote_owner, recipient=recipient
     )
-    doc = _create("JOB", j.stage.value, _job_payload(j), f"job:{job_id}")
+    doc = _create(
+        "JOB", j.stage.value, {**_job_payload(j), "lines": [], "owner": ""}, f"job:{job_id}"
+    )
     return {"name": doc.name, "status": doc.status}
 
 
@@ -515,5 +517,7 @@ def job_action(name: str, action: str, args: dict[str, Any]) -> dict[str, Any]:
         nj = jobmod.cancel(j)
     else:
         raise InvalidTransitionError(f"hành động không biết: {action}")
-    _save(doc, nj.stage.value, _job_payload(nj))
+    _save(
+        doc, nj.stage.value, {**p, **_job_payload(nj)}
+    )  # giữ phần mở rộng (dòng hàng, chủ hàng...)
     return {"name": name, "status": nj.stage.value}

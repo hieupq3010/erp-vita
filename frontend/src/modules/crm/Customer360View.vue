@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
+import { useRoute } from 'vue-router'
 import { describeError, isForbidden } from '../../core/apiError'
 import { formatDate } from '../../core/format'
 import { formatVnd } from '../../core/money'
@@ -7,7 +8,8 @@ import { customer360 } from './api'
 import { cycleText, cycleTone, missingSources, profileTone } from './logic'
 import type { Customer360 } from './types'
 
-const customer = ref('')
+const route = useRoute()
+const customer = ref(String(route.query['customer'] ?? ''))
 const data = ref<Customer360 | null>(null)
 const loading = ref(false)
 const error = ref<string | null>(null)
@@ -28,6 +30,9 @@ async function search(): Promise<void> {
     loading.value = false
   }
 }
+onMounted(() => {
+  if (customer.value !== '') void search()
+})
 </script>
 
 <template>

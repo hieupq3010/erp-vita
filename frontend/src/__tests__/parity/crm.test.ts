@@ -151,7 +151,8 @@ describe('routes', () => {
   it('mọi route nằm dưới /vita và gắn module + quyền', () => {
     for (const r of crmRoutes) {
       expect(r.path.startsWith('/vita/')).toBe(true)
-      expect(r.meta).toMatchObject({ module: 'mod_crm', requires: 'read' })
+      const need: Record<string, string> = { '/vita/crm/trash': 'delete', '/vita/crm/import': 'create' }
+      expect(r.meta).toMatchObject({ module: 'mod_crm', requires: need[r.path] ?? 'read' })
     }
   })
 })

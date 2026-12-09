@@ -13,4 +13,9 @@ export const treasuryRoutes: RouteRecordRaw[] = [
     component: () => import('./ShiftView.vue'),
     meta: { module: MODULE, requires: 'read', title: 'Quỹ tiền kho theo ca' },
   },
+  {
+    path: '/vita/treasury/handover',
+    component: () => import('./HandoverView.vue'),
+    meta: { module: MODULE, requires: 'read', title: 'Bàn giao tiền thủ kho' },
+  },
 ]

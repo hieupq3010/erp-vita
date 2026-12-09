@@ -316,11 +316,23 @@ def check(module: str, action: str, record: rbac.Record | None = None) -> None:
         raise PermissionDeniedError(d.reason)
 
 
-@frappe.whitelist()
-def bootstrap() -> dict[str, Any]:
-    eff = registry.effective_state(_requested_modules())
+def action_predicate(module: str, action: str) -> Callable[[rbac.Record | None], bool]:
+    """Bộ lọc không ném lỗi cho danh sách/tìm kiếm: dựng user + ma trận một lần, kiểm từng bản ghi."""
     if frappe.session.user == "Guest":
-        frappe.throw("Login required", frappe.PermissionError)
+        return lambda _rec: False
+    user = _current_user()
+    matrix = _load_matrix()
+    requested = _requested_modules()
+    return lambda rec: rbac.decide(user, matrix, requested, module, action, rec).allowed
+
+
+@frappe.whitelist(allow_guest=True)
+def bootstrap() -> dict[str, Any]:
+    # Khách chưa đăng nhập: 200 {guest: true} (không lộ cấu hình) để SPA hiện màn đăng nhập mà
+    # trình duyệt không ghi lỗi mạng 401/403 vào console.
+    if frappe.session.user == "Guest":
+        return {"guest": True}
+    eff = registry.effective_state(_requested_modules())
     user = _current_user()
     matrix = _load_matrix()
     perms: dict[str, list[str]] = {}

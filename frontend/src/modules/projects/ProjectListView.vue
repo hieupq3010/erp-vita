@@ -57,7 +57,7 @@ onMounted(() => void load())
   <div v-else class="bpage" data-testid="project-portfolio">
     <BasePageHeader eyebrow="Công việc" title="Danh mục dự án" subtitle="Tiến độ, mốc kế tiếp và rủi ro của từng dự án">
       <template #actions>
-        <router-link v-if="canCreate" class="bbtn primary" to="/vita/projects/new">Tạo dự án</router-link>
+        <router-link v-if="canCreate" class="bbtn primary" to="/vita/projects/create">Tạo dự án</router-link>
       </template>
     </BasePageHeader>
 

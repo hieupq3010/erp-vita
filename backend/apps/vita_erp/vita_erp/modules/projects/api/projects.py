@@ -11,7 +11,6 @@ from vita_erp.vita_core.frappe_api import map_errors, module_guard
 
 from ..services import portfolio_service as portfolio
 from ..services import project_service as svc
-from ..services import task_service as tasks
 
 M = "mod_projects"
 
@@ -101,32 +100,6 @@ def decide_extension(name: str, approve: Any = 0) -> dict[str, Any]:
 @map_errors
 def counters() -> dict[str, int]:
     return svc.counters()
-
-
-@frappe.whitelist()
-@module_guard(M)
-@map_errors
-def task_detail(name: str) -> dict[str, Any]:
-    return tasks.task_detail(name)
-
-
-@frappe.whitelist(methods=["POST"])
-@module_guard(M)
-@map_errors
-def create_task(title: str, project: str = "", assignees: Any = None, due_date: str = "", start_date: str = "",
-                description: str = "", checklist: Any = None, watchers: Any = None, require_review: Any = 1,
-                recurrence: str = "NONE", recur_until: str = "", link_doctype: str = "", link_name: str = "",
-                parent_item: str = "") -> dict[str, Any]:  # fmt: skip
-    return tasks.create_task(title, project, _json(assignees, []), due_date, start_date, description,
-                             _json(checklist, []), _json(watchers, []), bool(int(require_review)), recurrence,
-                             recur_until, link_doctype, link_name, parent_item)  # fmt: skip
-
-
-@frappe.whitelist(methods=["POST"])
-@module_guard(M)
-@map_errors
-def cancel_task(name: str, reason: str = "") -> dict[str, Any]:
-    return tasks.cancel_task(name, reason)
 
 
 @frappe.whitelist()

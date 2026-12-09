@@ -43,3 +43,42 @@ def release_quota(already_called: Decimal, qty: Decimal) -> Decimal:
     if qty < 0:
         raise ValueError("qty must be >= 0")
     return max(Decimal(0), already_called - qty)
+
+
+def apply_annex(
+    won_qty: Decimal,
+    amended_delta: Decimal,
+    tolerance_percent: Decimal,
+    already_called: Decimal,
+    annex_delta: Decimal,
+) -> Decimal:
+    """Phụ lục hợp đồng: trả `amended_delta` mới; không thu hẹp xuống dưới số đã gọi."""
+    if annex_delta == 0:
+        raise ValueError("annex delta must not be zero")
+    new_amended = amended_delta + annex_delta
+    effective = won_qty + new_amended
+    if effective <= 0:
+        raise ValueError("effective quantity must stay positive")
+    max_allowed = effective * (1 + tolerance_percent / Decimal(100))
+    if already_called > max_allowed:
+        raise TenderQuotaExceededError(
+            f"annex would cut max allowed to {max_allowed}, below already called {already_called}"
+        )
+    return new_amended
+
+
+def quota_breakdown(
+    won_qty: Decimal, amended_delta: Decimal, tolerance_percent: Decimal, called: Decimal
+) -> dict[str, Decimal]:
+    """Số hiển thị ở tab Hạn mức: hiệu lực, tối đa (có dung sai), còn lại, % đã dùng."""
+    effective = won_qty + amended_delta
+    max_allowed = effective * (1 + tolerance_percent / Decimal(100))
+    usage = (called / effective * 100) if effective > 0 else Decimal(0)
+    return {
+        "effective": effective,
+        "max_allowed": max_allowed,
+        "remaining_base": max(Decimal(0), effective - called),
+        "remaining_max": max(Decimal(0), max_allowed - called),
+        "usage_pct": usage.quantize(Decimal("0.1")),
+        "tolerance_used": max(Decimal(0), called - effective),
+    }

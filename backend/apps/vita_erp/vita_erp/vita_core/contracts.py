@@ -93,6 +93,48 @@ class NoStockReservation:
         return 0
 
 
+@dataclass(frozen=True)
+class TenderRef:
+    """Gói thầu liên quan (hiển thị ở Deal/Khách hàng); chỉ dữ liệu không nhạy cảm."""
+
+    name: str
+    tender_name: str
+    customer: str
+    status: str
+    giai_doan: str
+    bid_close: date | None
+
+
+class TenderLinkPort(Protocol):
+    def packages_for_customer(self, customer: str) -> Sequence[TenderRef]:
+        """Gói thầu của khách (chỉ gói người gọi được phép thấy)."""
+        ...
+
+
+class NoTenderLinks:
+    """Fallback khi mod_tender_kanban tắt: không có gói thầu liên quan."""
+
+    def packages_for_customer(self, customer: str) -> Sequence[TenderRef]:
+        return ()
+
+
+class WorkItemPort(Protocol):
+    def create_work_item(
+        self, title: str, assignee: str, due_date: str, link_doctype: str, link_name: str
+    ) -> str:
+        """Tạo Việc (mod_projects) gắn với chứng từ; trả tên việc."""
+        ...
+
+
+class NoWorkItems:
+    """Fallback khi mod_projects tắt: không tạo việc liên kết (trả rỗng, không lỗi)."""
+
+    def create_work_item(
+        self, title: str, assignee: str, due_date: str, link_doctype: str, link_name: str
+    ) -> str:
+        return ""
+
+
 class Ports:
     """Tra cứu port theo trạng thái module hiệu lực; tắt -> trả null-object."""
 
@@ -101,6 +143,8 @@ class Ports:
         self._approval_impl: Callable[[], ApprovalPort] | None = None
         self._trip_impl: Callable[[], BusinessTripPort] | None = None
         self._stock_impl: Callable[[], StockReservationPort] | None = None
+        self._tender_link_impl: Callable[[], TenderLinkPort] | None = None
+        self._work_item_impl: Callable[[], WorkItemPort] | None = None
 
     def register_approval(self, factory: Callable[[], ApprovalPort]) -> None:
         self._approval_impl = factory
@@ -110,6 +154,24 @@ class Ports:
 
     def register_stock_reservation(self, factory: Callable[[], StockReservationPort]) -> None:
         self._stock_impl = factory
+
+    def register_tender_link(self, factory: Callable[[], TenderLinkPort]) -> None:
+        self._tender_link_impl = factory
+
+    def register_work_items(self, factory: Callable[[], WorkItemPort]) -> None:
+        self._work_item_impl = factory
+
+    @property
+    def tender_link(self) -> TenderLinkPort:
+        if self._on.get("mod_tender_kanban", False) and self._tender_link_impl is not None:
+            return self._tender_link_impl()
+        return NoTenderLinks()
+
+    @property
+    def work_items(self) -> WorkItemPort:
+        if self._on.get("mod_projects", False) and self._work_item_impl is not None:
+            return self._work_item_impl()
+        return NoWorkItems()
 
     @property
     def stock_reservation(self) -> StockReservationPort:

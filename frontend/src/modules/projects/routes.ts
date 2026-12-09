@@ -22,19 +22,34 @@ export const projectsRoutes: RouteRecordRaw[] = [
     meta: { module: 'mod_projects', requires: 'read', title: 'Danh mục dự án' },
   },
   {
-    path: '/vita/projects/new',
+    path: '/vita/projects/create',
     component: () => import('./ProjectCreateView.vue'),
     meta: { module: 'mod_projects', requires: 'create', title: 'Tạo dự án' },
   },
   {
-    path: '/vita/projects/task/new',
+    path: '/vita/projects/my',
+    component: () => import('./MyTasksView.vue'),
+    meta: { module: 'mod_projects', requires: 'read', title: 'Việc của tôi' },
+  },
+  {
+    path: '/vita/projects/new',
     component: () => import('./TaskCreateView.vue'),
-    meta: { module: 'mod_projects', requires: 'create', title: 'Tạo việc' },
+    meta: { module: 'mod_projects', requires: 'read', title: 'Tạo việc' },
   },
   {
     path: '/vita/projects/task/:name',
-    component: () => import('./TaskDetailView.vue'),
+    component: () => import('./WorkTaskDetailView.vue'),
     meta: { module: 'mod_projects', requires: 'read', title: 'Chi tiết việc' },
+  },
+  {
+    path: '/vita/projects/recurring',
+    component: () => import('./RecurringTasksView.vue'),
+    meta: { module: 'mod_projects', requires: 'read', title: 'Việc lặp lại' },
+  },
+  {
+    path: '/vita/projects/digest',
+    component: () => import('./DigestView.vue'),
+    meta: { module: 'mod_projects', requires: 'read', title: 'Bản tin việc 07:00' },
   },
   {
     path: '/vita/projects/:name',
