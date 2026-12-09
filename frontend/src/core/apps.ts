@@ -65,7 +65,8 @@ export const APPS: readonly AppDef[] = [
     prefixes: ['/vita/inventory', '/vita/inventory-ops'],
     menu: [
       { title: 'Tồn kho', items: [m('Giữ chỗ tồn kho', '/vita/inventory', 'box', 'mod_inventory'), m('Lô và hạn dùng', '/vita/inventory/batches', 'tag', 'mod_inventory')] },
-      { title: 'Vận hành kho', items: [m('Nhập/xuất/điều chuyển', '/vita/inventory-ops', 'list', 'mod_inventory_ops'), m('Kiểm kê', '/vita/inventory-ops/stocktake', 'check', 'mod_inventory_ops'), m('Việc kho', '/vita/inventory-ops/jobs', 'list', 'mod_inventory_ops')] },
+      { title: 'Vận hành kho', items: [m('Nhập/xuất/điều chuyển', '/vita/inventory-ops', 'list', 'mod_inventory_ops'), m('Kiểm kê', '/vita/inventory-ops/stocktake', 'check', 'mod_inventory_ops'), m('Việc kho', '/vita/inventory-ops/jobs', 'list', 'mod_inventory_ops'), m('Xuất hàng', '/vita/inventory-ops/issue', 'list', 'mod_inventory_ops'), m('Nhận hàng', '/vita/inventory-ops/receipt', 'list', 'mod_inventory_ops'), m('Điều chuyển kho', '/vita/inventory-ops/transfer', 'list', 'mod_inventory_ops'), m('Soạn gộp', '/vita/inventory-ops/wave', 'list', 'mod_inventory_ops'), m('Chuyến tự giao', '/vita/inventory-ops/trips', 'list', 'mod_inventory_ops'), m('Tiền thủ kho', '/vita/inventory-ops/cash', 'list', 'mod_inventory_ops')] },
+      { title: 'Cảnh báo và tồn', items: [m('Cảnh báo tồn kho', '/vita/inventory-ops/alerts', 'tag', 'mod_inventory_ops'), m('Tồn theo chủ hàng', '/vita/inventory-ops/stock', 'box', 'mod_inventory_ops')] },
     ],
   },
   {
