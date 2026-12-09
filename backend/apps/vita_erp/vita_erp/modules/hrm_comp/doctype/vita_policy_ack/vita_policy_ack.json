@@ -1,0 +1,61 @@
+{
+	"doctype": "DocType",
+	"name": "Vita Policy Ack",
+	"module": "Vita HRM Comp",
+	"modified": "2026-12-09 00:00:00.000000",
+	"autoname": "field:ack_key",
+	"engine": "InnoDB",
+	"track_changes": 1,
+	"issingle": 0,
+	"is_submittable": 0,
+	"fields": [
+		{
+			"fieldname": "ack_key",
+			"fieldtype": "Data",
+			"label": "Ack Key",
+			"reqd": 1,
+			"unique": 1
+		},
+		{
+			"fieldname": "policy_code",
+			"fieldtype": "Data",
+			"label": "Policy Code",
+			"reqd": 1
+		},
+		{
+			"fieldname": "version",
+			"fieldtype": "Int",
+			"label": "Version",
+			"reqd": 1
+		},
+		{
+			"fieldname": "employee",
+			"fieldtype": "Data",
+			"label": "Employee",
+			"reqd": 1
+		},
+		{
+			"fieldname": "position",
+			"fieldtype": "Data",
+			"label": "Position"
+		},
+		{
+			"fieldname": "content_hash",
+			"fieldtype": "Data",
+			"label": "Content Hash"
+		},
+		{
+			"fieldname": "acked_at",
+			"fieldtype": "Datetime",
+			"label": "Acked At"
+		}
+	],
+	"permissions": [
+		{
+			"role": "System Manager",
+			"read": 1,
+			"write": 1,
+			"create": 1
+		}
+	]
+}

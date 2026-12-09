@@ -1,0 +1,111 @@
+"""Lịch dùng chung: hiển thị theo quyền riêng tư, phát hiện xung đột phòng/người. Hàm thuần."""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from dataclasses import dataclass
+from datetime import datetime
+from enum import Enum
+
+from vita_erp.vita_core.errors import InvalidArgumentError
+
+
+class Visibility(str, Enum):
+    PRIVATE = "PRIVATE"
+    PUBLIC = "PUBLIC"
+
+
+@dataclass(frozen=True)
+class Event:
+    id: str
+    title: str
+    organizer: str
+    start: datetime
+    end: datetime
+    visibility: Visibility = Visibility.PUBLIC
+    attendees: frozenset[str] = frozenset()
+    room: str = ""
+    cancelled: bool = False
+
+    @property
+    def participants(self) -> frozenset[str]:
+        return self.attendees | {self.organizer}
+
+
+@dataclass(frozen=True)
+class Conflict:
+    kind: str  # "room" | "person"
+    resource: str
+    other_id: str
+
+
+@dataclass(frozen=True)
+class VisibleEvent:
+    id: str
+    title: str
+    start: datetime
+    end: datetime
+    busy_only: bool
+
+
+def validate_event(ev: Event) -> Event:
+    if not ev.title.strip():
+        raise InvalidArgumentError("Sự kiện cần tiêu đề.")
+    if ev.end <= ev.start:
+        raise InvalidArgumentError("Giờ kết thúc phải sau giờ bắt đầu.")
+    return ev
+
+
+def overlaps(a: Event, b: Event) -> bool:
+    """Khoảng nửa mở [start, end): hai sự kiện liền kề KHÔNG trùng. Đối xứng."""
+    return a.start < b.end and b.start < a.end
+
+
+def conflicts_between(a: Event, b: Event) -> frozenset[tuple[str, str]]:
+    """Tập (kind, resource) trùng giữa hai sự kiện. Đối xứng: f(a,b) == f(b,a). Hủy -> rỗng."""
+    if a.cancelled or b.cancelled or a.id == b.id or not overlaps(a, b):
+        return frozenset()
+    out: set[tuple[str, str]] = set()
+    if a.room and a.room == b.room:
+        out.add(("room", a.room))
+    out |= {("person", p) for p in a.participants & b.participants}
+    return frozenset(out)
+
+
+def find_conflicts(new: Event, existing: Sequence[Event]) -> tuple[Conflict, ...]:
+    res: list[Conflict] = []
+    for e in existing:
+        for kind, resource in sorted(conflicts_between(new, e)):
+            res.append(Conflict(kind, resource, e.id))
+    return tuple(res)
+
+
+def room_over_capacity(attendee_count: int, capacity: int) -> bool:
+    """Quá sức chứa chỉ cảnh báo, không chặn."""
+    return capacity > 0 and attendee_count > capacity
+
+
+def can_see_details(ev: Event, viewer: str) -> bool:
+    return ev.visibility is Visibility.PUBLIC or viewer in ev.participants
+
+
+def view_for(ev: Event, viewer: str) -> VisibleEvent:
+    """Riêng tư: chỉ chủ + người được mời thấy chi tiết; người khác chỉ thấy "Bận"."""
+    if can_see_details(ev, viewer):
+        return VisibleEvent(ev.id, ev.title, ev.start, ev.end, busy_only=False)
+    return VisibleEvent(ev.id, "Bận", ev.start, ev.end, busy_only=True)
+
+
+def visible_events(events: Sequence[Event], viewer: str) -> tuple[VisibleEvent, ...]:
+    return tuple(view_for(e, viewer) for e in events if not e.cancelled)
+
+
+RSVP_VALUES: frozenset[str] = frozenset({"YES", "NO", "MAYBE"})
+
+
+def validate_rsvp(ev: Event, user: str, answer: str) -> str:
+    if user not in ev.attendees:
+        raise InvalidArgumentError("Bạn không nằm trong danh sách mời.")
+    if answer not in RSVP_VALUES:
+        raise InvalidArgumentError("Trả lời không hợp lệ.")
+    return answer
