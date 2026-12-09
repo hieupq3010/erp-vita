@@ -66,6 +66,30 @@
 			"fieldtype": "Small Text",
 			"label": "Vị trí miễn chấm công (JSON)",
 			"default": "[\"Giám đốc\",\"Tổng giám đốc\",\"CEO\",\"Phó giám đốc\"]"
+		},
+		{
+			"fieldname": "attendance_effective_date",
+			"fieldtype": "Date",
+			"label": "Ngày áp dụng cấu hình chấm công"
+		},
+		{
+			"fieldname": "shift_start",
+			"fieldtype": "Time",
+			"label": "Giờ bắt đầu ca",
+			"default": "08:00:00"
+		},
+		{
+			"fieldname": "shift_end",
+			"fieldtype": "Time",
+			"label": "Giờ kết thúc ca",
+			"default": "17:00:00"
+		},
+		{
+			"fieldname": "outside_mode",
+			"fieldtype": "Select",
+			"label": "Chế độ ngoài văn phòng",
+			"options": "ALLOW\nFLAG\nBLOCK",
+			"default": "FLAG"
 		}
 	],
 	"permissions": [

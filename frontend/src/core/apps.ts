@@ -39,7 +39,7 @@ const HRM_MENU: readonly MenuGroup[] = [
   },
   {
     title: 'Tổ chức',
-    items: [m('Danh bạ nhân sự', '/vita/hrm/directory', 'people', 'mod_hrm'), m('Sơ đồ tổ chức', '/vita/hrm/org', 'org', 'mod_hrm'), m('Hợp đồng LĐ', '/vita/hrm/contracts', 'doc', 'mod_hrm')],
+    items: [m('Danh bạ nhân sự', '/vita/hrm/directory', 'people', 'mod_hrm'), m('Sơ đồ tổ chức', '/vita/hrm/org', 'org', 'mod_hrm'), m('Hợp đồng LĐ', '/vita/hrm/contracts', 'doc', 'mod_hrm'), m('Cấu hình chấm công', '/vita/hrm/attendance-config', 'clock', 'mod_hrm', 'manage_config')],
   },
   {
     title: 'Chấm công & lương',

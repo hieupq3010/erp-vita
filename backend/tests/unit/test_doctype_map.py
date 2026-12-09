@@ -45,6 +45,7 @@ def test_every_vita_doctype_is_mapped_or_core():
         "Vita User Pref",
         "Vita Menu Config",
         "Vita Notification",
+        "Vita Push Subscription",
     }
     unmapped = set(_doctypes()) - set(DOCTYPE_MODULE) - core - set(CHILD_DOCTYPES)
     assert not unmapped, unmapped
@@ -184,6 +185,7 @@ def test_settings_and_core_doctypes_stay_system_manager_only():
         "Vita User Pref",
         "Vita Menu Config",
         "Vita Notification",
+        "Vita Push Subscription",
     }
     for name, d in _doctypes().items():
         if name in core or name in SYSTEM_MANAGER_ONLY:

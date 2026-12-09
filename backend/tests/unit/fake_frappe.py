@@ -92,6 +92,9 @@ class _Row:
     def keys(self) -> Any:
         return self.__dict__.keys()
 
+    def get(self, key: str, default: Any = None) -> Any:
+        return self.__dict__.get(key, default)
+
     def __getitem__(self, key: str) -> Any:
         return self.__dict__[key]
 
@@ -275,6 +278,7 @@ class FakeFrappe(types.ModuleType):
         fields: list[str] | None = None,
         pluck: str | None = None,
         order_by: str | None = None,
+        **_kw: Any,
     ) -> list[Any]:
         rows = self.match(doctype, filters or {})
         if pluck:

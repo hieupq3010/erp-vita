@@ -12,6 +12,7 @@ from collections.abc import Iterable
 import frappe  # type: ignore[import-not-found]
 
 from .notify_logic import clean
+from .push import notify_push
 
 DOCTYPE = "Vita Notification"
 
@@ -45,4 +46,5 @@ def notify(
             }
         ).insert(ignore_permissions=True)
         created += 1
+        notify_push(user, t, b, r)  # tuỳ chọn, không ném lỗi
     return created

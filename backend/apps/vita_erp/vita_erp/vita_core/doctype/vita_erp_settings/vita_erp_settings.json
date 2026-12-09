@@ -41,6 +41,16 @@
 			"fieldtype": "Int",
 			"label": "Approval SLA Hours",
 			"default": "48"
+		},
+		{
+			"fieldname": "vita_push_vapid_public_key",
+			"fieldtype": "Data",
+			"label": "Web Push VAPID Public Key"
+		},
+		{
+			"fieldname": "vita_push_vapid_subject",
+			"fieldtype": "Data",
+			"label": "Web Push VAPID Subject (mailto:/https:)"
 		}
 	],
 	"permissions": [

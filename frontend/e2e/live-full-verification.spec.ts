@@ -8,6 +8,8 @@ import { resolve } from 'node:path'
 const BASE = process.env['BASE'] ?? 'http://127.0.0.1:5210'
 const PROOF_DIR = resolve(process.cwd(), '../reports/live_visual_proof')
 const TAG = `E2E${Date.now().toString(36).toUpperCase()}`
+/** Mỗi lần chạy dùng ngày riêng (cách hôm nay 100-399 ngày) để chạy lại trên cùng DB không đụng phiếu/sự kiện cũ. */
+const RUN_DAY = 100 + (Date.now() % 300)
 const PASSWORDS = new Map<string, string>(
   (JSON.parse(readFileSync(resolve(process.cwd(), '../.local/dev_users.json'), 'utf8')) as { users: { user: string; password: string }[] }).users.map((u) => [u.user, u.password]),
 )
@@ -247,8 +249,8 @@ test('2.1 HRM: chấm công, đơn nghỉ, công tác, bảng công', async () =
   const after = await ok(s, 'hrm.api.hrm.list_requests', { scope: 'mine' })
   expect(after.rows.find((r: Json) => r.name === lv.name)?.status).toMatch(/Cancel|Reject/i)
   // công tác: HR lập phiếu duyệt công tác, tồn tại sau F5
-  const t0 = iso(60)
-  const trip = await ok(hr, 'approvals.api.endpoints.submit_business_trip', { trip_from: t0, trip_to: iso(62) })
+  const t0 = iso(RUN_DAY)
+  const trip = await ok(hr, 'approvals.api.endpoints.submit_business_trip', { trip_from: t0, trip_to: iso(RUN_DAY + 2) })
   expect(trip).toBeTruthy()
   const trips = await rest(hr, 'Vita Approval Request', [['ref_doctype', '=', 'BUSINESS_TRIP']])
   expect(trips.length).toBeGreaterThan(0)
@@ -260,6 +262,92 @@ test('2.1 HRM: chấm công, đơn nghỉ, công tác, bảng công', async () =
   const list = await ok(hr, 'hrm_comp.api.hrm_comp.timesheet_list', { period })
   expect(JSON.stringify(list).length).toBeGreaterThan(20)
   await reloadShows(hr, '/vita/hrm/timesheet', /Bảng công/)
+  expect(done()).toEqual([])
+})
+
+test('2.1b HRM cấu hình chấm công (G091) + Web Push (G002/G011)', async () => {
+  const hr = await login(HR)
+  const sales = await login(SALES)
+  const admin = await login(ADMIN)
+  const done = mark()
+  // chỉ vị trí có manage_config trên mod_hrm: HC-NS được, nhân viên và thực tập bị 403
+  await deny(sales, 'hrm.api.hrm.attendance_config', {})
+  await deny(await login(INTERN), 'hrm.api.hrm.save_geofence', { geofence_name: 'x', lat: 1, lng: 1, radius_m: 100 })
+  const cfg = await ok(hr, 'hrm.api.hrm.attendance_config', {})
+  expect(cfg.settings.enable_external_geocoding).toBe(false)
+  expect(cfg.outside_modes).toEqual(['ALLOW', 'FLAG', 'BLOCK'])
+  expect(cfg.geofences.length).toBeGreaterThanOrEqual(2)
+  // đầu vào sai bị server từ chối
+  for (const bad of [{ radius_m: 5 }, { lat: 120 }, { geofence_name: '' }]) {
+    const r = await call(hr, 'hrm.api.hrm.save_geofence', { geofence_name: `${TAG}-bad`, lat: 10.7, lng: 106.7, radius_m: 100, ...bad })
+    expect([400, 417, 422], `đầu vào sai phải bị từ chối: ${r.text.slice(0, 120)}`).toContain(r.status)
+  }
+  await deny(hr, 'hrm.api.hrm.save_attendance_settings', { shift_start: '09:00', shift_end: '08:00' }, [400, 417, 422])
+  // CRUD hàng rào, F5 vẫn còn, sửa, xóa
+  const created = await ok(hr, 'hrm.api.hrm.save_geofence', { geofence_name: `${TAG}-VP`, lat: 10.8, lng: 106.65, radius_m: 80, branch: 'HCM' })
+  await reloadShows(hr, '/vita/hrm/attendance-config', `${TAG}-VP`)
+  await ok(hr, 'hrm.api.hrm.save_geofence', { name: created.name, geofence_name: `${TAG}-VP2`, lat: 10.8, lng: 106.65, radius_m: 90 })
+  expect((await ok(hr, 'hrm.api.hrm.attendance_config', {})).geofences.find((f: Json) => f.name === created.name).radius_m).toBe(90)
+  // chế độ BLOCK chặn chấm công ngoài văn phòng (trong vùng vẫn được), FLAG trả lại hành vi cũ
+  const before = cfg.settings
+  await ok(hr, 'hrm.api.hrm.save_attendance_settings', { effective_date: before.effective_date, shift_start: '08:00', shift_end: '17:30', outside_mode: 'BLOCK' })
+  await deny(sales, 'hrm.api.hrm.checkin', { lat: 21.5, lng: 105.0, accuracy: 10 }, [400, 417, 422])
+  await ok(sales, 'hrm.api.hrm.checkin', { lat: 10.77695, lng: 106.70095, accuracy: 12 })
+  await ok(hr, 'hrm.api.hrm.save_attendance_settings', { effective_date: before.effective_date, shift_start: '08:00', shift_end: '17:30', outside_mode: 'FLAG' })
+  const outside = await ok(sales, 'hrm.api.hrm.checkin', { lat: 21.5, lng: 105.0, accuracy: 10 })
+  expect(outside.inside_geofence).toBe(false)
+  // audit ghi lại thay đổi cấu hình
+  const audit = await rest(admin, 'Comment', [['reference_doctype', '=', 'Vita Geofence'], ['reference_name', '=', created.name]])
+  expect(audit.map((c: Json) => String(c.content)).join(' ')).toContain('geofence_update')
+  // giao diện: thêm văn phòng qua form, thấy ngay trong bảng, xóa qua hộp xác nhận
+  const page = hr.page
+  await open(hr, '/vita/hrm/attendance-config')
+  const form = page.getByTestId('geofence-form')
+  await form.getByLabel('Tên văn phòng').fill(`${TAG}-UI`)
+  await form.getByLabel('Vĩ độ').fill('10.75')
+  await form.getByLabel('Kinh độ').fill('106.66')
+  await form.getByLabel('Bán kính (m)').fill('120')
+  await form.getByRole('button', { name: 'Thêm văn phòng' }).click()
+  await expect(page.getByTestId('attendance-config')).toContainText(`${TAG}-UI`, { timeout: 8000 })
+  await form.getByLabel('Vĩ độ').fill('10.75')
+  await form.getByLabel('Kinh độ').fill('106.66')
+  await form.getByLabel('Bán kính (m)').fill('5')
+  await form.getByLabel('Tên văn phòng').fill(`${TAG}-UI2`)
+  await form.getByRole('button', { name: 'Thêm văn phòng' }).click()
+  await expect(form.getByRole('alert')).toContainText('Bán kính')
+  await open(hr, '/vita/hrm/attendance-config')
+  await page.getByRole('row', { name: new RegExp(`${TAG}-UI`) }).getByRole('button', { name: 'Xóa' }).click()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Xóa' }).click()
+  await expect(page.getByTestId('attendance-config')).not.toContainText(`${TAG}-UI`, { timeout: 8000 })
+  await ok(hr, 'hrm.api.hrm.delete_geofence', { name: created.name })
+  // nhân viên không thấy màn cấu hình
+  await open(sales, '/vita/hrm/attendance-config')
+  await expect(sales.page.locator('body')).not.toContainText('Thêm văn phòng')
+
+  // Web Push: chưa có khoá thì enabled=false, đăng ký/hủy chỉ trong phạm vi của chính mình
+  const PUSH = 'vita_erp.vita_core.push_api.'
+  const pc = await ok(sales, `${PUSH}push_config`, {})
+  expect(pc.enabled).toBe(false)
+  expect(pc.public_key).toBe('')
+  const sub = { endpoint: `https://fcm.googleapis.com/fcm/send/${TAG}`, p256dh: 'BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCAabcdef', auth: 'tBHItJI5svbpez7KI4CCXg', user_agent: 'e2e' }
+  await deny(sales, `${PUSH}push_subscribe`, { ...sub, endpoint: 'https://evil.example.com/x' }, [400, 417, 422])
+  await deny(sales, `${PUSH}push_subscribe`, { ...sub, endpoint: 'http://fcm.googleapis.com/x' }, [400, 417, 422])
+  expect((await ok(sales, `${PUSH}push_subscribe`, sub)).count).toBe(1)
+  expect((await ok(sales, `${PUSH}push_subscribe`, sub)).count).toBe(1) // idempotent
+  expect((await ok(hr, `${PUSH}push_unsubscribe`, { endpoint: sub.endpoint })).removed).toBe(0) // không xóa của người khác
+  expect((await ok(sales, `${PUSH}push_config`, {})).subscribed).toBe(1)
+  expect((await ok(sales, `${PUSH}push_unsubscribe`, { endpoint: sub.endpoint })).removed).toBe(1)
+  expect((await ok(sales, `${PUSH}push_config`, {})).subscribed).toBe(0)
+  // màn Tài khoản: nút vô hiệu kèm lời giải thích khi chưa cấu hình khoá
+  await open(sales, '/vita/account')
+  await expect(sales.page.getByTestId('push-toggle')).toBeDisabled()
+  await expect(sales.page.getByTestId('push-toggle')).toContainText('Bật thông báo đẩy trên máy này')
+  await expect(sales.page.getByTestId('push-reason')).toContainText(/chưa cấu hình|không hỗ trợ/)
+  // service worker và manifest PWA được phục vụ
+  const sw = await sales.ctx.request.get(`${BASE}/sw.js`)
+  expect(sw.status()).toBe(200)
+  expect(await sw.text()).toContain('notificationclick')
+  expect((await sales.ctx.request.get(`${BASE}/manifest.webmanifest`)).status()).toBe(200)
   expect(done()).toEqual([])
 })
 
@@ -500,9 +588,9 @@ test('2.11 Collab: kênh chat, họp, lịch', async () => {
   const meet = await ok(ceo, 'collab.api.collab.create_meeting', { title: `${TAG} Họp`, starts_at: st, ends_at: en, participants: JSON.stringify({ [SMGR]: 'ATTENDEE' }), agenda: JSON.stringify([{ title: 'Rà soát', presenter: SMGR, minutes: 20 }]) })
   expect(meet.name).toBeTruthy()
   await reloadShows(ceo, '/vita/meetings', `${TAG} Họp`)
-  const ev = await ok(ceo, 'collab.api.collab.create_event', { title: `${TAG} Sự kiện`, starts_at: `${iso(4)} 14:00:00`, ends_at: `${iso(4)} 15:00:00`, visibility: 'PRIVATE', attendees: JSON.stringify([]) })
+  const ev = await ok(ceo, 'collab.api.collab.create_event', { title: `${TAG} Sự kiện`, starts_at: `${iso(RUN_DAY)} 14:00:00`, ends_at: `${iso(RUN_DAY)} 15:00:00`, visibility: 'PRIVATE', attendees: JSON.stringify([]) })
   expect(ev).toBeTruthy()
-  const evs = await ok(ceo, 'collab.api.collab.list_events', { start: iso(0), end: iso(10) })
+  const evs = await ok(ceo, 'collab.api.collab.list_events', { start: iso(RUN_DAY), end: iso(RUN_DAY + 1) })
   expect(JSON.stringify(evs)).toContain(`${TAG} Sự kiện`)
   await reloadShows(ceo, '/vita/calendar', /Lịch|lịch/)
   expect(done()).toEqual([])

@@ -11,7 +11,7 @@ import frappe  # type: ignore[import-not-found]
 
 from vita_erp.vita_core import rbac
 from vita_erp.vita_core.errors import InvalidArgumentError, NotFoundError
-from vita_erp.vita_core.frappe_api import check, write_audit
+from vita_erp.vita_core.frappe_api import check, record_of, write_audit
 
 from ..domain import portfolio as pf
 from . import project_service as base
@@ -62,9 +62,9 @@ def overview() -> dict[str, Any]:
     check(MODULE, "read")
     today = date.today()
     user = frappe.session.user
-    items = base._fetch_items(None)
+    items = base.visible_items(base._fetch_items(None))
     cards: list[dict[str, Any]] = []
-    for p in base.list_projects():
+    for p in base.list_projects():  # đã lọc theo quyền đọc + quản lý/thành viên
         mine = [r for r in items.values() if r.get("project") == p["name"]]
         ms = [
             (r["title"], _d(r.get("due_date")), r["status"]) for r in mine if r.get("is_milestone")
@@ -147,8 +147,8 @@ def project_detail(name: str) -> dict[str, Any]:
 # ------------------------------------------------------------ Rủi ro
 def add_risk(project: str, title: str, probability: int = 3, impact: int = 3, description: str = "",
              mitigation: str = "", risk_owner: str = "") -> dict[str, Any]:  # fmt: skip
-    check(MODULE, "write")
     base._get(PROJECT, project)
+    check(MODULE, "write", record_of(PROJECT, project))  # phạm vi theo dự án trong DB
     if not title.strip():
         raise InvalidArgumentError("Tên rủi ro bắt buộc.")
     p, i = int(probability), int(impact)
@@ -169,7 +169,11 @@ def set_risk_status(name: str, status: str) -> dict[str, Any]:
         doc = frappe.get_doc(RISK, name, for_update=True)
     except frappe.DoesNotExistError as e:
         raise NotFoundError("Rủi ro không tồn tại.") from e
-    check(MODULE, "write")
+    check(
+        MODULE,
+        "write",
+        record_of(PROJECT, doc.project) if doc.project else rbac.Record(owner=doc.owner or ""),
+    )
     if not pf.can_change_risk(doc.status or "Open", status):
         raise InvalidArgumentError(f"Không đổi được rủi ro từ {doc.status} sang {status}.")
     doc.status = status

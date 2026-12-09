@@ -9,16 +9,26 @@ from typing import Any
 
 import frappe  # type: ignore[import-not-found]
 
+from vita_erp.vita_core.errors import InvalidArgumentError
 from vita_erp.vita_core.frappe_api import check
 from vita_erp.vita_core.ports_registry import get_ports
 
 from ..domain.attendance import DayInput, compute_day
+from ..domain.attendance_config import DEFAULT_OUTSIDE_MODE, outside_blocks
 from ..domain.geofence import check_geofence
 from . import geocode
 from .common import MODULE, current_employee, own_record, parse_date
 from .logic import day_leave_code, select_fences, validate_checkin
 
 _FENCE_FIELDS = ["geofence_name", "lat", "lng", "radius_m", "branch"]
+
+
+def _outside_mode() -> str:
+    try:
+        doc = frappe.get_cached_doc("Vita HRM Settings")
+        return str(doc.get("outside_mode") or DEFAULT_OUTSIDE_MODE)
+    except Exception:  # thiếu cấu hình không được làm hỏng chấm công
+        return DEFAULT_OUTSIDE_MODE
 
 
 def checkin(lat: Any, lng: Any, accuracy: Any = None) -> dict[str, Any]:
@@ -28,6 +38,10 @@ def checkin(lat: Any, lng: Any, accuracy: Any = None) -> dict[str, Any]:
     # Toàn bộ kiểm bán kính offline (Haversine) trên Vita Geofence; không gọi geocoder ngoài.
     fences = select_fences(frappe.get_all("Vita Geofence", fields=_FENCE_FIELDS), emp.branch)
     res = check_geofence(la, ln, fences)
+    if outside_blocks(_outside_mode(), res.inside, bool(fences)):
+        raise InvalidArgumentError(
+            "Bạn đang ở ngoài văn phòng: cấu hình không cho chấm công ngoài vùng."
+        )
     dist = res.distance_m if math.isfinite(res.distance_m) else 0.0
     doc = frappe.get_doc(
         {

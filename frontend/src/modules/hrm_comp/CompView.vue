@@ -23,6 +23,11 @@ const busy = ref(false)
 const canCreate = (): boolean => session.data !== null && can(session.data, 'mod_hrm_comp', 'create')
 const canApprove = (): boolean => session.data !== null && can(session.data, 'mod_hrm_comp', 'approve')
 
+const canSeeRules = (): boolean => {
+  const b = session.data
+  return b !== null && ['view_cost_margin', 'write', 'approve', 'create'].some((a) => can(b, 'mod_hrm_comp', a))
+}
+
 async function guard(fn: () => Promise<void>, fallback: string): Promise<void> {
   busy.value = true
   error.value = null
@@ -54,7 +59,9 @@ function inputs(): { rows: Record<string, unknown>[]; metrics: Record<string, st
   }
 }
 
-onMounted(() => void guard(async () => void (rules.value = await fetchRules()), 'Không tải được rule.'))
+onMounted(() => {
+  if (canSeeRules()) void guard(async () => void (rules.value = await fetchRules()), 'Không tải được rule.')
+})
 
 const simulate = (): Promise<void> =>
   guard(async () => {

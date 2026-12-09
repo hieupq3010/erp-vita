@@ -1,0 +1,11 @@
+{
+  "name": "Vita ERP",
+  "short_name": "Vita",
+  "start_url": "/vita",
+  "scope": "/vita",
+  "display": "standalone",
+  "lang": "vi",
+  "background_color": "#ffffff",
+  "theme_color": "#267CDE",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

@@ -24,6 +24,7 @@ LEAD = "Vita Lead"
 DEAL = "Vita Deal"
 CONTACT = "Vita CRM Contact"
 TENDER = "Vita Tender"
+TENDER_MODULE = "mod_tender_moq"
 KINDS = {"deal": DEAL, "lead": LEAD}
 _PIPELINE_FILTER_MAX = 200
 
@@ -164,14 +165,7 @@ def get_deal(name: str) -> dict[str, Any]:
         for k in ("name", "title", "customer", "lead", "pipeline", "stage", "status", "amount",
                   "probability", "sales_person", "lost_reason", "product_line", "owner")
     }  # fmt: skip
-    tenders: list[dict[str, Any]] = []
-    if registry.effective_state(requested_modules()).get("mod_tender_moq") and doc.customer:
-        tenders = frappe.get_all(
-            TENDER,
-            filters={"customer": doc.customer},
-            fields=["name", "tender_name", "status", "won_qty", "called_qty"],
-            limit_page_length=20,
-        )
+    tenders = _visible_tenders(doc.customer, 20) if doc.customer else []
     return {
         "deal": data,
         "lines": lines,
@@ -234,20 +228,47 @@ def list_contacts(search: str = "", customer: str = "", limit: int = 200) -> lis
     return frappe.get_all(CONTACT, **kw)  # type: ignore[no-any-return]
 
 
+def _visible_tenders(customer: str, limit: int) -> list[dict[str, Any]]:
+    """Gói thầu của khách mà người gọi được đọc ở module tender_moq (quyền + data scope từng bản ghi).
+    Không import chéo module: dùng `action_predicate` của vita_core. Module nguồn tắt -> rỗng."""
+    if not registry.effective_state(requested_modules()).get(TENDER_MODULE):
+        return []
+    allowed = action_predicate(TENDER_MODULE, "read")
+    rows = frappe.get_all(
+        TENDER,
+        filters={"customer": customer},
+        fields=[
+            "name",
+            "tender_name",
+            "status",
+            "won_qty",
+            "called_qty",
+            "owner",
+            "department",
+            "branch",
+        ],
+        limit_page_length=500,
+    )
+    out: list[dict[str, Any]] = []
+    for r in rows:
+        rec = rbac.Record(
+            owner=r.get("owner"), department=r.get("department"), branch=r.get("branch")
+        )
+        if allowed(rec):
+            out.append(
+                {k: r.get(k) for k in ("name", "tender_name", "status", "won_qty", "called_qty")}
+            )
+        if len(out) >= limit:
+            break
+    return out
+
+
 def customer_tabs(customer: str) -> dict[str, Any]:
     """Tab Deal / Gói thầu / Liên hệ của hồ sơ khách."""
     check(MODULE, "read")
     deals = [r for r in list_deals(limit=500) if r["customer"] == customer]
     contacts = list_contacts(customer=customer)
-    tenders: list[dict[str, Any]] = []
-    if registry.effective_state(requested_modules()).get("mod_tender_moq"):
-        tenders = frappe.get_all(
-            TENDER,
-            filters={"customer": customer},
-            fields=["name", "tender_name", "status", "won_qty", "called_qty"],
-            limit_page_length=50,
-        )
-    return {"deals": deals, "contacts": contacts, "tenders": tenders}
+    return {"deals": deals, "contacts": contacts, "tenders": _visible_tenders(customer, 50)}
 
 
 # ---------------------------------------------------------------- Thùng rác
@@ -271,8 +292,16 @@ def soft_delete(kind: str, name: str, reason: str) -> dict[str, Any]:
     return {"name": name, "deleted": True}
 
 
+_ACL_FIELDS = ("department", "branch")
+
+
+def _row_record(r: Any) -> rbac.Record:
+    return rbac.Record(owner=r.get("owner"), department=r.get("department"), branch=r.get("branch"))
+
+
 def trash_list(kind: str = "all") -> list[dict[str, Any]]:
     check(MODULE, "delete")
+    allowed = action_predicate(MODULE, "delete")  # lọc từng bản ghi theo owner/phòng/chi nhánh
     k = tr.normalize_kind(kind)
     out: list[dict[str, Any]] = []
     for key, doctype in KINDS.items():
@@ -288,11 +317,18 @@ def trash_list(kind: str = "all") -> list[dict[str, Any]]:
                 "deleted_by",
                 "deleted_at",
                 "is_deleted",
+                "owner",
+                "department",
+                "branch",
             ],
             order_by="modified desc",
             limit_page_length=500,
         )
-        out.extend({**r, "kind": key} for r in rows if r.get("is_deleted"))
+        out.extend(
+            {k: v for k, v in {**r, "kind": key}.items() if k not in _ACL_FIELDS}
+            for r in rows
+            if r.get("is_deleted") and allowed(_row_record(r))
+        )
     return out
 
 

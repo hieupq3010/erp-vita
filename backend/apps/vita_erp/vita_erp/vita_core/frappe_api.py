@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import functools
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from typing import Any
 
 import frappe  # type: ignore[import-not-found]
@@ -314,6 +314,20 @@ def check(module: str, action: str, record: rbac.Record | None = None) -> None:
     if not d.allowed:
         frappe.local.response["http_status_code"] = 403
         raise PermissionDeniedError(d.reason)
+
+
+def grants_of(positions: Iterable[str]) -> list[rbac.Grant]:
+    """Mọi quyền ma trận của một tập vị trí (đọc ma trận hiện hành, cache)."""
+    matrix = _load_matrix()
+    return [g for pos in positions for g in matrix.get(pos, ())]
+
+
+def caller_grants() -> list[rbac.Grant]:
+    return grants_of(_current_user().positions)
+
+
+def is_system_manager() -> bool:
+    return frappe.session.user != "Guest" and matrix_admin.is_admin(frappe.get_roles())
 
 
 def can(module: str, action: str, record: rbac.Record | None = None) -> bool:

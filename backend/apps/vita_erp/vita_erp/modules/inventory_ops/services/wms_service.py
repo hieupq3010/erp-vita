@@ -12,9 +12,17 @@ from typing import Any
 
 import frappe  # type: ignore[import-not-found]
 
-from vita_erp.vita_core import rbac
-from vita_erp.vita_core.errors import NotFoundError
-from vita_erp.vita_core.frappe_api import check, record_of, requested_modules, write_audit
+from vita_erp.vita_core import matrix_admin, rbac
+from vita_erp.vita_core import metrics as metrics_lib
+from vita_erp.vita_core.errors import NotFoundError, PermissionDeniedError
+from vita_erp.vita_core.frappe_api import (
+    action_predicate,
+    check,
+    get_setting,
+    record_of,
+    requested_modules,
+    write_audit,
+)
 from vita_erp.vita_core.invariants import assert_invariant
 from vita_erp.vita_core.registry import effective_state
 
@@ -39,6 +47,23 @@ def _wh_rec(warehouse: str) -> rbac.Record:
     """Phạm vi theo KHO thao tác: owner/chi nhánh đọc từ bản ghi Warehouse (không tin người gọi),
     nên BRANCH_WAREHOUSE chặn kho chi nhánh khác. Không nêu kho (xem tất cả): phạm vi người gọi."""
     return record_of("Warehouse", warehouse, scope_fields=("branch",)) if warehouse else _rec()
+
+
+def _job_rec(doc: Any, p: dict[str, Any]) -> rbac.Record:
+    return ops.job_record(doc, p)
+
+
+def _readable_warehouses(warehouse: str) -> list[str]:
+    """Kho đọc được: kho nêu rõ (đã `check`) hoặc, khi để trống, chỉ những kho người gọi có quyền đọc
+    (không phải "mọi kho")."""
+    if warehouse:
+        return [warehouse]
+    allowed = action_predicate(MODULE, "read")
+    out: list[str] = []
+    for w in frappe.get_all("Warehouse", filters={"is_group": 0, "disabled": 0}, pluck="name"):
+        if allowed(record_of("Warehouse", w, scope_fields=("branch",))):
+            out.append(w)
+    return out
 
 
 def _today() -> date:
@@ -159,9 +184,10 @@ def _job_row(r: Any, p: dict[str, Any], today: date) -> dict[str, Any]:
 
 
 def list_jobs(owner: str = "", ship_method: str = "") -> dict[str, Any]:
-    check(MODULE, "read", _rec())
+    check(MODULE, "read")
     today = _today()
-    rows = _ops("JOB")
+    visible = ops.job_filter("read")
+    rows = [(r, p) for r, p in _ops("JOB") if visible(r, p)]
     by_name = {r.name: (r, p) for r, p in rows}
     grouped = wms.group_by_stage(
         (_card(r, p) for r, p in rows), owner=owner, ship_method=ship_method
@@ -197,8 +223,8 @@ def _fefo_hint(warehouse: str, item: str, qty: Decimal, lot: str) -> dict[str, A
 
 
 def job_detail(name: str) -> dict[str, Any]:
-    check(MODULE, "read", _rec())
     doc, p = _load(name, "JOB")
+    check(MODULE, "read", _job_rec(doc, p))
     today = _today()
     wh = p.get("warehouse", "")
     lines = []
@@ -251,8 +277,8 @@ def create_wms_job(
 def set_shipping(
     name: str, carrier: str, tracking: str, fee: Any = 0, fee_payer: str = ""
 ) -> dict[str, Any]:
-    check(MODULE, "write", _rec())
     doc, p = _load(name, "JOB", lock=True)
+    check(MODULE, "write", _job_rec(doc, p))
     if jobmod.Stage(doc.status) not in (
         jobmod.Stage.NEED_PICK,
         jobmod.Stage.PICKED,
@@ -279,13 +305,19 @@ def finish_job(name: str, action: str, args: dict[str, Any]) -> dict[str, Any]:
 
 # ---------------------------------------------------------------------------- 2. Xuất hàng theo phiếu (G075)
 def issue_queue(warehouse: str = "") -> list[dict[str, Any]]:
-    check(MODULE, "read", _wh_rec(warehouse))
+    if warehouse:
+        check(MODULE, "read", _wh_rec(warehouse))
+    else:
+        check(MODULE, "read")  # để trống không phải "mọi kho": lọc từng việc theo kho bên dưới
+    visible = ops.job_filter("read")
     today = _today()
     out = []
     for r, p in _ops("JOB"):
         if r.status != jobmod.Stage.NEED_PICK.value or (
             warehouse and p.get("warehouse") != warehouse
         ):
+            continue
+        if not visible(r, p):
             continue
         row = _job_row(r, p, today)
         row["warehouse"] = p.get("warehouse", "")
@@ -372,10 +404,13 @@ def create_inbound(
 
 
 def inbound_list(warehouse: str = "") -> list[dict[str, Any]]:
-    check(MODULE, "read", _wh_rec(warehouse))
+    check(MODULE, "read", _wh_rec(warehouse) if warehouse else None)
     out = []
+    readable = set(_readable_warehouses(warehouse))
     for r, p in _ops("INBOUND"):
         if r.status == "Đã nhận đủ" or (warehouse and p.get("warehouse") != warehouse):
+            continue
+        if p.get("warehouse") not in readable:
             continue
         out.append({"name": r.name, "status": r.status, "supplier": p.get("supplier", ""), "po": p.get("po", ""),
                     "warehouse": p.get("warehouse", ""), "lines": p.get("lines", [])})  # fmt: skip
@@ -448,7 +483,9 @@ def receive_inbound(name: str, lines: list[dict[str, Any]], request_id: str) -> 
 
 # ---------------------------------------------------------------------------- 4. Cảnh báo + tồn theo chủ hàng (G078/G079)
 def _lot_rows(warehouse: str) -> list[wms.LotRow]:
-    whs = _warehouses(warehouse)
+    whs = _readable_warehouses(warehouse)
+    if not whs:
+        return []
     snap = ports.stock_port().snapshot(whs, [])
     items = sorted({k[1] for k in snap})
     exp = ports.stock_port().expiries(items)
@@ -456,12 +493,12 @@ def _lot_rows(warehouse: str) -> list[wms.LotRow]:
 
 
 def expiring_batches(warehouse: str = "", days: int = 270) -> list[dict[str, object]]:
-    check(MODULE, "read", _wh_rec(warehouse))
+    check(MODULE, "read", _wh_rec(warehouse) if warehouse else None)
     return wms.expiring_lots(_lot_rows(warehouse), _today(), max(0, int(days)))
 
 
 def below_reorder_items(warehouse: str = "") -> list[dict[str, str]]:
-    check(MODULE, "read", _wh_rec(warehouse))
+    check(MODULE, "read", _wh_rec(warehouse) if warehouse else None)
     info = _item_info()
     on_hand: dict[str, Decimal] = {}
     for r in _lot_rows(warehouse):
@@ -474,7 +511,7 @@ def below_reorder_items(warehouse: str = "") -> list[dict[str, str]]:
 
 
 def stock_by_owner(warehouse: str = "") -> list[dict[str, object]]:
-    check(MODULE, "read", _wh_rec(warehouse))
+    check(MODULE, "read", _wh_rec(warehouse) if warehouse else None)
     info = _item_info()
     return wms.group_stock_by_owner(
         _lot_rows(warehouse), {c: str(v.get("brand") or "") for c, v in info.items()}, _today()
@@ -642,8 +679,13 @@ def trip_move_job(trip: str, job: str, index: int) -> dict[str, Any]:
 
 # ---------------------------------------------------------------------------- 7. Bàn giao tiền (G082)
 def _cash_events() -> list[wms.CashEvent]:
+    """Sự kiện tiền CHỈ từ việc/phiếu bàn giao người gọi đọc được (theo kho của việc, theo người lập phiếu)."""
     ev: list[wms.CashEvent] = []
+    job_ok = ops.job_filter("read")
+    ho_ok = action_predicate(MODULE, "read")
     for r, p in _ops("JOB", 2000):
+        if not job_ok(r, p):
+            continue
         owner = p.get("owner", "") or "Chưa gán chủ hàng"
         if r.status == jobmod.Stage.DONE.value and Decimal(p.get("cash_collected", "0")) > 0:
             ev.append(wms.CashEvent(owner, "COLLECT", Decimal(p["cash_collected"])))
@@ -654,26 +696,29 @@ def _cash_events() -> list[wms.CashEvent]:
         ):
             ev.append(wms.CashEvent(owner, "SHIP_ADVANCE", Decimal(p["ship_fee"])))
     for r, p in _ops("HANDOVER", 2000):
+        if not ho_ok(rbac.Record(owner=r.owner or "")):
+            continue
         if r.status != "Từ chối":
             ev.append(wms.CashEvent(p["owner"], "HANDOVER", Decimal(p["amount"])))
     return ev
 
 
 def cash_overview() -> dict[str, Any]:
-    check(MODULE, "read", _rec())
+    check(MODULE, "read")
+    ho_ok = action_predicate(MODULE, "read")
     held = wms.cash_held(_cash_events())
     return {
         "owners": [{"owner": o, **{k: str(v) for k, v in d.items()}} for o, d in sorted(held.items())],
         "recent": [{"name": r.name, "status": r.status, "owner": p["owner"], "amount": p["amount"], "receiver": p["receiver"],
                     "note": p.get("note", ""), "photo": p.get("photo", ""), "by": r.owner, "modified": str(r.modified)}
-                   for r, p in _ops("HANDOVER", 30)],
+                   for r, p in _ops("HANDOVER", 30) if ho_ok(rbac.Record(owner=r.owner or ""))],
     }  # fmt: skip
 
 
 def create_handover(
     owner: str, amount: Any, receiver: str, note: str = "", photo: str = ""
 ) -> dict[str, Any]:
-    check(MODULE, "create", _rec())
+    check(MODULE, "create")
     amt = to_qty(amount, name="số tiền")
     held = wms.cash_held(_cash_events())
     wms.validate_handover(held.get(owner, {}).get("holding", Decimal(0)), amt)
@@ -759,9 +804,24 @@ def purge_expired_pii() -> int:
     return n
 
 
+REMOTE_SYNC_TOKEN_HEADER = "X-Vita-Remote-Sync-Token"  # noqa: S105  # tên header
+
+
+def _require_remote_sync_caller() -> None:
+    if frappe.session.user == "Administrator" or matrix_admin.is_admin(frappe.get_roles()):
+        return
+    expected = str(get_setting("vita_remote_sync_token") or "")
+    if metrics_lib.token_matches(frappe.get_request_header(REMOTE_SYNC_TOKEN_HEADER), expected):
+        return
+    frappe.local.response["http_status_code"] = 403
+    raise PermissionDeniedError("remote_sync_forbidden")
+
+
 def apply_remote_sync(job_id: str, remote_stage: str) -> dict[str, Any]:
-    """Áp trạng thái chủ hàng gửi về (webhook/tác vụ nền): chỉ TẠO việc khi "Đang đóng gói"."""
-    check(MODULE, "write", _rec())
+    """Áp trạng thái chủ hàng gửi về (webhook/tác vụ nền): chỉ TẠO việc khi "Đang đóng gói".
+    Chỉ System Manager/Administrator hoặc người gọi mang token webhook cấu hình (`vita_remote_sync_token`):
+    quyền `write` thường không đủ vì thao tác này tạo/đổi việc của mọi kho."""
+    _require_remote_sync_caller()
     name = frappe.db.get_value(DOCTYPE, {"idempotency_key": f"job:{job_id}"}, "name")
     cur = None
     doc = None

@@ -12,7 +12,7 @@ from typing import Any
 import frappe  # type: ignore[import-not-found]
 
 from vita_erp.vita_core.errors import InvalidArgumentError, NotFoundError, PermissionDeniedError
-from vita_erp.vita_core.frappe_api import check, write_audit
+from vita_erp.vita_core.frappe_api import check, is_system_manager, write_audit
 
 from ..domain import deadline as dl
 from ..domain import tasks as tk
@@ -154,7 +154,8 @@ def task_detail(name: str) -> dict[str, Any]:
     check(MODULE, "read", _record(doc))
     user, today = frappe.session.user, _today()
     role = ps._role(doc, user)
-    if role is wf.Role.OTHER and user not in (doc.owner,):
+    # System Manager/Administrator xem được mọi việc (giám sát); người khác phải thuộc việc.
+    if role is wf.Role.OTHER and user not in (doc.owner,) and not is_system_manager():
         raise PermissionDeniedError("Bạn không thuộc việc này.")
     status = ps._status(doc)
     d = doc.as_dict()

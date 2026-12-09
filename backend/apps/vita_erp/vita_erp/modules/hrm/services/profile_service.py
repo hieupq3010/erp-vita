@@ -9,7 +9,14 @@ import frappe  # type: ignore[import-not-found]
 
 from vita_erp.vita_core import rbac
 from vita_erp.vita_core.errors import InvalidArgumentError, NotFoundError, PermissionDeniedError
-from vita_erp.vita_core.frappe_api import can, check, write_audit
+from vita_erp.vita_core.frappe_api import (
+    caller_grants,
+    can,
+    check,
+    grants_of,
+    is_system_manager,
+    write_audit,
+)
 
 from ..domain import profile as pf
 from ..domain import request_view as rv
@@ -38,6 +45,19 @@ def _record(e: Any) -> rbac.Record:
 
 def _allowed(action: str, e: Any) -> bool:
     return can(MODULE, action, _record(e))
+
+
+def _require_position_within_caller(designation: str) -> None:
+    """Chống leo thang: chỉ gán vị trí có tập quyền ma trận nằm trọn trong quyền người gọi.
+    Vị trí cấp cao hơn (có quyền/scope người gọi không có) cần System Manager."""
+    if is_system_manager():
+        return
+    excess = pf.exceeds_caller(grants_of([designation]), caller_grants())
+    if excess:
+        raise PermissionDeniedError(
+            "Vị trí này có quyền cao hơn quyền của bạn, cần System Manager: "
+            + ", ".join(excess[:5])
+        )
 
 
 def _pos_rows(user: str) -> list[dict[str, Any]]:
@@ -114,6 +134,8 @@ def update_employee_profile(
     )
     if "designation" in diff and e.get("user_id") == frappe.session.user:
         raise PermissionDeniedError("Không tự đổi chức danh của chính mình.")  # chặn tự nâng quyền
+    if "designation" in diff:
+        _require_position_within_caller(new.designation)
     if diff:
         for k, (_old, val) in diff.items():
             frappe.db.set_value(EMP, employee, k, val)
@@ -170,6 +192,8 @@ def assign_position(employee: str, designation: str, remove: bool = False) -> di
         raise InvalidArgumentError("Chức danh không tồn tại.")
     if designation == e.get("designation"):
         raise InvalidArgumentError("Đó đã là chức danh chính.")
+    if not remove:  # gỡ vị trí chỉ thu hẹp quyền nên không cần kiểm
+        _require_position_within_caller(designation)
     rows = [r for r in _pos_rows(e["user_id"]) if r["designation"] == designation]
     if remove:
         for r in rows:

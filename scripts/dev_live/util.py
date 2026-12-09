@@ -6,6 +6,7 @@ import datetime as dt
 import json
 from decimal import Decimal
 from typing import Any
+from urllib.parse import urlsplit
 
 
 class _dict(dict):  # noqa: N801  (tên giữ như frappe._dict)
@@ -157,3 +158,25 @@ def parse_json(value: Any) -> Any:
     if isinstance(value, dict):
         return _dict(value)
     return value
+
+
+_CORS_HOSTS = frozenset({"localhost", "127.0.0.1", "::1"})
+
+
+def cors_origin_allowed(origin: str) -> bool:
+    """Chỉ origin http loopback khớp CHÍNH XÁC host (không startswith: `http://localhost.evil.com` bị loại)."""
+    try:
+        u = urlsplit(origin)
+        u.port  # noqa: B018  # port sai -> ValueError
+    except ValueError:
+        return False
+    return (
+        u.scheme == "http"
+        and u.hostname in _CORS_HOSTS
+        and not u.username
+        and not u.password
+        and u.path in ("", "/")
+        and not u.query
+        and not u.fragment
+        and origin.rstrip("/") == f"http://{u.netloc}"
+    )

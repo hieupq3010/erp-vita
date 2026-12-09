@@ -10,7 +10,8 @@ from typing import Any
 import frappe  # type: ignore[import-not-found]
 
 from vita_erp.vita_core import rbac
-from vita_erp.vita_core.frappe_api import check, record_of, write_audit
+from vita_erp.vita_core.errors import NotFoundError
+from vita_erp.vita_core.frappe_api import action_predicate, check, record_of, write_audit
 
 from .. import ports
 from ..domain import issuing, receiving, stocktake, transfer, wave
@@ -34,6 +35,32 @@ def _wh_rec(warehouse: str) -> rbac.Record:
     """Phạm vi theo KHO thao tác: owner/chi nhánh đọc từ bản ghi Warehouse (không tin người gọi),
     nên BRANCH_WAREHOUSE chặn kho chi nhánh khác. Không nêu kho (xem tất cả): phạm vi người gọi."""
     return record_of("Warehouse", warehouse, scope_fields=("branch",)) if warehouse else _rec()
+
+
+def job_record(
+    doc: Any, p: dict[str, Any], wh_cache: dict[str, rbac.Record | None] | None = None
+) -> rbac.Record:
+    """Phạm vi của MỘT việc kho: theo kho ghi trong bản ghi (không tin người gọi). Việc chưa có kho
+    (đồng bộ chủ hàng) hoặc kho đã xoá: theo người lập."""
+    wh = str(p.get("warehouse") or "")
+    if wh:
+        cache = wh_cache if wh_cache is not None else {}
+        if wh not in cache:
+            try:
+                cache[wh] = _wh_rec(wh)
+            except NotFoundError:
+                cache[wh] = None
+        rec = cache[wh]
+        if rec is not None:
+            return rec
+    return rbac.Record(owner=doc.owner or "")
+
+
+def job_filter(action: str) -> Any:
+    """Bộ lọc việc kho theo quyền `action` trên từng kho (dựng 1 lần, nhớ kho đã tra)."""
+    allowed = action_predicate(MODULE, action)
+    cache: dict[str, rbac.Record | None] = {}
+    return lambda doc, p: allowed(job_record(doc, p, cache))
 
 
 def _expiries(items: list[str]) -> dict[tuple[str, str], date]:
@@ -498,8 +525,8 @@ def create_job(
 
 
 def job_action(name: str, action: str, args: dict[str, Any]) -> dict[str, Any]:
-    check(MODULE, "write", _rec())
     doc, p = _load(name, "JOB")
+    check(MODULE, "write", job_record(doc, p))  # kho đọc từ bản ghi việc, không từ người gọi
     j = _job_from(p, doc.status)
     if action == "pick_done":
         picked = tuple((str(b), to_qty(q)) for b, q in args.get("picked", []))

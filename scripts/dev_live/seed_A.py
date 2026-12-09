@@ -405,6 +405,51 @@ def seed_hrm_punches() -> None:
         )
 
 
+def seed_hrm_attendance_config() -> None:
+    """HC-NS được cấu hình chấm công (mod_hrm.manage_config) + cấu hình mẫu và một văn phòng phụ."""
+    pos = frappe.db.get_value("Employee", {"user_id": HR}, "designation")
+    if not pos:
+        return
+    rows = frappe.get_all("Vita Position Role Matrix", filters={"position": pos},
+                          fields=["module_id", "action", "scopes"], limit_page_length=5000)  # fmt: skip
+    grants = [
+        {
+            "module": r["module_id"],
+            "action": r["action"],
+            "scopes": [x for x in (r["scopes"] or "").split(",") if x],
+        }
+        for r in rows
+    ]
+    if not any(g["module"] == "mod_hrm" and g["action"] == "manage_config" for g in grants):
+        grants.append(
+            {"module": "mod_hrm", "action": "manage_config", "scopes": ["COMPANY_ALL"]}
+        )
+        api(
+            "Administrator",
+            "vita_erp.vita_core.frappe_api.upsert_position_role_matrix",
+            position=pos,
+            grants_json=json.dumps(grants),
+        )
+    api(
+        HR,
+        M + "hrm.api.hrm.save_attendance_settings",
+        effective_date=_day(-30),
+        shift_start="08:00",
+        shift_end="17:30",
+        outside_mode="FLAG",
+    )
+    if not _exists("Vita Geofence", geofence_name="Văn phòng phụ Quận 7"):
+        api(
+            HR,
+            M + "hrm.api.hrm.save_geofence",
+            geofence_name="Văn phòng phụ Quận 7",
+            lat=10.7298,
+            lng=106.7217,
+            radius_m=120,
+            branch="HCM",
+        )
+
+
 def run_a() -> None:
     for fn in (
         seed_projects,
@@ -412,6 +457,7 @@ def run_a() -> None:
         seed_collab_more,
         seed_hr_edit_profile,
         seed_hrm_punches,
+        seed_hrm_attendance_config,
     ):
         frappe.set_user("Administrator")
         try:

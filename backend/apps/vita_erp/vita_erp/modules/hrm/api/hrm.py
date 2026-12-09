@@ -10,6 +10,7 @@ from vita_erp.vita_core.frappe_api import module_guard
 
 from ..services import (
     attendance_service,
+    config_service,
     leave_service,
     profile_service,
     punch_service,
@@ -169,3 +170,42 @@ def assign_position(employee: str, designation: str, remove: Any = 0) -> dict[st
     return profile_service.assign_position(
         employee, designation, str(remove).lower() in ("1", "true")
     )
+
+
+@frappe.whitelist()
+@module_guard(M)
+@map_errors
+def attendance_config() -> dict[str, Any]:
+    """Cấu hình chấm công + hàng rào văn phòng (quyền manage_config)."""
+    return config_service.get_config()
+
+
+@frappe.whitelist(methods=["POST"])
+@module_guard(M)
+@map_errors
+def save_attendance_settings(
+    effective_date: str = "", shift_start: str = "", shift_end: str = "", outside_mode: str = ""
+) -> dict[str, Any]:
+    return config_service.save_settings(effective_date, shift_start, shift_end, outside_mode)
+
+
+@frappe.whitelist(methods=["POST"])
+@module_guard(M)
+@map_errors
+def save_geofence(
+    geofence_name: str,
+    lat: Any,
+    lng: Any,
+    radius_m: Any,
+    branch: str = "",
+    department: str = "",
+    name: str = "",
+) -> dict[str, Any]:
+    return config_service.save_geofence(geofence_name, lat, lng, radius_m, branch, department, name)
+
+
+@frappe.whitelist(methods=["POST"])
+@module_guard(M)
+@map_errors
+def delete_geofence(name: str) -> dict[str, Any]:
+    return config_service.delete_geofence(name)

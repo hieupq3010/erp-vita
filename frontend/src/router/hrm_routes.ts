@@ -19,6 +19,7 @@ export const hrmRoutes: RouteRecordRaw[] = [
   r('/vita/hrm/leave-requests', 'mod_hrm', 'Đơn từ (nghỉ phép, công tác)', () => import('../modules/hrm/LeaveRequestsView.vue')),
   r('/vita/hrm/leave-requests/:name', 'mod_hrm', 'Chi tiết đơn', () => import('../modules/hrm/LeaveRequestDetailView.vue')),
   r('/vita/hrm/requests', 'mod_hrm', 'Phiếu duyệt công tác', () => import('../modules/hrm/RequestsView.vue')),
+  r('/vita/hrm/attendance-config', 'mod_hrm', 'Cấu hình chấm công', () => import('../modules/hrm/AttendanceConfigView.vue'), 'manage_config'),
   r('/vita/hrm/contracts', 'mod_hrm', 'Hợp đồng lao động', () => import('../modules/hrm/ContractsView.vue')),
   r('/vita/hrm/pay', 'mod_hrm_comp', 'Lương & Chính sách', () => import('../modules/hrm_comp/PayPolicyView.vue')),
 ]

@@ -8,6 +8,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 
 from vita_erp.vita_core.errors import InvalidArgumentError
+from vita_erp.vita_core.rbac import Grant, Scope
 
 _PHONE = re.compile(r"^\+?[0-9][0-9 .\-]{7,14}$")
 MAX_NAME = 140
@@ -57,3 +58,17 @@ def position_options(
         if p and p not in seen:
             seen.append(p)
     return [{"designation": p, "primary": p == primary, "active": p == selected} for p in seen]
+
+
+def exceeds_caller(target: Iterable[Grant], caller: Iterable[Grant]) -> list[str]:
+    """Quyền (module.action) của vị trí đích mà người gọi KHÔNG có hoặc có với scope hẹp hơn.
+    Rỗng = vị trí đích nằm trọn trong quyền người gọi (không leo thang). COMPANY_ALL của người gọi phủ mọi scope."""
+    have: dict[tuple[str, str], set[Scope]] = {}
+    for g in caller:
+        have.setdefault((g.module, g.action), set()).update(g.scopes)
+    out: set[str] = set()
+    for g in target:
+        mine = have.get((g.module, g.action))
+        if mine is None or not (Scope.COMPANY_ALL in mine or g.scopes <= mine):
+            out.add(f"{g.module}.{g.action}")
+    return sorted(out)

@@ -29,6 +29,10 @@ const busy = ref(false)
 const open = ref<PolicyVersion | null>(null)
 const unread = ref<UnreadReport | null>(null)
 
+const canSeeRules = computed(() => {
+  const b = session.data
+  return b !== null && ['view_cost_margin', 'write', 'approve'].some((a) => can(b, 'mod_hrm_comp', a))
+})
 const canReport = computed(() => session.data !== null && can(session.data, 'mod_hrm_comp', 'approve'))
 const RULE_COLS: TableColumn[] = [
   { key: 'code', label: 'Mã quy tắc' },
@@ -125,7 +129,7 @@ const money = (v: string): string => formatVnd(v)
     <BasePageHeader eyebrow="Nhân sự" title="Lương & Chính sách" subtitle="Thu nhập của bạn, quy tắc tính lương và chính sách nội bộ cần xác nhận." />
     <div class="btabs" role="tablist">
       <button type="button" class="btab" role="tab" :aria-selected="tab === 'income'" @click="tab = 'income'">Thu nhập của tôi</button>
-      <button type="button" class="btab" role="tab" :aria-selected="tab === 'rules'" @click="tab = 'rules'">Quy tắc lương</button>
+      <button v-if="canSeeRules" type="button" class="btab" role="tab" :aria-selected="tab === 'rules'" @click="tab = 'rules'">Quy tắc lương</button>
       <button type="button" class="btab" role="tab" :aria-selected="tab === 'policy'" @click="tab = 'policy'">Chính sách nội bộ<span v-if="pending.length > 0"> ({{ pending.length }})</span></button>
     </div>
     <p v-if="error" class="bnote error" role="alert">{{ error }} <button type="button" class="bbtn" @click="loadTab">Thử lại</button></p>

@@ -22,7 +22,7 @@ from . import exc as _exc
 from . import meta as _meta
 from . import shim
 from .shim import LOCAL, WHITELISTED, frappe
-from .util import _dict, as_json
+from .util import _dict, as_json, cors_origin_allowed
 
 log = logging.getLogger("vita.dev_live.http")
 
@@ -227,7 +227,7 @@ def make_handler(app: App) -> type[BaseHTTPRequestHandler]:
 
         def _cors(self) -> dict[str, str]:
             origin = self.headers.get("Origin") or ""
-            if origin.startswith(("http://localhost", "http://127.0.0.1", "http://[::1]")):
+            if cors_origin_allowed(origin):
                 return {
                     "Access-Control-Allow-Origin": origin,
                     "Access-Control-Allow-Credentials": "true",

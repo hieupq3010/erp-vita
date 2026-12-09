@@ -11,7 +11,7 @@ from typing import Any
 import frappe  # type: ignore[import-not-found]
 
 from vita_erp.vita_core.errors import ApprovalError, InvalidArgumentError, NotFoundError
-from vita_erp.vita_core.frappe_api import check, write_audit
+from vita_erp.vita_core.frappe_api import can, check, write_audit
 from vita_erp.vita_core.rbac import Record
 
 from ..domain import compensation as comp
@@ -41,8 +41,17 @@ def save_rule(definition: dict[str, Any]) -> dict[str, Any]:
     return {"rule_key": key}
 
 
+def _require_comp_staff(*extra: str) -> None:
+    """Quy tắc lương/mô phỏng lộ công thức thu nhập: chỉ người có `view_cost_margin`, `write` hoặc `approve`
+    của module (nhân viên thường chỉ có `read` để xem phiếu thu nhập của chính mình)."""
+    if any(can(c.M, a) for a in ("view_cost_margin", "write", "approve", *extra)):
+        return
+    check(c.M, "view_cost_margin")  # ném 403 chuẩn
+
+
 def list_rules(on: str | None = None) -> list[dict[str, Any]]:
     check(c.M, "read")
+    _require_comp_staff("create")
     when = date.fromisoformat(on) if on else date.today()
     return [
         {"code": r.code, "kind": r.kind.value, "effective_from": r.effective_from.isoformat(),
@@ -84,6 +93,7 @@ def _to_json(s: comp.IncomeSheet) -> str:
 def simulate_run(period: str, rows: Any, company_metrics: Any = None) -> dict[str, Any]:
     """Không ghi DB. `rows`: [{employee, base_salary, metrics?, manual_lines?, pit?}]."""
     check(c.M, "read")
+    _require_comp_staff("create")  # HR chạy kỳ lương (create) phải mô phỏng được
     shared = _metrics(company_metrics)
     sheets: list[comp.IncomeSheet] = []
     for emp, r in _inputs(rows).items():

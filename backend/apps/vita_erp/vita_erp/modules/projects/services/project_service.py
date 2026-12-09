@@ -11,7 +11,7 @@ import frappe  # type: ignore[import-not-found]
 
 from vita_erp.vita_core import rbac
 from vita_erp.vita_core.errors import InvalidArgumentError, NotFoundError, PermissionDeniedError
-from vita_erp.vita_core.frappe_api import check, write_audit
+from vita_erp.vita_core.frappe_api import action_predicate, check, write_audit
 
 from ..domain import deadline as dl
 from ..domain import links
@@ -87,6 +87,64 @@ def _fetch_items(project: str | None) -> dict[str, Any]:
     return {r["name"]: r for r in rows}
 
 
+_PROJECT_FIELDS = [
+    "name",
+    "title",
+    "manager",
+    "status",
+    "due_date",
+    "owner",
+    "department",
+    "branch",
+    "members_json",
+]
+
+
+def visible_projects() -> list[dict[str, Any]]:
+    """Dự án người gọi được xem: quyền `read` theo owner/phòng/chi nhánh của TỪNG dự án, hoặc là quản lý/thành viên."""
+    allowed = action_predicate(MODULE, "read")
+    user = frappe.session.user
+    rows = frappe.get_all(
+        PROJECT, fields=_PROJECT_FIELDS, order_by="modified desc", limit_page_length=200
+    )
+    return [
+        r
+        for r in rows
+        if user in (r.get("manager"), *_set(r.get("members_json")))
+        or allowed(
+            rbac.Record(
+                owner=r.get("owner") or "", department=r.get("department"), branch=r.get("branch")
+            )
+        )
+    ]
+
+
+def visible_items(
+    rows: dict[str, Any], projects: list[dict[str, Any]] | None = None
+) -> dict[str, Any]:
+    """Việc người gọi được xem: `read` theo từng việc, hoặc có vai trò trong việc, hoặc việc thuộc dự án họ quản lý/là thành viên."""
+    allowed = action_predicate(MODULE, "read")
+    user = frappe.session.user
+    mine = {
+        p["name"]
+        for p in (projects if projects is not None else visible_projects())
+        if user in (p.get("manager"), *_set(p.get("members_json")))
+    }
+    out: dict[str, Any] = {}
+    for n, r in rows.items():
+        role = wf.role_of(
+            user, assigner=r.get("assigned_by") or r["owner"], assignee=r.get("assignee") or "",
+            co_workers=_set(r.get("co_workers_json")), watchers=_set(r.get("watchers_json")),
+        )  # fmt: skip
+        if (
+            role is not wf.Role.OTHER
+            or r.get("project") in mine
+            or allowed(rbac.Record(owner=r["owner"], department=r.get("department"), branch=None))
+        ):
+            out[n] = r
+    return out
+
+
 def _children_map(rows: dict[str, Any]) -> dict[str, list[str]]:
     m: dict[str, list[str]] = {}
     for n, r in rows.items():
@@ -144,9 +202,12 @@ def create_project(
 
 def list_projects() -> list[dict[str, Any]]:
     check(MODULE, "read")
-    rows = frappe.get_all(PROJECT, fields=["name", "title", "manager", "status", "due_date", "owner"],
-                          order_by="modified desc", limit_page_length=200)  # fmt: skip
-    items = _fetch_items(None)
+    projects = visible_projects()
+    rows = [
+        {k: r.get(k) for k in ("name", "title", "manager", "status", "due_date", "owner")}
+        for r in projects
+    ]
+    items = visible_items(_fetch_items(None), projects)
     kids = _children_map(items)
     by_proj: dict[str, list[pg.ItemProgress]] = {}
     for n, r in items.items():
@@ -186,7 +247,10 @@ def create_item(project: str, title: str, assignee: str = "", due_date: str = ""
 def board(project: str = "") -> dict[str, Any]:
     """Kanban 4 cột + list/calendar dùng cùng dữ liệu `items`."""
     check(MODULE, "read")
-    rows = _fetch_items(project or None)
+    projects = visible_projects()
+    if project and project not in {p["name"] for p in projects}:
+        raise PermissionDeniedError("Bạn không có quyền xem dự án này.")
+    rows = visible_items(_fetch_items(project or None), projects)
     kids = _children_map(rows)
     today = date.today()
     user = frappe.session.user
@@ -282,7 +346,7 @@ def decide_extension(name: str, approve: bool) -> dict[str, Any]:
 
 def counters() -> dict[str, int]:
     check(MODULE, "read")
-    rows = _fetch_items(None)
+    rows = visible_items(_fetch_items(None))
     user = frappe.session.user
     data = []
     for r in rows.values():

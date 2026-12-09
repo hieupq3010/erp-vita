@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { describeError } from '../apiError'
+import { disablePush, enablePush, fetchPushConfig, pushSupported, pushUnavailableReason, thisDeviceSubscribed, type PushConfig } from '../pushClient'
 import { accountProfile, changePassword, logoutOtherDevices, updateProfile, type AccountProfile } from '../shellApi'
 import BaseConfirmModal from '../../design-system/BaseConfirmModal.vue'
 import BasePageHeader from '../../design-system/BasePageHeader.vue'
@@ -12,6 +13,34 @@ const pw = ref({ old: '', next: '', again: '' })
 const pwError = ref<string | null>(null)
 const busy = ref(false)
 const confirmLogout = ref(false)
+const pushCfg = ref<PushConfig | null>(null)
+const pushOn = ref(false)
+const pushBusy = ref(false)
+const pushReason = computed(() => pushUnavailableReason(pushCfg.value, pushSupported(), pushSupported() ? Notification.permission : 'default'))
+
+async function loadPush(): Promise<void> {
+  try {
+    pushCfg.value = await fetchPushConfig()
+    pushOn.value = await thisDeviceSubscribed()
+  } catch {
+    pushCfg.value = null // API đẩy chưa có: nút bị vô hiệu kèm giải thích
+  }
+}
+
+async function togglePush(): Promise<void> {
+  if (pushCfg.value === null) return
+  pushBusy.value = true
+  try {
+    if (pushOn.value) await disablePush()
+    else await enablePush(pushCfg.value)
+    pushOn.value = await thisDeviceSubscribed()
+    toastOk(pushOn.value ? 'Đã bật thông báo đẩy trên máy này' : 'Đã tắt thông báo đẩy trên máy này')
+  } catch (e) {
+    toastError(describeError(e, 'Không đổi được cài đặt thông báo đẩy.'))
+  } finally {
+    pushBusy.value = false
+  }
+}
 
 async function load(): Promise<void> {
   try {
@@ -62,7 +91,10 @@ async function otherDevices(): Promise<void> {
   }
 }
 
-onMounted(() => void load())
+onMounted(() => {
+  void load()
+  void loadPush()
+})
 </script>
 
 <template>
@@ -91,6 +123,15 @@ onMounted(() => void load())
         <p v-if="pwError" class="bnote error" role="alert" style="grid-column: 1 / -1">{{ pwError }}</p>
         <div class="bfield full"><div><button type="submit" class="bbtn primary" :disabled="busy || pw.old === '' || pw.next === ''">Đổi mật khẩu</button></div></div>
       </form>
+
+      <h3 class="blabel">Thông báo đẩy</h3>
+      <p class="hint">Nhận thông báo của Vita ngay cả khi không mở trang, chỉ trên máy này.</p>
+      <p v-if="pushReason && !pushOn" class="hint" data-testid="push-reason">{{ pushReason }}</p>
+      <div>
+        <button type="button" class="bbtn" data-testid="push-toggle" :disabled="pushBusy || (pushReason !== null && !pushOn)" @click="togglePush">
+          {{ pushOn ? 'Tắt thông báo đẩy trên máy này' : 'Bật thông báo đẩy trên máy này' }}
+        </button>
+      </div>
 
       <h3 class="blabel">Phiên đăng nhập</h3>
       <p class="hint">Đăng xuất mọi thiết bị khác, giữ lại thiết bị này.</p>
