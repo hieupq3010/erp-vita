@@ -15,6 +15,22 @@ export interface ChatMessage {
   sender: string
   body: string
   creation: string
+  parent_seq: number
+  task_ref: string
+  replies: number
+}
+
+export interface ThreadItem {
+  channel: string
+  channel_title: string
+  kind: ChannelKind
+  root_seq: number
+  root_sender: string
+  root_body: string
+  replies: number
+  last_seq: number
+  unread: number
+  participants: string[]
 }
 
 export interface AgendaItem {
@@ -49,6 +65,9 @@ export interface MeetingDetail extends MeetingSummary {
   /** action id -> mã việc đã sinh (rỗng nếu module việc tắt). */
   created: Record<string, string>
   overdue: string[]
+  /** action id -> trạng thái việc đã sinh (đồng bộ từ module Dự án). */
+  task_status?: Record<string, string>
+  done_items?: string[]
 }
 
 export interface FinalizeResult {
@@ -64,6 +83,21 @@ export interface CalendarEvent {
   end: string
   /** Riêng tư và người xem không được mời: chỉ thấy "Bận". */
   busy_only: boolean
+  /** MEETING | BUSY | TASK | OTHER; BUSY khi người xem chỉ thấy "Bận". */
+  kind?: string
+  /** Người xem là chủ trì hoặc được mời. */
+  mine?: boolean
+  room?: string
+  /** NONE | DAILY | WEEKLY | MONTHLY. */
+  recurrence?: string
+}
+
+export interface EventReminder {
+  id: string
+  title: string
+  start: string
+  room: string
+  minutes_left: number
 }
 
 export interface Conflict {

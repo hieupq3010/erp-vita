@@ -7,9 +7,12 @@ import type {
   ChatMessage,
   Conflict,
   CreateEventResult,
+  EventReminder,
   FinalizeResult,
   MeetingDetail,
+  MeetingRole,
   MeetingSummary,
+  ThreadItem,
 } from './types'
 
 const p = (fn: string): string => methodPath('mod_collab', `collab.${fn}`)
@@ -26,8 +29,16 @@ export function messages(channel: string, afterSeq = 0): Promise<ChatMessage[]> 
   return callMethod<ChatMessage[]>(p('messages'), { channel, after_seq: afterSeq })
 }
 
-export function postMessage(channel: string, body: string): Promise<{ channel: string; seq: number }> {
-  return callMethod(p('post_message'), { channel, body })
+export function postMessage(channel: string, body: string, parentSeq = 0): Promise<{ channel: string; seq: number; parent_seq: number }> {
+  return callMethod(p('post_message'), { channel, body, parent_seq: parentSeq })
+}
+
+export function listThreads(): Promise<ThreadItem[]> {
+  return callMethod<ThreadItem[]>(p('list_threads'), {})
+}
+
+export function createTaskFromMessage(channel: string, seq: number, assignee = '', dueDate = ''): Promise<{ task: string; created: boolean }> {
+  return callMethod(p('create_task_from_message'), { channel, seq, assignee, due_date: dueDate })
 }
 
 export function markRead(channel: string, seq: number): Promise<{ last_read: number }> {
@@ -36,6 +47,17 @@ export function markRead(channel: string, seq: number): Promise<{ last_read: num
 
 export function listMeetings(): Promise<MeetingSummary[]> {
   return callMethod<MeetingSummary[]>(p('list_meetings'), {})
+}
+
+export function createMeeting(m: {
+  title: string
+  startsAt: string
+  endsAt: string
+  room: string
+  participants: Record<string, MeetingRole>
+  agenda: { title: string; presenter: string; minutes: number; conclusion: string }[]
+}): Promise<{ name: string }> {
+  return callMethod(p('create_meeting'), { title: m.title, starts_at: m.startsAt, ends_at: m.endsAt, room: m.room, participants: m.participants, agenda: m.agenda })
 }
 
 export function getMeeting(name: string): Promise<MeetingDetail> {
@@ -56,6 +78,14 @@ export function listEvents(start: string, end: string): Promise<CalendarEvent[]>
   return callMethod<CalendarEvent[]>(p('list_events'), { start, end })
 }
 
+export function freeBusy(users: string[], start: string, end: string): Promise<Record<string, { start: string; end: string }[]>> {
+  return callMethod(p('free_busy'), { users, start, end })
+}
+
+export function myReminders(): Promise<EventReminder[]> {
+  return callMethod<EventReminder[]>(p('my_reminders'), {})
+}
+
 export function checkConflicts(startsAt: string, endsAt: string, attendees: string[], room = ''): Promise<Conflict[]> {
   return callMethod<Conflict[]>(p('check_conflicts'), { starts_at: startsAt, ends_at: endsAt, attendees, room })
 }
@@ -64,9 +94,13 @@ export function createEvent(
   title: string,
   startsAt: string,
   endsAt: string,
-  opts: { visibility: 'PRIVATE' | 'PUBLIC'; attendees: string[]; room: string; force: boolean },
+  opts: { visibility: 'PRIVATE' | 'PUBLIC'; attendees: string[]; room: string; force: boolean; kind?: string; recurrence?: string; recurUntil?: string; remindMinutes?: number },
 ): Promise<CreateEventResult> {
   return callMethod<CreateEventResult>(p('create_event'), {
+    recurrence: opts.recurrence ?? 'NONE',
+    recur_until: opts.recurUntil ?? '',
+    remind_minutes: opts.remindMinutes ?? 15,
+    kind: opts.kind ?? 'MEETING',
     title,
     starts_at: startsAt,
     ends_at: endsAt,

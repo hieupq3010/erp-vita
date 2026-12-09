@@ -74,6 +74,12 @@
 			"fieldtype": "Link",
 			"label": "Chi nhánh",
 			"options": "Branch"
+		},
+		{
+			"fieldname": "source",
+			"fieldtype": "Data",
+			"label": "Nguồn",
+			"read_only": 1
 		}
 	],
 	"permissions": [

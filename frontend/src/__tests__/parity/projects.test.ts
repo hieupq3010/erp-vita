@@ -109,7 +109,7 @@ describe('projectsRoutes', () => {
     expect(projectsRoutes.length).toBeGreaterThanOrEqual(2)
     for (const r of projectsRoutes) {
       expect(r.meta?.module).toBe('mod_projects')
-      expect(r.meta?.requires).toBe('read')
+      expect(r.meta?.requires).toBe(r.path === '/vita/projects/create' ? 'create' : 'read')
       expect(typeof r.meta?.title).toBe('string')
     }
   })

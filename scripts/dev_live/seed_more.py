@@ -268,6 +268,7 @@ def seed_accounting_reports() -> None:
 
 
 def run_more() -> None:
+    __import__(f"{__package__}.seed_A", fromlist=["run_a"]).run_a()  # Agent A seed
     for fn in (seed_tender, seed_retail, seed_crm, seed_treasury, seed_einvoice, seed_projects_collab, seed_misc, seed_comp, seed_accounting_reports):
         frappe.set_user("Administrator")
         try:

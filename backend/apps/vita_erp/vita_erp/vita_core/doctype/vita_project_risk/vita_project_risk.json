@@ -1,0 +1,27 @@
+{
+ "doctype": "DocType",
+ "name": "Vita Project Risk",
+ "module": "Vita Core",
+ "modified": "2026-12-09 00:00:00.000000",
+ "engine": "InnoDB",
+ "track_changes": 1,
+ "issingle": 0,
+ "istable": 0,
+ "fields": [
+  {"fieldname": "project", "fieldtype": "Link", "label": "Project", "options": "Vita Project"},
+  {"fieldname": "title", "fieldtype": "Data", "label": "Title"},
+  {"fieldname": "description", "fieldtype": "Small Text", "label": "Description"},
+  {"fieldname": "probability", "fieldtype": "Int", "label": "Probability"},
+  {"fieldname": "impact", "fieldtype": "Int", "label": "Impact"},
+  {"fieldname": "score", "fieldtype": "Int", "label": "Score"},
+  {"fieldname": "status", "fieldtype": "Select", "label": "Status", "options": "Open\nMitigating\nClosed"},
+  {"fieldname": "mitigation", "fieldtype": "Small Text", "label": "Mitigation"},
+  {"fieldname": "risk_owner", "fieldtype": "Link", "label": "Risk Owner", "options": "User"},
+  {"fieldname": "department", "fieldtype": "Data", "label": "Department"},
+  {"fieldname": "branch", "fieldtype": "Link", "label": "Chi nhánh", "options": "Branch"}
+ ],
+ "permissions": [
+  {"role": "System Manager", "read": 1, "write": 1, "create": 1, "delete": 1},
+  {"role": "Employee", "read": 1, "print": 1, "export": 1, "report": 1}
+ ]
+}

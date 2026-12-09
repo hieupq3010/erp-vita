@@ -68,6 +68,18 @@
    "label": "Remind Minutes"
   },
   {
+   "fieldname": "recurrence",
+   "fieldtype": "Select",
+   "label": "Lặp",
+   "options": "NONE\nDAILY\nWEEKLY\nMONTHLY",
+   "default": "NONE"
+  },
+  {
+   "fieldname": "recur_until",
+   "fieldtype": "Date",
+   "label": "Lặp đến hết ngày"
+  },
+  {
    "fieldname": "department",
    "fieldtype": "Data",
    "label": "Department"

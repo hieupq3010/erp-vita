@@ -94,6 +94,33 @@
    "label": "Link Name"
   },
   {
+   "fieldname": "source_key",
+   "fieldtype": "Data",
+   "label": "Khóa nguồn (idempotent)"
+  },
+  {
+   "fieldname": "recurrence",
+   "fieldtype": "Select",
+   "label": "Lặp",
+   "options": "NONE\nDAILY\nWEEKLY\nMONTHLY",
+   "default": "NONE"
+  },
+  {
+   "fieldname": "recur_until",
+   "fieldtype": "Date",
+   "label": "Lặp đến hết ngày"
+  },
+  {
+   "fieldname": "recur_source",
+   "fieldtype": "Data",
+   "label": "Việc gốc của bản lặp"
+  },
+  {
+   "fieldname": "reminded_on",
+   "fieldtype": "Date",
+   "label": "Ngày đã nhắc gần nhất"
+  },
+  {
    "fieldname": "deadline_request_json",
    "fieldtype": "Long Text",
    "label": "Deadline Request Json"

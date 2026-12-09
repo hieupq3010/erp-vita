@@ -28,7 +28,7 @@
 			"label": "Hành động",
 			"reqd": 1,
 			"in_list_view": 1,
-			"options": "read\ncreate\nwrite\ndelete\nsubmit\ncancel\napprove\nexport\nprint\nview_cost_margin\noverride_price\nlock_unlock\nmanage_config"
+			"options": "read\ncreate\nwrite\ndelete\nsubmit\ncancel\napprove\nexport\nprint\nview_cost_margin\noverride_price\nlock_unlock\nmanage_config\nedit_profile"
 		},
 		{
 			"fieldname": "scopes",

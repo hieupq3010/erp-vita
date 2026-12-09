@@ -41,6 +41,16 @@
    "label": "Link Name"
   },
   {
+   "fieldname": "description",
+   "fieldtype": "Small Text",
+   "label": "Description"
+  },
+  {
+   "fieldname": "members_json",
+   "fieldtype": "Long Text",
+   "label": "Members Json"
+  },
+  {
    "fieldname": "department",
    "fieldtype": "Data",
    "label": "Department"

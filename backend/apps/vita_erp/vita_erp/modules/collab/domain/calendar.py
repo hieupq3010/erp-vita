@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from enum import Enum
 
 from vita_erp.vita_core.errors import InvalidArgumentError
@@ -98,6 +98,89 @@ def view_for(ev: Event, viewer: str) -> VisibleEvent:
 
 def visible_events(events: Sequence[Event], viewer: str) -> tuple[VisibleEvent, ...]:
     return tuple(view_for(e, viewer) for e in events if not e.cancelled)
+
+
+RECURRENCES: frozenset[str] = frozenset({"NONE", "DAILY", "WEEKLY", "MONTHLY"})
+MAX_OCCURRENCES = 400
+
+
+def _add_months(d: datetime, n: int) -> datetime | None:
+    """Cộng n tháng giữ ngày trong tháng; tháng không có ngày đó (31, 30, 29/2) thì bỏ kỳ này."""
+    idx = d.month - 1 + n
+    try:
+        return d.replace(year=d.year + idx // 12, month=idx % 12 + 1)
+    except ValueError:
+        return None
+
+
+def expand_occurrences(
+    start: datetime, end: datetime, rule: str, until: date | None, lo: datetime, hi: datetime
+) -> tuple[tuple[datetime, datetime], ...]:
+    """Các lần xảy ra (start, end) của sự kiện lặp giao khoảng [lo, hi). NONE: chính nó nếu giao.
+
+    Lần đầu luôn là (start, end); DAILY +1 ngày, WEEKLY +7 ngày, MONTHLY +1 tháng (cùng ngày);
+    dừng sau `until` (gồm cả ngày đó) hoặc sau MAX_OCCURRENCES lần.
+    """
+    if rule not in RECURRENCES:
+        raise InvalidArgumentError("Kiểu lặp không hợp lệ.")
+    length = end - start
+    out: list[tuple[datetime, datetime]] = []
+    for i in range(MAX_OCCURRENCES):
+        if rule == "NONE":
+            s: datetime | None = start if i == 0 else None
+        elif rule == "DAILY":
+            s = start + timedelta(days=i)
+        elif rule == "WEEKLY":
+            s = start + timedelta(days=7 * i)
+        else:
+            s = _add_months(start, i)
+        if s is None:
+            if rule == "NONE":
+                break
+            continue
+        if until is not None and s.date() > until:
+            break
+        if s >= hi:
+            break
+        if s + length > lo:
+            out.append((s, s + length))
+    return tuple(out)
+
+
+def validate_recurrence(rule: str, start: datetime, until: date | None) -> None:
+    if rule not in RECURRENCES:
+        raise InvalidArgumentError("Kiểu lặp không hợp lệ.")
+    if rule != "NONE" and until is not None and until < start.date():
+        raise InvalidArgumentError("Ngày kết thúc lặp phải từ ngày bắt đầu trở đi.")
+
+
+def due_reminders(
+    items: Sequence[tuple[str, datetime, int]], now: datetime, window_min: int = 1
+) -> tuple[str, ...]:
+    """Id sự kiện cần nhắc: đã tới (start - remind) nhưng chưa bắt đầu; remind <= 0 là không nhắc.
+
+    `window_min` chỉ để job chạy trễ vẫn bắt được: nhắc nếu now trong [start-remind, start).
+    """
+    out: list[str] = []
+    for ev_id, start, remind in items:
+        if remind <= 0:
+            continue
+        if start - timedelta(minutes=remind + max(0, window_min - 1)) <= now < start:
+            out.append(ev_id)
+    return tuple(out)
+
+
+def merge_busy(
+    spans: Sequence[tuple[datetime, datetime]],
+) -> tuple[tuple[datetime, datetime], ...]:
+    """Gộp các khoảng bận chồng/liền nhau thành dải liên tục, sắp theo thời gian."""
+    out: list[tuple[datetime, datetime]] = []
+    for s, e in sorted(spans):
+        if out and s <= out[-1][1]:
+            out[-1] = (out[-1][0], max(out[-1][1], e))
+        else:
+            out.append((s, e))
+    return tuple(out)
 
 
 RSVP_VALUES: frozenset[str] = frozenset({"YES", "NO", "MAYBE"})

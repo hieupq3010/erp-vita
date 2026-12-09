@@ -35,7 +35,7 @@ const m = (label: string, route: string, icon: IconName, module: ModuleId, requi
 const HRM_MENU: readonly MenuGroup[] = [
   {
     title: 'Cá nhân',
-    items: [m('Ngày của tôi', '/vita/hrm/my-day', 'sun', 'mod_hrm'), m('Nghỉ phép & Quỹ phép', '/vita/hrm/leave', 'calendar', 'mod_hrm'), m('Đơn từ & Công tác', '/vita/hrm/requests', 'trip', 'mod_hrm')],
+    items: [m('Ngày của tôi', '/vita/hrm/my-day', 'sun', 'mod_hrm'), m('Hồ sơ của tôi', '/vita/hrm/profile', 'people', 'mod_hrm'), m('Nghỉ phép & Quỹ phép', '/vita/hrm/leave', 'calendar', 'mod_hrm'), m('Đơn từ', '/vita/hrm/leave-requests', 'doc', 'mod_hrm'), m('Phiếu duyệt công tác', '/vita/hrm/requests', 'trip', 'mod_hrm')],
   },
   {
     title: 'Tổ chức',
@@ -91,7 +91,7 @@ export const APPS: readonly AppDef[] = [
   },
   {
     id: 'work', label: 'Công việc', desc: 'Dự án, chat, lịch', category: 'Công việc', icon: 'list', color: '--theme-5-primary', home: '/vita/projects', prefixes: ['/vita/projects', '/vita/chat', '/vita/meetings', '/vita/calendar', '/vita/ai'],
-    menu: [{ title: 'Công việc', items: [m('Việc của tôi', '/vita/projects/my', 'check', 'mod_projects'), m('Việc lặp lại', '/vita/projects/recurring', 'calendar', 'mod_projects'), m('Dự án', '/vita/projects', 'list', 'mod_projects'), m('Danh sách việc', '/vita/projects/list', 'list', 'mod_projects'), m('Chat', '/vita/chat', 'chat', 'mod_collab'), m('Cuộc họp', '/vita/meetings', 'people', 'mod_collab'), m('Lịch', '/vita/calendar', 'calendar', 'mod_collab'), m('Trợ lý AI', '/vita/ai', 'sun', 'mod_ai_copilot')] }],
+    menu: [{ title: 'Công việc', items: [m('Việc của tôi', '/vita/projects/my', 'check', 'mod_projects'), m('Việc lặp lại', '/vita/projects/recurring', 'calendar', 'mod_projects'), m('Dự án', '/vita/projects', 'list', 'mod_projects'), m('Danh mục dự án', '/vita/projects/portfolio', 'list', 'mod_projects'), m('Bảng việc', '/vita/projects/board', 'list', 'mod_projects'), m('Danh sách việc', '/vita/projects/list', 'list', 'mod_projects'), m('Chat', '/vita/chat', 'chat', 'mod_collab'), m('Cuộc họp', '/vita/meetings', 'people', 'mod_collab'), m('Lịch', '/vita/calendar', 'calendar', 'mod_collab'), m('Trợ lý AI', '/vita/ai', 'sun', 'mod_ai_copilot')] }],
   },
   {
     id: 'admin', label: 'Quản trị', desc: 'Module và phân quyền', category: 'Nền tảng', icon: 'shield', color: '--theme-8-sidebar', home: '/vita/admin/modules', prefixes: ['/vita/admin'],

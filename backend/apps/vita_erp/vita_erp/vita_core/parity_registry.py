@@ -168,7 +168,7 @@ PARITY_MODULES: tuple[ParityModule, ...] = (
         "Dự án, bảng việc Kanban/List/Calendar, checklist, liên kết CRM/HĐ/Thầu.",
         source="novamed DuAn/BangViec",
         api_prefix="vita_projects",
-        doctypes=("Vita Project", "Vita Work Item"),
+        doctypes=("Vita Project", "Vita Work Item", "Vita Project Risk"),
         default_enabled=True,
     ),
     ParityModule(

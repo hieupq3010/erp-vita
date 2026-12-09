@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import json
 from dataclasses import asdict
 from datetime import datetime
@@ -14,6 +15,7 @@ from vita_erp.vita_core.frappe_api import check, write_audit
 from vita_erp.vita_core.rbac import Record
 
 from ..domain import timesheet as ts
+from ..domain import xlsx_export
 from . import common as c
 
 
@@ -209,3 +211,19 @@ def export_month(period: str) -> dict[str, Any]:
         "signatures": list(sheet.signatures), "landscape": sheet.landscape,
         "state": _state(period).value,
     }  # fmt: skip
+
+
+def export_xlsx(period: str) -> dict[str, Any]:
+    """Cùng dữ liệu `export_month`, đóng gói XLSX (quyền export kiểm trong export_month)."""
+    sheet = export_month(period)
+    year, month = c.parse_period(period)
+    data = xlsx_export.build_xlsx(
+        f"BẢNG CHẤM CÔNG THÁNG {month:02d}/{year}",
+        sheet["header"], sheet["rows"], sheet["total_row"], sheet["weekend_columns"],
+        sheet["signatures"], bool(sheet["landscape"]),
+    )  # fmt: skip
+    return {
+        "filename": f"bang-cong-{year}-{month:02d}.xlsx",
+        "content_base64": base64.b64encode(data).decode("ascii"),
+        "rows": len(sheet["rows"]),
+    }

@@ -27,6 +27,7 @@ export const lockPeriod = (period: string): Promise<{ state: PeriodState }> => c
 export const unlockPeriod = (period: string, reason: string): Promise<{ state: PeriodState }> => callMethod(p('timesheet_unlock'), { period, reason })
 export const addSupplement = (employee: string, at: string, reason: string): Promise<{ employee: string }> => callMethod(p('timesheet_supplement'), { employee, at, reason })
 export const exportTimesheet = (period: string): Promise<ExportSheet> => callMethod(p('timesheet_export'), { period })
+export const exportTimesheetXlsx = (period: string): Promise<{ filename: string; content_base64: string; rows: number }> => callMethod(p('timesheet_export_xlsx'), { period })
 
 // Lương thưởng
 export const fetchRules = (on?: string): Promise<RuleRow[]> => callMethod(p('comp_rule_list'), on === undefined ? {} : { on })
