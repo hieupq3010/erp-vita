@@ -67,3 +67,47 @@ def reopen(name: str) -> dict[str, Any]:
     doc.status = dom.next_status(doc.status, dom.REOPEN)
     doc.save(ignore_permissions=True)
     return {"name": name, "status": doc.status}
+
+
+def _close_open_approvals(name: str) -> int:
+    """Đóng phiếu duyệt còn mở của yêu cầu qua ApprovalPort (null-object khi mod_approvals tắt)."""
+    return get_ports().approval.cancel_open_requests(DOCTYPE, name, dom.CANCEL_REASON)
+
+
+def create_po(name: str, po_reference: str = "") -> dict[str, Any]:
+    """Approved -> PO Created. `po_reference` là số PO bên mua/ERPNext (chuỗi tự do, tuỳ chọn)."""
+    doc = frappe.get_doc(DOCTYPE, name)
+    doc.status = dom.next_status(doc.status, dom.CREATE_PO)
+    doc.po_reference = (po_reference or "").strip()[:140]
+    doc.save(ignore_permissions=True)
+    return {"name": name, "status": doc.status, "po_reference": doc.po_reference}
+
+
+def mark_received(name: str, qty: Any = None) -> dict[str, Any]:
+    """Nhận hàng: `qty` rỗng = nhận nốt phần còn lại (hoàn tất); có số = nhận từng phần."""
+    doc = frappe.get_doc(DOCTYPE, name)
+    ordered = dom.ordered_qty(dom.lines_from_json(doc.lines_json))
+    received = Decimal(str(doc.received_qty or "0"))
+    delta = None if qty in (None, "") else dom.parse_qty(qty, "qty")
+    new_total, event = dom.plan_receipt(ordered, received, delta)
+    doc.status = dom.next_status(doc.status, event)
+    doc.received_qty = str(new_total)
+    doc.save(ignore_permissions=True)
+    return {
+        "name": name,
+        "status": doc.status,
+        "received_qty": str(new_total),
+        "ordered_qty": str(ordered),
+    }
+
+
+def cancel(name: str, reason: str = "") -> dict[str, Any]:
+    """Huỷ (idempotent), đóng phiếu duyệt mở cùng giao dịch; đã nhận hàng thì không huỷ được."""
+    doc = frappe.get_doc(DOCTYPE, name)
+    if doc.status == dom.CANCELLED:
+        return {"name": name, "status": doc.status, "approvals_closed": 0}
+    doc.status = dom.next_status(doc.status, dom.CANCEL)
+    doc.cancel_reason = (reason or "").strip()[:500]
+    closed = _close_open_approvals(name)
+    doc.save(ignore_permissions=True)
+    return {"name": name, "status": doc.status, "approvals_closed": closed}

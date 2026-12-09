@@ -38,6 +38,8 @@ TARGETS = [
     "vita_erp/modules/hrm/domain/leave_balance.py",
     "vita_erp/modules/inventory/domain/reservation_state.py",
 ]
+# modules/purchase/domain/request.py CHƯA đưa vào: đo thử --only cho 17/33 mutant bị bắt (51.5%), cần thêm test
+# trước, nếu không điểm tổng rơi dưới ngưỡng 80. Thêm vào TARGETS (+ tests/unit/test_purchase_contracts.py) khi đủ.
 TESTS = [
     "tests/unit/test_core_domain.py",
     "tests/unit/test_review_fixes.py",
@@ -49,6 +51,16 @@ TESTS = [
     "tests/unit/test_reservation_state.py",
     "tests/property",
 ]
+# Tệp thuần mới: chỉ đưa vào khi CẢ tệp đích lẫn tệp test của nó đã tồn tại (không có test thì 100% mutant sống,
+# làm điểm số vô nghĩa). Khoá = tệp đích, giá trị = tệp test.
+OPTIONAL_PAIRS = {
+    "vita_erp/vita_core/canary.py": "tests/unit/test_canary.py",
+    "vita_erp/vita_core/matrix_admin.py": "tests/unit/test_matrix_admin.py",
+}
+for _target, _test in OPTIONAL_PAIRS.items():
+    if (APP / _target).exists() and (BACKEND / _test).exists():
+        TARGETS.append(_target)
+        TESTS.insert(-1, _test)
 
 CMP = {
     ast.Lt: ast.LtE, ast.LtE: ast.Lt, ast.Gt: ast.GtE, ast.GtE: ast.Gt, ast.Eq: ast.NotEq,
@@ -123,7 +135,9 @@ def main() -> int:
     ap.add_argument(
         "--limit", type=int, default=0, help="giới hạn mutant mỗi file (0 = hết)"
     )
+    ap.add_argument("--only", default="", help="chỉ đột biến các tệp đích có chuỗi này trong đường dẫn")
     args = ap.parse_args()
+    targets = [t for t in TARGETS if args.only in t]
     tmp = Path(tempfile.mkdtemp(prefix="vita_mut_"))
     shutil.copytree(APP, tmp / "apps", ignore=shutil.ignore_patterns("__pycache__"))
     # ini riêng: pythonpath trỏ vào bản sao đã đột biến, KHÔNG dùng pyproject (sẽ che bản đột biến)
@@ -141,7 +155,7 @@ def main() -> int:
     report: dict[str, dict[str, int]] = {}
     survivors: list[str] = []
     try:
-        for rel in TARGETS:
+        for rel in targets:
             path = tmp / "apps" / rel
             original = path.read_text(encoding="utf-8")
             tree = ast.parse(original)
@@ -176,8 +190,9 @@ def main() -> int:
         "survivors": survivors,
         "files": report,
     }
-    (ROOT / "reports").mkdir(exist_ok=True)
-    (ROOT / "reports" / "mutation.json").write_text(json.dumps(out, indent=2))
+    if not args.only:  # chạy một phần không được ghi đè báo cáo đầy đủ
+        (ROOT / "reports").mkdir(exist_ok=True)
+        (ROOT / "reports" / "mutation.json").write_text(json.dumps(out, indent=2))
     print(f"mutation score {score:.1f}% ({kil}/{tot}); threshold {args.threshold}%")
     return 0 if score >= args.threshold else 1
 

@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vita ERP</title>
+{% if not build_error %}
+{% for c in css %}<link rel="stylesheet" href="/assets/vita_erp/vita/{{ c }}">
+{% endfor %}<link rel="modulepreload" href="/assets/vita_erp/vita/{{ js }}">
+{% endif %}
+</head>
+<body>
+{% if build_error %}
+<main role="alert" style="font-family:system-ui,sans-serif;max-width:40rem;margin:4rem auto;padding:0 1rem">
+<h1>Vita ERP</h1>
+<p>{{ build_error }}</p>
+</main>
+{% else %}
+<div id="app"></div>
+<script>window.__VITA__ = {{ boot | safe }};</script>
+<script type="module" src="/assets/vita_erp/vita/{{ js }}"></script>
+{% endif %}
+</body>
+</html>

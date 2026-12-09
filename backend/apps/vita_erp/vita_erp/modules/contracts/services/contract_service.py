@@ -8,6 +8,9 @@ from typing import Any
 
 import frappe  # type: ignore[import-not-found]
 
+from vita_erp.vita_core.audit import clean_reason
+from vita_erp.vita_core.frappe_api import write_audit
+
 from ..domain import lifecycle as dom
 
 DOCTYPE = "Vita Contract"
@@ -58,16 +61,33 @@ def terminate(name: str) -> dict[str, Any]:
 
 
 def expire_due_contracts() -> int:
-    """Scheduler hằng ngày: Active quá end_date -> Expired."""
+    """Scheduler hằng ngày: Active quá end_date -> Expired (cùng quyết định `plan_expiry`)."""
     today = frappe.utils.getdate()
     rows = frappe.get_all(
         DOCTYPE,
         filters={"status": dom.ACTIVE, "end_date": ["is", "set"]},
-        fields=["name", "end_date"],
+        fields=["name", "end_date", "status"],
     )
     count = 0
     for r in rows:
-        if dom.is_expired(_date(r.end_date), today):
+        if dom.plan_expiry(r.status, _date(r.end_date), today):
             _transition(r.name, dom.EXPIRE)
             count += 1
     return count
+
+
+def expire_manually(name: str, reason: str) -> dict[str, Any]:
+    """Cho hợp đồng Active hết hạn thủ công (ví dụ scheduler chậm hoặc chấm dứt sớm hết hiệu lực).
+
+    Bắt buộc có lý do; ghi audit cùng giao dịch. Gọi lại khi đã Expired là no-op (không audit
+    thêm). Hợp đồng chưa có liên kết nào sang chứng từ mở trong module này nên không có gì để đóng;
+    module khác nghe sự kiện nếu cần.
+    """
+    why = clean_reason(reason, required=True)
+    doc = frappe.get_doc(DOCTYPE, name, for_update=True)
+    if not dom.plan_expiry(doc.status, _date(doc.end_date), frappe.utils.getdate(), manual=True):
+        return {"name": name, "status": doc.status, "changed": False}
+    previous = doc.status
+    result = _transition(name, dom.EXPIRE)
+    write_audit(DOCTYPE, name, "expire_contract_manually", {"reason": why, "from": previous})
+    return {**result, "changed": True}

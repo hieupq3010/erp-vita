@@ -1,6 +1,7 @@
 import type { Bootstrap } from './access'
 import { ApiError, extractCode } from './apiError'
 import { MODULES_KEY, USER_KEY } from './mock/keys'
+import { csrfFrom, newRequestId } from './requestId'
 
 /** Mock chỉ dùng khi dev/E2E (VITE_MOCK=1). Quyết định thật luôn ở server. */
 const MOCK = import.meta.env.VITE_MOCK === '1'
@@ -12,22 +13,27 @@ async function mock(): Promise<typeof import('./mock/server')> {
   return import('./mock/server')
 }
 
+/** CSRF token do trang www/vita nhúng vào window.__VITA__; rỗng khi chạy dev/mock. */
 function csrf(): string {
-  return (window as unknown as { csrf_token?: string }).csrf_token ?? ''
+  return csrfFrom((window as unknown as { __VITA__?: unknown }).__VITA__)
+}
+
+function baseHeaders(extra: Record<string, string> = {}): Record<string, string> {
+  return { 'X-Request-ID': newRequestId(), ...extra }
 }
 
 async function failFrom(res: Response): Promise<never> {
   const text = await res.text()
-  throw new ApiError(res.status, extractCode(text, res.status), text.slice(0, 300))
+  throw new ApiError(res.status, extractCode(text, res.status), text.slice(0, 300), res.headers.get('X-Request-ID') ?? '')
 }
 
 export async function fetchBootstrap(): Promise<Bootstrap> {
   if (MOCK) return (await mock()).mockBootstrap()
   const res = await fetch('/api/method/vita_erp.vita_core.frappe_api.bootstrap', {
-    headers: { 'X-Request-ID': crypto.randomUUID() },
+    headers: baseHeaders(),
     credentials: 'same-origin',
   })
-  if (!res.ok) throw new Error(`bootstrap ${res.status}`)
+  if (!res.ok) return failFrom(res)
   const body = (await res.json()) as { message: Bootstrap }
   return body.message
 }
@@ -37,7 +43,7 @@ export async function callMethod<T>(path: string, args: Record<string, unknown> 
   if (MOCK) return (await mock()).mockMethod(path, args) as T
   const res = await fetch(`/api/method/${path}`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'X-Request-ID': crypto.randomUUID(), 'X-Frappe-CSRF-Token': csrf() },
+    headers: baseHeaders({ 'Content-Type': 'application/json', 'X-Frappe-CSRF-Token': csrf() }),
     credentials: 'same-origin',
     body: JSON.stringify(args),
   })
@@ -50,14 +56,14 @@ export async function listDocs<T>(doctype: string, filters: Filters = {}): Promi
   if (MOCK) return (await mock()).mockList(doctype, filters) as T[]
   const f = Object.entries(filters).map(([k, v]) => [k, '=', v])
   const qs = new URLSearchParams({ fields: '["*"]', limit_page_length: '200', filters: JSON.stringify(f) })
-  const res = await fetch(`/api/resource/${encodeURIComponent(doctype)}?${qs.toString()}`, { credentials: 'same-origin' })
+  const res = await fetch(`/api/resource/${encodeURIComponent(doctype)}?${qs.toString()}`, { headers: baseHeaders(), credentials: 'same-origin' })
   if (!res.ok) return failFrom(res)
   return ((await res.json()) as { data: T[] }).data
 }
 
 export async function getDoc<T>(doctype: string, name: string): Promise<T> {
   if (MOCK) return (await mock()).mockGet(doctype, name) as T
-  const res = await fetch(`/api/resource/${encodeURIComponent(doctype)}/${encodeURIComponent(name)}`, { credentials: 'same-origin' })
+  const res = await fetch(`/api/resource/${encodeURIComponent(doctype)}/${encodeURIComponent(name)}`, { headers: baseHeaders(), credentials: 'same-origin' })
   if (!res.ok) return failFrom(res)
   return ((await res.json()) as { data: T }).data
 }

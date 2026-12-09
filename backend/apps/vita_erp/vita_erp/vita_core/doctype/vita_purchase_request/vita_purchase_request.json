@@ -34,9 +34,28 @@
    "fieldname": "status",
    "fieldtype": "Select",
    "label": "Status",
-   "options": "Draft\nPending Approval\nApproved\nRejected",
+   "options": "Draft\nPending Approval\nApproved\nRejected\nPO Created\nPartially Received\nCompleted\nCancelled",
    "in_list_view": 1,
    "default": "Draft"
+  },
+  {
+   "fieldname": "po_reference",
+   "fieldtype": "Data",
+   "label": "PO Reference",
+   "read_only": 1
+  },
+  {
+   "fieldname": "received_qty",
+   "fieldtype": "Data",
+   "label": "Received Qty",
+   "default": "0",
+   "read_only": 1
+  },
+  {
+   "fieldname": "cancel_reason",
+   "fieldtype": "Small Text",
+   "label": "Cancel Reason",
+   "read_only": 1
   },
   {
    "fieldname": "department",

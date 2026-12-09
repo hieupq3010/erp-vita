@@ -44,3 +44,27 @@ class InsufficientStockError(VitaError):
 
     code = "ERR_INSUFFICIENT_STOCK"
     http_status = 409
+
+
+class CoreModuleLockedError(VitaError):
+    """mod_core luôn bật: mọi yêu cầu tắt đều bị từ chối."""
+
+    code = "ERR_CORE_MODULE_LOCKED"
+    http_status = 409
+
+
+class UnknownModuleError(VitaError):
+    code = "ERR_UNKNOWN_MODULE"
+    http_status = 400
+
+
+class InvalidGrantError(VitaError):
+    """Dữ liệu ma trận quyền sai (module/hành động/phạm vi không hợp lệ)."""
+
+    code = "ERR_INVALID_GRANT"
+    http_status = 400
+
+
+class InvalidArgumentError(VitaError):
+    code = "ERR_BAD_ARGUMENT"
+    http_status = 400

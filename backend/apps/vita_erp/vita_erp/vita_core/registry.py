@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 
-from .errors import ModuleDisabledError, VitaError
+from .errors import CoreModuleLockedError, ModuleDisabledError, UnknownModuleError, VitaError
 
 ALL_MODULES: tuple[str, ...] = (
     "mod_core",
@@ -37,9 +37,9 @@ def effective_state(requested: Mapping[str, bool]) -> dict[str, bool]:
 
 def validate_toggle(requested: Mapping[str, bool], module: str, enable: bool) -> None:
     if module not in ALL_MODULES:
-        raise VitaError(f"unknown module {module}")
+        raise UnknownModuleError(f"unknown module {module}")
     if module in ALWAYS_ON and not enable:
-        raise VitaError("mod_core cannot be disabled")
+        raise CoreModuleLockedError("mod_core cannot be disabled")
     eff = effective_state(requested)
     if enable:
         missing = [d for d in HARD_DEPS.get(module, frozenset()) if not eff[d]]

@@ -10,6 +10,7 @@ import frappe  # type: ignore[import-not-found]
 
 from vita_erp.vita_core.fefo import Lot, Reservation, reserve_fefo
 from vita_erp.vita_core.invariants import assert_invariant
+from vita_erp.vita_core.locking import LOCK_BATCHES_OF_ITEM, LOCK_RESERVATIONS_OF_DOC
 
 from ..domain import reservation_state as rs
 
@@ -17,7 +18,12 @@ DOCTYPE = "Vita Stock Reservation"
 
 
 def _lots(item: str, warehouse: str) -> list[Lot]:
-    """Khoá dòng lô (SELECT ... FOR UPDATE) để hai giao dịch không giữ trùng cùng một tồn."""
+    """Khoá các lô của mặt hàng TRƯỚC khi đọc tồn/đã giữ (cùng giao dịch, thứ tự `name`).
+
+    Hai giao dịch giữ chỗ cùng mặt hàng bị tuần tự hoá ở bước khoá này nên không giữ trùng một tồn.
+    Không khoá dòng Stock Ledger Entry (tránh chặn nghiệp vụ kho và deadlock với nhập/xuất).
+    """
+    frappe.db.sql(LOCK_BATCHES_OF_ITEM, (item,))
     rows: list[Any] = frappe.db.sql(
         """select b.name as lot_id, b.expiry_date as expiry,
                   coalesce(sum(sle.actual_qty), 0) as qty
@@ -25,7 +31,7 @@ def _lots(item: str, warehouse: str) -> list[Lot]:
            join `tabStock Ledger Entry` sle on sle.batch_no = b.name and sle.is_cancelled = 0
            where b.item = %s and sle.warehouse = %s and b.disabled = 0
            group by b.name, b.expiry_date
-           for update""",
+           order by b.name""",
         (item, warehouse),
         as_dict=True,
     )
@@ -74,12 +80,8 @@ def reserve(item: str, warehouse: str, qty: Decimal, reserved_for: str) -> Reser
 
 
 def _transition_all(reserved_for: str, action: str, reason: str) -> int:
-    """Khoá các dòng của chứng từ (FOR UPDATE) rồi chỉ chuyển dòng còn RESERVED (idempotent)."""
-    rows: list[Any] = frappe.db.sql(
-        f"select name, status from `tab{DOCTYPE}` where reserved_for = %s for update",  # noqa: S608
-        (reserved_for,),
-        as_dict=True,
-    )
+    """Khoá các dòng của chứng từ (theo `name`) rồi chỉ chuyển dòng còn RESERVED (idempotent)."""
+    rows: list[Any] = frappe.db.sql(LOCK_RESERVATIONS_OF_DOC, (reserved_for,), as_dict=True)
     changed = 0
     for r in rows:
         status = r.status or rs.RESERVED  # dòng cũ chưa có cột status = đang giữ

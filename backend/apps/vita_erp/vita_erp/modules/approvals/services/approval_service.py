@@ -18,7 +18,7 @@ from ..domain.engine import Flow, Mode
 
 REQUEST = "Vita Approval Request"
 DELEGATION = "Vita Approval Delegation"
-OPEN_STATUSES = [ser.PENDING, ser.PENDING_CEO_T5]
+OPEN_STATUSES = list(ser.OPEN_STATUSES)
 
 
 def _now() -> Any:
@@ -207,6 +207,30 @@ class FrappeApproval:
             sla = int(DEFAULTS["vita_approval_sla_hours"])
         submit(doctype, name, amount, requester, levels, sla)
         return ApprovalOutcome(approved=False, pending=True, reason="approval requested")
+
+    def cancel_open_requests(self, doctype: str, name: str, reason: str) -> int:
+        return cancel_open(doctype, name, reason, frappe.session.user)
+
+
+def cancel_open(doctype: str, name: str, reason: str, actor: str) -> int:
+    """Đóng phiếu duyệt còn mở của chứng từ (cùng giao dịch với người gọi); trả số phiếu đã đóng."""
+    rows = frappe.get_all(
+        REQUEST,
+        filters={"ref_doctype": doctype, "ref_name": name, "status": ["in", OPEN_STATUSES]},
+        pluck="name",
+        order_by="name asc",
+    )
+    closed = 0
+    now = _now()
+    for req_name in rows:
+        doc = frappe.get_doc(REQUEST, req_name, for_update=True)  # khoá để không đua với act()
+        plan = ser.cancel_open_request(doc.status, doc.audit_json, actor, reason, now)
+        if plan is None:  # vừa được duyệt/từ chối ở giao dịch khác
+            continue
+        doc.status, doc.audit_json = plan
+        doc.save(ignore_permissions=True)
+        closed += 1
+    return closed
 
 
 def approval_port() -> FrappeApproval:

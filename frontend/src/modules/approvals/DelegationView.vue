@@ -2,7 +2,7 @@
 import { computed, nextTick, reactive, ref, useId } from 'vue'
 import { validateDelegation } from '../../core/actions'
 import { callMethod, listDocs } from '../../core/api'
-import { ApiError, isForbidden } from '../../core/apiError'
+import { describeError, isForbidden } from '../../core/apiError'
 import ForbiddenView from '../../core/ForbiddenView.vue'
 import { methodPath } from '../../core/docConfig'
 import { session } from '../../core/session'
@@ -45,7 +45,7 @@ async function submit(): Promise<void> {
     done.value = r.name
   } catch (e) {
     if (isForbidden(e)) forbidden.value = e.code
-    else serverError.value = e instanceof ApiError ? `${e.code}: ${e.message}` : 'Không tạo được ủy quyền.'
+    else serverError.value = describeError(e, 'Không tạo được ủy quyền.')
   } finally {
     busy.value = false
   }

@@ -24,6 +24,13 @@ class ApprovalPort(Protocol):
         self, doctype: str, name: str, amount: Decimal, requester: str
     ) -> ApprovalOutcome: ...
 
+    def cancel_open_requests(self, doctype: str, name: str, reason: str) -> int:
+        """Đóng mọi phiếu duyệt còn mở của chứng từ (chuyển REJECTED kèm lý do trong audit).
+
+        Phiếu đã đóng giữ nguyên; gọi lại trả 0 (idempotent). Trả số phiếu vừa đóng.
+        """
+        ...
+
 
 class DirectApproval:
     """Fallback khi mod_approvals tắt: chứng từ đi thẳng luồng xác nhận chuẩn."""
@@ -36,6 +43,9 @@ class DirectApproval:
         requester: str,
     ) -> ApprovalOutcome:
         return ApprovalOutcome(approved=True, pending=False, reason=f"direct:{doctype}")
+
+    def cancel_open_requests(self, doctype: str, name: str, reason: str) -> int:
+        return 0  # mod_approvals tắt: không có phiếu duyệt nào để đóng
 
 
 class BusinessTripPort(Protocol):

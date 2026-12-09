@@ -143,6 +143,40 @@ def audit_append(audit_json: str | None, entry: AuditEntry) -> str:
     return json.dumps(rows)
 
 
+OPEN_STATUSES: tuple[str, ...] = (PENDING, PENDING_CEO_T5)
+
+
+def cancel_open_request(
+    status: str, audit_json: str | None, actor: str, reason: str, now: datetime
+) -> tuple[str, str] | None:
+    """Đóng một phiếu duyệt vì chứng từ gốc bị huỷ: (trạng thái mới, audit_json mới).
+
+    Từ vựng trạng thái hiện có không có CANCELLED nên đóng bằng REJECTED, lý do nằm ở dòng audit
+    (`cancelled: true`). Phiếu không còn mở (APPROVED/REJECTED) -> None: giữ nguyên, idempotent.
+    """
+    if status not in OPEN_STATUSES:
+        return None
+    try:
+        loaded: Any = json.loads(audit_json) if audit_json else []
+    except ValueError as e:
+        raise ApprovalError("invalid audit_json") from e
+    if not isinstance(loaded, list):
+        raise ApprovalError("invalid audit_json")
+    rows: list[Any] = list(loaded)  # pyright: ignore[reportUnknownArgumentType]
+    rows.append(
+        {
+            "actor": actor,
+            "acted_for": actor,
+            "approve": False,
+            "at": now.isoformat(),
+            "via_delegation": False,
+            "cancelled": True,
+            "reason": reason,
+        }
+    )
+    return REJECTED, json.dumps(rows)
+
+
 def prior_actors(audit_json: str | None) -> frozenset[str]:
     if not audit_json:
         return frozenset()

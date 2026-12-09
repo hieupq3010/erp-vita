@@ -34,3 +34,12 @@ def activate_contract(name: str) -> dict[str, Any]:
 def terminate_contract(name: str) -> dict[str, Any]:
     check(MOD, "write")
     return svc.terminate(name)
+
+
+@frappe.whitelist()
+@module_guard(MOD)
+def expire_contract_manually(name: str, reason: str) -> dict[str, Any]:
+    # `lock_unlock`: kết thúc hiệu lực sớm/thủ công là thao tác khoá vòng đời, nặng hơn `write`
+    # (sửa/kích hoạt/chấm dứt thường). Ghi audit trong service.
+    check(MOD, "lock_unlock")
+    return svc.expire_manually(name, reason)

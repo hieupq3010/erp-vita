@@ -1,0 +1,234 @@
+"""Bản giả tối thiểu của `frappe` để chạy lớp services/api trong test cục bộ (không có bench).
+
+Chỉ đủ cho các đường đi được kiểm: kho tài liệu trong bộ nhớ, get_all lọc bằng, cache, db.sql ghi lại
+lệnh, session/roles/local. Kiểm tích hợp thật vẫn chạy ở CI (FrappeTestCase).
+"""
+
+from __future__ import annotations
+
+import itertools
+import sys
+import types
+from collections.abc import Callable
+from datetime import date, datetime
+from typing import Any
+
+
+class FakePermissionError(Exception):
+    pass
+
+
+class FakeDoc:
+    def __init__(self, fake: FakeFrappe, doctype: str, values: dict[str, Any]) -> None:
+        object.__setattr__(self, "_fake", fake)
+        object.__setattr__(self, "doctype", doctype)
+        object.__setattr__(self, "_values", dict(values))
+
+    def __getattr__(self, key: str) -> Any:
+        if key.startswith("__"):
+            raise AttributeError(key)
+        return self._values.get(key)
+
+    def __setattr__(self, key: str, value: Any) -> None:
+        self._values[key] = value
+
+    def insert(self, **_kw: Any) -> FakeDoc:
+        if not self._values.get("name"):
+            self._values["name"] = f"{self.doctype[:3].upper()}-{next(self._fake.counter)}"
+        self._fake.store.setdefault(self.doctype, {})[self._values["name"]] = dict(self._values)
+        self._fake.events.append(("insert", self.doctype, self._values["name"]))
+        return self
+
+    def save(self, **_kw: Any) -> FakeDoc:
+        if not self._values.get("name"):
+            return self.insert()
+        self._fake.store.setdefault(self.doctype, {})[self._values["name"]] = dict(self._values)
+        self._fake.events.append(("save", self.doctype, self._values["name"]))
+        return self
+
+    def update(self, values: dict[str, Any]) -> None:
+        self._values.update(values)
+
+
+class _Row:
+    def __init__(self, values: dict[str, Any]) -> None:
+        self.__dict__.update(values)
+
+    def __iter__(self) -> Any:
+        return iter(self.__dict__.items())
+
+    def keys(self) -> Any:
+        return self.__dict__.keys()
+
+    def __getitem__(self, key: str) -> Any:
+        return self.__dict__[key]
+
+
+class _Cache:
+    def __init__(self) -> None:
+        self.data: dict[str, Any] = {}
+
+    def get_value(self, key: str) -> Any:
+        return self.data.get(key)
+
+    def set_value(self, key: str, value: Any) -> None:
+        self.data[key] = value
+
+    def delete_value(self, key: str) -> None:
+        self.data.pop(key, None)
+
+    def ping(self) -> bool:
+        return True
+
+
+class _AfterCommit:
+    def __init__(self) -> None:
+        self.callbacks: list[Callable[[], None]] = []
+
+    def add(self, fn: Callable[[], None]) -> None:
+        self.callbacks.append(fn)
+
+    def run(self) -> None:
+        for fn in self.callbacks:
+            fn()
+        self.callbacks.clear()
+
+
+class FakeDb:
+    def __init__(self, fake: FakeFrappe) -> None:
+        self._fake = fake
+        self.sql_calls: list[tuple[str, Any]] = []
+        self.sql_results: list[Any] = []
+        self.after_commit = _AfterCommit()
+        self.single: dict[tuple[str, str], Any] = {}
+
+    def sql(self, query: str, values: Any = None, as_dict: bool = False) -> Any:
+        self.sql_calls.append((" ".join(query.split()), values))
+        return self.sql_results.pop(0) if self.sql_results else []
+
+    def exists(self, doctype: str, name: Any) -> bool:
+        if isinstance(name, dict):
+            return bool(self._fake.match(doctype, name))
+        return name in self._fake.store.get(doctype, {})
+
+    def get_value(self, doctype: str, name: Any, field: Any = "name", **_kw: Any) -> Any:
+        rows = self._fake.match(doctype, name if isinstance(name, dict) else {"name": name})
+        if not rows:
+            return None
+        return rows[0].get(field if isinstance(field, str) else field[0])
+
+    def set_value(self, doctype: str, name: str, field: Any, value: Any = None) -> None:
+        row = self._fake.store[doctype][name]
+        if isinstance(field, dict):
+            row.update(field)
+        else:
+            row[field] = value
+
+    def get_single_value(self, doctype: str, field: str) -> Any:
+        return self.single.get((doctype, field))
+
+
+class FakeFrappe(types.ModuleType):
+    PermissionError = FakePermissionError
+
+    def __init__(self) -> None:
+        super().__init__("frappe")
+        self.counter = itertools.count(1)
+        self.store: dict[str, dict[str, dict[str, Any]]] = {}
+        self.events: list[tuple[str, str, str]] = []
+        self.db = FakeDb(self)
+        self._cache = _Cache()
+        self.session = types.SimpleNamespace(user="tester@x")
+        self.local = types.SimpleNamespace(response={})
+        self.conf: dict[str, Any] = {}
+        self.roles: list[str] = ["System Manager"]
+        self.headers: dict[str, str] = {}
+        self.today = date(2026, 12, 9)
+        self.now = datetime(2026, 12, 9, 9, 0)
+        self.utils = types.SimpleNamespace(
+            getdate=self._getdate,
+            now_datetime=lambda: self.now,
+            get_datetime=lambda v: v,
+        )
+
+    # ---- API giả ----
+    def whitelist(self, **_kw: Any) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
+        return lambda fn: fn
+
+    def cache(self) -> _Cache:
+        return self._cache
+
+    def get_roles(self) -> list[str]:
+        return list(self.roles)
+
+    def get_request_header(self, name: str, default: str | None = None) -> str | None:
+        return self.headers.get(name, default)
+
+    def throw(self, msg: str, exc: type[Exception] = Exception) -> None:
+        raise exc(msg)
+
+    def _getdate(self, value: Any = None) -> date:
+        if value is None:
+            return self.today
+        if isinstance(value, datetime):
+            return value.date()
+        if isinstance(value, date):
+            return value
+        return date.fromisoformat(str(value))
+
+    def match(self, doctype: str, filters: dict[str, Any]) -> list[dict[str, Any]]:
+        out: list[dict[str, Any]] = []
+        for row in self.store.get(doctype, {}).values():
+            if all(self._ok(row.get(k), v) for k, v in (filters or {}).items()):
+                out.append(row)
+        return sorted(out, key=lambda r: str(r.get("name")))
+
+    @staticmethod
+    def _ok(actual: Any, cond: Any) -> bool:
+        if isinstance(cond, (list, tuple)) and cond and cond[0] == "in":
+            return actual in cond[1]
+        if isinstance(cond, (list, tuple)) and cond and cond[0] == "is":
+            return actual not in (None, "")
+        return actual == cond
+
+    def get_all(
+        self,
+        doctype: str,
+        filters: dict[str, Any] | None = None,
+        fields: list[str] | None = None,
+        pluck: str | None = None,
+        order_by: str | None = None,
+    ) -> list[Any]:
+        rows = self.match(doctype, filters or {})
+        if pluck:
+            return [r.get(pluck) for r in rows]
+        return [_Row(r) for r in rows]
+
+    def get_doc(self, doctype: Any, name: str | None = None, **_kw: Any) -> FakeDoc:
+        if isinstance(doctype, dict):
+            values = dict(doctype)
+            return FakeDoc(self, str(values.pop("doctype")), values)
+        row = self.store.get(doctype, {}).get(str(name))
+        if row is None:
+            raise LookupError(f"{doctype} {name} not found")
+        return FakeDoc(self, doctype, row)
+
+    def new_doc(self, doctype: str) -> FakeDoc:
+        return FakeDoc(self, doctype, {})
+
+    def delete_doc(self, doctype: str, name: str, **_kw: Any) -> None:
+        self.store.get(doctype, {}).pop(name, None)
+        self.events.append(("delete", doctype, name))
+
+    # ---- tiện cho test ----
+    def put(self, doctype: str, name: str, **values: Any) -> None:
+        self.store.setdefault(doctype, {})[name] = {"name": name, **values}
+
+    def row(self, doctype: str, name: str) -> dict[str, Any]:
+        return self.store[doctype][name]
+
+
+def install() -> FakeFrappe:
+    fake = FakeFrappe()
+    sys.modules["frappe"] = fake
+    return fake

@@ -11,7 +11,8 @@
     "test": "vitest run",
     "knip": "knip",
     "depcruise": "depcruise src --config .dependency-cruiser.cjs",
-    "e2e": "playwright test --reporter=dot"
+    "e2e": "playwright test --reporter=dot",
+    "build:app": "python ../scripts/build_webapp.py"
   },
   "dependencies": {
     "vue": "3.5.13",

@@ -2,7 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { can } from '../access'
 import { callMethod, listDocs } from '../api'
-import { ApiError, isForbidden } from '../apiError'
+import { describeError, isForbidden } from '../apiError'
 import ModuleListPage from '../components/ModuleListPage.vue'
 import { methodPath, type DocConfig } from '../docConfig'
 import { toCsv } from '../format'
@@ -42,7 +42,7 @@ async function load(): Promise<void> {
   } catch (e) {
     if (mine !== seq) return
     if (isForbidden(e)) forbidden.value = e.code
-    else error.value = e instanceof ApiError ? `${e.code}: ${e.message}` : 'Không tải được danh sách.'
+    else error.value = describeError(e, 'Không tải được danh sách.')
   } finally {
     if (mine === seq) loading.value = false
   }

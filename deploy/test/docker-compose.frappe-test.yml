@@ -1,0 +1,45 @@
+# Tái hiện job CI `frappe-integration` cục bộ bằng docker compose. Chạy từ gốc repo:
+#   docker compose -f deploy/test/docker-compose.frappe-test.yml up --build --abort-on-container-exit --exit-code-from tests
+# scripts/verify_all.py (cổng 5) gọi đúng lệnh này khi máy có docker mà không có bench.
+# BEST-EFFORT, CHƯA kiểm chứng được trên máy phát triển (không có docker): lần chạy đầu cần mạng, tải frappe + erpnext
+# v15 (vài GB, ~10-20 phút). Cần máy >= 8 GB RAM. Mật khẩu bên dưới chỉ là giá trị dùng một lần cho test.
+services:
+  mariadb:
+    image: mariadb:10.6
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --skip-character-set-client-handshake
+      - --skip-innodb-read-only-compressed
+    environment:
+      MARIADB_ROOT_PASSWORD: ci_root_pw
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  tests:
+    # frappe/bench: có sẵn python, node, bench (user frappe). Repo gắn vào /workspace.
+    image: frappe/bench:latest
+    depends_on:
+      mariadb: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    environment:
+      DB_HOST: mariadb
+      REDIS_HOST: redis
+      DB_ROOT_PASSWORD: ci_root_pw
+      REPO_DIR: /workspace
+      BENCH_DIR: /home/frappe/frappe-bench
+      SITE: test_site
+    volumes:
+      - ../..:/workspace
+    command: ["bash", "/workspace/deploy/test/run-tests.sh", "all"]

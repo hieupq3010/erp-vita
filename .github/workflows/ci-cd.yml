@@ -2,10 +2,22 @@ name: ci-cd
 on:
   push:
     branches: [main, "feat/**"]
+    tags: ["v*"]
   pull_request:
+  workflow_dispatch:
+
+env:
+  # Giá trị dùng một lần cho dịch vụ test trong CI, không phải bí mật thật.
+  CI_DB_ROOT_PASSWORD: ci_root_pw
+  CI_ADMIN_PASSWORD: admin
+  TLA_VERSION: v1.8.0
 
 jobs:
   verify:
+    # Cổng 5 (tích hợp Frappe) chạy ở job frappe-integration; kết quả được chuyển qua VITA_GATE5_CI_JOB.
+    # if: always() để vẫn có báo cáo 6 cổng kể cả khi job tích hợp hỏng (khi đó cổng 5 = FAIL).
+    needs: [frappe-integration]
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -19,12 +31,41 @@ jobs:
           uv venv .venv
           uv pip install --python .venv/bin/python -r backend/requirements-dev.txt
           cd frontend && npm ci && npx playwright install --with-deps chromium
-      - name: Verification gate (6 cổng)
-        env: { PW_CHANNEL: chromium }
-        run: .venv/bin/python scripts/verify_all.py --keep-going
+      - name: Verification gate (6 cổng, strict)
+        env:
+          PW_CHANNEL: chromium
+          VITA_GATE5_CI_JOB: ${{ needs.frappe-integration.result }}
+        run: .venv/bin/python scripts/verify_all.py --strict --keep-going
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: eval-summary, path: reports/ }
+
+  mutation-crosscheck:
+    # Chéo kiểm trên Linux: mutate.py là cổng thật (chặn khi dưới 80); mutmut (không chạy được trên Windows) chỉ để tham khảo.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: astral-sh/setup-uv@v5
+      - name: Install
+        run: |
+          uv venv .venv
+          uv pip install --python .venv/bin/python -r backend/requirements-dev.txt
+      - name: mutate.py (tự viết, là cổng thật, phải pass ngưỡng 80)
+        continue-on-error: false
+        run: .venv/bin/python scripts/mutate.py --threshold 80
+      - name: mutmut (thông tin, không chặn)
+        continue-on-error: true
+        run: |
+          uv pip install --python .venv/bin/python mutmut
+          cd backend
+          # mutmut 3 đọc cấu hình [tool.mutmut]; nếu chưa có cấu hình thì bước này chỉ in lỗi và bị bỏ qua
+          PYTHONPATH=apps/vita_erp ../.venv/bin/mutmut run || true
+          ../.venv/bin/mutmut results || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: mutation-reports, path: reports/ }
 
   tla:
     runs-on: ubuntu-latest
@@ -32,17 +73,120 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: "17" }
+      - name: Cache tla2tools.jar
+        id: tla-cache
+        uses: actions/cache@v4
+        with:
+          path: tla2tools.jar
+          key: tla2tools-${{ env.TLA_VERSION }}
+      - name: Tải tla2tools.jar (ghim phiên bản)
+        if: steps.tla-cache.outputs.cache-hit != 'true'
+        run: curl -fsSL -o tla2tools.jar "https://github.com/tlaplus/tlaplus/releases/download/${TLA_VERSION}/tla2tools.jar"
       - name: TLC
         run: |
-          curl -sL -o tla2tools.jar https://github.com/tlaplus/tlaplus/releases/download/v1.8.0/tla2tools.jar
-          cd formal && java -cp ../tla2tools.jar tlc2.TLC -config VitaCoreInvariants.cfg VitaCoreInvariants.tla
+          cd formal
+          set -o pipefail
+          java -XX:+UseParallelGC -cp ../tla2tools.jar tlc2.TLC -workers auto -config VitaCoreInvariants.cfg VitaCoreInvariants.tla 2>&1 | tee ../tlc.log
+          # TLC có thể thoát 0 dù log có lỗi cú pháp/đánh giá: ép fail nếu thấy 'Error:' hoặc vi phạm bất biến
+          if grep -E '^Error:|Invariant .* is violated|Deadlock reached' ../tlc.log; then
+            echo "TLC báo lỗi" >&2
+            exit 1
+          fi
+          grep -q 'Model checking completed. No error has been found' ../tlc.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: tlc-log, path: tlc.log }
 
   frappe-integration:
-    # FrappeTestCase cần bench + MariaDB + Redis: dựng bằng container. Cổng 5 chỉ tính PASS khi job này xanh.
+    # FrappeTestCase cần bench + MariaDB + Redis. Cổng 5 chỉ tính PASS khi job này xanh (và có >= 1 test chạy).
+    # Sau test, cùng job dựng SPA và chạy Playwright live trên site Frappe thật (e2e-live).
     runs-on: ubuntu-latest
-    if: false  # TODO(Phase 2): bật khi có test FrappeTestCase đầu tiên
+    timeout-minutes: 60
+    services:
+      mariadb:
+        image: mariadb:10.6
+        env:
+          MARIADB_ROOT_PASSWORD: ci_root_pw
+        ports: ["3306:3306"]
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s --health-timeout=5s --health-retries=20
+      redis:
+        # Một instance, ba số DB (cache=0, queue=1, socketio=2) theo cấu hình trong deploy/test/run-tests.sh
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd="redis-cli ping" --health-interval=5s --health-timeout=3s --health-retries=20
+    env:
+      BENCH_DIR: /home/runner/frappe-bench
+      SITE: test_site
+      DB_HOST: 127.0.0.1
+      REDIS_HOST: 127.0.0.1
+      DB_ROOT_PASSWORD: ci_root_pw
+      ADMIN_PASSWORD: admin
     steps:
-      - run: echo "pending"
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }   # Frappe v15 chạy tốt nhất với 3.11; vita_erp yêu cầu >= 3.11
+      - uses: actions/setup-node@v4
+        with: { node-version: "20" }       # Frappe v15 cần Node 18/20
+      - name: Cache pip và yarn
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/pip
+            ~/.cache/yarn
+          key: frappe15-deps-${{ runner.os }}-py311-node20-v1
+      - name: Gói hệ thống
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y mariadb-client libmariadb-dev redis-tools libcups2-dev pkg-config
+          npm install -g yarn
+      - name: Cấu hình MariaDB utf8mb4 (service container không nhận tham số dòng lệnh)
+        run: |
+          mysql --host 127.0.0.1 --port 3306 -u root -p"$DB_ROOT_PASSWORD" -e "SET GLOBAL character_set_server='utf8mb4'; SET GLOBAL collation_server='utf8mb4_unicode_ci';"
+      - name: Cài bench
+        run: pip install frappe-bench
+      - name: Dựng bench + site (frappe v15, erpnext v15, vita_erp qua symlink)
+        run: bash deploy/test/run-tests.sh setup
+      - name: Test FrappeTestCase (fail nếu 0 test chạy)
+        run: bash deploy/test/run-tests.sh test
+      - name: Build webapp (Vue SPA) rồi bench build
+        run: |
+          python scripts/build_webapp.py
+          cd "$BENCH_DIR" && bench build --app vita_erp
+      - name: Khởi động bench serve nền, chờ ping
+        run: |
+          cd "$BENCH_DIR"
+          bench use "$SITE"
+          nohup bench serve --port 8000 > "$BENCH_DIR/serve.log" 2>&1 &
+          for i in $(seq 1 60); do
+            if curl -fsS http://localhost:8000/api/method/ping | grep -q pong; then echo "server sẵn sàng sau ${i}s"; exit 0; fi
+            sleep 1
+          done
+          echo "Frappe không lên sau 60s" >&2
+          tail -50 "$BENCH_DIR/serve.log" >&2
+          exit 1
+      - name: Playwright live (smoke)
+        env:
+          E2E_MODE: live
+          E2E_BASE_URL: http://localhost:8000
+          PW_CHANNEL: chromium
+        run: |
+          cd frontend
+          npm ci
+          npx playwright install --with-deps chromium
+          npx playwright test
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: frappe-logs
+          path: |
+            /home/runner/frappe-bench/vita-run-tests.log
+            /home/runner/frappe-bench/serve.log
+            /home/runner/frappe-bench/logs/
+            frontend/test-results/
+          if-no-files-found: warn
 
   canary-deploy:
     needs: [verify, tla]

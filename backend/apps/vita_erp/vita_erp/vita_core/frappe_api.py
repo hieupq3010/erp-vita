@@ -6,18 +6,29 @@ Không để logic ở đây: mọi quyết định đi qua `registry`/`rbac` (t
 from __future__ import annotations
 
 import functools
+import time
 from collections.abc import Callable
 from typing import Any
 
 import frappe  # type: ignore[import-not-found]
 
-from . import rbac, registry
+from . import canary, matrix_admin, rbac, registry
+from . import metrics as metrics_lib
+from .audit import format_audit
 from .doctype_map import DOCTYPE_MODULE
-from .errors import ModuleDisabledError, PermissionDeniedError
+from .errors import (
+    InvalidArgumentError,
+    ModuleDisabledError,
+    PermissionDeniedError,
+)
 from .observability import aggregate_health, new_request_id
+from .request_context import WINDOW
 from .settings_defaults import purchase_threshold, resolve
 
 _CACHE_KEY = "vita_module_flags"
+_MATRIX_CACHE_KEY = "vita_position_matrix"
+MATRIX_DOCTYPE = "Vita Position Role Matrix"
+METRICS_TOKEN_HEADER = "X-Vita-Metrics-Token"  # noqa: S105  # tên header, không phải mật khẩu
 
 
 def _requested_modules() -> dict[str, bool]:
@@ -52,6 +63,55 @@ def warm_module_cache() -> None:
     _requested_modules()
 
 
+def _drop_module_cache() -> None:
+    frappe.cache().delete_value(_CACHE_KEY)
+
+
+def _drop_matrix_cache() -> None:
+    frappe.cache().delete_value(_MATRIX_CACHE_KEY)
+
+
+def invalidate_module_cache() -> None:
+    """Xoá cache cờ module ngay, và xoá lại sau commit.
+
+    Xoá ngay để yêu cầu kế tiếp trong cùng giao dịch không đọc bản cũ; xoá lại sau commit vì một
+    yêu cầu khác có thể nạp lại cache từ dòng chưa commit trong khoảng giữa (đọc bản cũ rồi cache).
+    """
+    _drop_module_cache()
+    frappe.db.after_commit.add(_drop_module_cache)
+
+
+def invalidate_matrix_cache() -> None:
+    """Giống invalidate_module_cache nhưng cho ma trận quyền theo vị trí."""
+    _drop_matrix_cache()
+    frappe.db.after_commit.add(_drop_matrix_cache)
+
+
+def on_matrix_change(doc: Any = None, _method: str | None = None) -> None:
+    """Hook doc_events của Vita Position Role Matrix: sửa tay trên Desk cũng làm mới cache."""
+    invalidate_matrix_cache()
+
+
+def write_audit(doctype: str, name: str, action: str, detail: dict[str, Any] | None = None) -> None:
+    """Ghi audit dạng Comment (loại Info) trên chứng từ `doctype/name`; cùng giao dịch với thay đổi."""
+    frappe.get_doc(
+        {
+            "doctype": "Comment",
+            "comment_type": "Info",
+            "reference_doctype": doctype,
+            "reference_name": name,
+            "content": format_audit(action, frappe.session.user, detail),
+        }
+    ).insert(ignore_permissions=True)
+
+
+def require_admin() -> None:
+    """Chỉ System Manager (không dùng ma trận Vị trí: đây là thao tác cấu hình hệ thống)."""
+    if frappe.session.user == "Guest" or not matrix_admin.is_admin(frappe.get_roles()):
+        frappe.local.response["http_status_code"] = 403
+        raise PermissionDeniedError("System Manager only")
+
+
 def module_guard(module: str) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
     def deco(fn: Callable[..., Any]) -> Callable[..., Any]:
         @functools.wraps(fn)
@@ -69,9 +129,18 @@ def module_guard(module: str) -> Callable[[Callable[..., Any]], Callable[..., An
 
 
 def _load_matrix() -> rbac.Matrix:
+    cached = matrix_admin.matrix_from_cache(frappe.cache().get_value(_MATRIX_CACHE_KEY))
+    if cached is not None:
+        return cached
+    built = _build_matrix()
+    frappe.cache().set_value(_MATRIX_CACHE_KEY, matrix_admin.matrix_to_cache(built))
+    return built
+
+
+def _build_matrix() -> rbac.Matrix:
     out: dict[str, list[rbac.Grant]] = {}
     for r in frappe.get_all(
-        "Vita Position Role Matrix",
+        MATRIX_DOCTYPE,
         fields=["position", "module_id", "action", "scopes"],
     ):
         try:
@@ -106,7 +175,7 @@ def on_module_config_change(doc: Any, _method: str | None = None) -> None:
     flags = {r.module_id: bool(r.enabled) for r in rows}
     flags[doc.module_id] = bool(doc.enabled)
     registry.validate_toggle(flags, doc.module_id, bool(doc.enabled))
-    frappe.cache().delete_value(_CACHE_KEY)
+    invalidate_module_cache()
 
 
 def check(module: str, action: str, record: rbac.Record | None = None) -> None:
@@ -139,6 +208,7 @@ def bootstrap() -> dict[str, Any]:
         "modules": eff,
         "permissions": perms,
         "request_id": new_request_id(),
+        "canary": canary.canary_payload(user.id, get_setting("vita_canary_percent")),
         "user": user.id,
         "position": sorted(user.positions),
         "settings": {
@@ -168,10 +238,42 @@ def health() -> dict[str, Any]:
     except Exception:
         checks["module_registry"] = False
         eff = {}
-    out = aggregate_health(checks, [m for m, on in eff.items() if on])
+    try:
+        canary_state: dict[str, Any] | None = canary.describe(get_setting("vita_canary_percent"))
+    except Exception:
+        canary_state = None
+    # Canary cấu hình sai chỉ cảnh báo (valid=False) và rơi về 100: không làm health "degraded".
+    out = aggregate_health(checks, [m for m, on in eff.items() if on], canary_state)
     if frappe.session.user == "Guest":
         return {"status": out["status"]}
     return out
+
+
+def _metrics_allowed() -> bool:
+    if frappe.session.user != "Guest" and matrix_admin.is_admin(frappe.get_roles()):
+        return True
+    supplied = frappe.get_request_header(METRICS_TOKEN_HEADER)
+    return metrics_lib.token_matches(supplied, str(get_setting("vita_metrics_token") or ""))
+
+
+@frappe.whitelist(allow_guest=True)
+def metrics() -> dict[str, Any]:
+    """Số đo yêu cầu (2xx/4xx/5xx, p50/p95) + module bật. System Manager hoặc header token.
+
+    Token cấu hình rỗng = từ chối (không có chế độ mở). Công khai qua /api/vita/metrics
+    (hooks.website_route_rules) và /api/method/vita_erp.vita_core.frappe_api.metrics.
+    """
+    if not _metrics_allowed():
+        frappe.local.response["http_status_code"] = 403
+        raise frappe.PermissionError("ERR_PERMISSION_DENIED")
+    eff = registry.effective_state(_requested_modules())
+    agg = metrics_lib.aggregate(WINDOW.snapshot(time.time()))
+    return {
+        **agg,
+        "window_seconds": metrics_lib.DEFAULT_WINDOW_SECONDS,
+        "scope": "worker",
+        "active_modules": [m for m, on in eff.items() if on],
+    }
 
 
 # ---- Hook quyền cho DocType của module (chặn /api/resource, frappe.get_doc, doc_events) ----
@@ -228,16 +330,75 @@ def permission_query_conditions(user: str | None = None, doctype: str | None = N
 
 @frappe.whitelist()
 def set_module(module: str, enabled: int | str) -> dict[str, bool]:
-    """Bật/tắt module. Deny-by-default: cần lock_unlock trên mod_core + kiểm phụ thuộc cứng."""
-    check("mod_core", "lock_unlock")
-    on = bool(int(enabled))
+    """Bật/tắt module. Chỉ System Manager. mod_core không tắt được (ERR_CORE_MODULE_LOCKED).
+
+    Thứ tự: kiểm quyền -> kiểm tham số + phụ thuộc cứng (thuần) -> lưu -> audit -> xoá cache
+    ngay (và sau commit). Kết quả tính từ cờ vừa đổi, không đọc lại DB/cache giữa giao dịch.
+    """
+    require_admin()
+    on = matrix_admin.parse_flag(enabled)
     cur = _requested_modules()
     registry.validate_toggle(cur, module, on)
     name = frappe.db.get_value("Vita Module Config", {"module_id": module})
     doc = (
         frappe.get_doc("Vita Module Config", name) if name else frappe.new_doc("Vita Module Config")
     )
+    was = bool(doc.enabled) if name else False
     doc.module_id, doc.enabled = module, int(on)
-    doc.save(ignore_permissions=True)  # quyền đã kiểm ở check()
-    frappe.cache().delete_value(_CACHE_KEY)
-    return registry.effective_state(_requested_modules())
+    doc.save(ignore_permissions=True)  # quyền đã kiểm ở require_admin()
+    write_audit(
+        "Vita Module Config", doc.name, "set_module", {"module": module, "from": was, "to": on}
+    )
+    invalidate_module_cache()
+    return registry.effective_state({**cur, module: on})
+
+
+@frappe.whitelist()
+def upsert_position_role_matrix(position: str, grants_json: str) -> dict[str, Any]:
+    """Thay toàn bộ quyền của một Vị trí (Designation). Chỉ System Manager.
+
+    `grants_json`: [{"module": "mod_x", "action": "read", "scopes": ["OWN_ONLY"]}, ...]. Không có
+    dòng = không có quyền (deny by default); danh sách rỗng = thu hồi hết. Kiểm hợp lệ thuần ở
+    matrix_admin.validate_grants; ghi audit và xoá cache ma trận cùng giao dịch.
+    """
+    require_admin()
+    if not position or not frappe.db.exists("Designation", position):
+        raise InvalidArgumentError("unknown position")
+    wanted = matrix_admin.validate_grants(grants_json)
+    existing = [
+        matrix_admin.ExistingRow(r.name, r.module_id, r.action, r.scopes or "")
+        for r in frappe.get_all(
+            MATRIX_DOCTYPE,
+            filters={"position": position},
+            fields=["name", "module_id", "action", "scopes"],
+        )
+    ]
+    plan = matrix_admin.plan_upsert(existing, wanted)
+    for g in plan.inserts:
+        frappe.get_doc(
+            {
+                "doctype": MATRIX_DOCTYPE,
+                "position": position,
+                "module_id": g.module,
+                "action": g.action,
+                "scopes": g.scopes_text,
+            }
+        ).insert(ignore_permissions=True)
+    for row_name, g in plan.updates:
+        frappe.db.set_value(MATRIX_DOCTYPE, row_name, "scopes", g.scopes_text)
+    for row_name in plan.deletes:
+        frappe.delete_doc(MATRIX_DOCTYPE, row_name, ignore_permissions=True)
+    summary = {
+        "position": position,
+        "inserted": len(plan.inserts),
+        "updated": len(plan.updates),
+        "deleted": len(plan.deletes),
+    }
+    write_audit(
+        "Designation",
+        position,
+        "upsert_position_role_matrix",
+        {**summary, "grants": [f"{g.module}/{g.action}={g.scopes_text}" for g in wanted]},
+    )
+    invalidate_matrix_cache()
+    return summary

@@ -2,7 +2,7 @@
 import { computed, nextTick, reactive, ref, useId, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { callMethod, listDocs } from '../api'
-import { ApiError, isForbidden } from '../apiError'
+import { describeError, isForbidden } from '../apiError'
 import LineItemsTable from '../components/LineItemsTable.vue'
 import { methodPath, type DocConfig, type FormField } from '../docConfig'
 import ForbiddenView from '../ForbiddenView.vue'
@@ -83,7 +83,7 @@ async function submit(): Promise<void> {
     await router.push(`${props.config.basePath}/${encodeURIComponent(res.name)}`)
   } catch (e) {
     if (isForbidden(e)) forbidden.value = e.code
-    else serverError.value = e instanceof ApiError ? `${e.code}: ${e.message}` : 'Không lưu được chứng từ.'
+    else serverError.value = describeError(e, 'Không lưu được chứng từ.')
   } finally {
     submitting.value = false
   }

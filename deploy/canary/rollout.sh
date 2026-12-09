@@ -1,14 +1,27 @@
 #!/usr/bin/env bash
-# Canary rollout cho Vita ERP (Frappe bench). Mặc định chạy thử (dry-run): không đổi gì trên server.
+# Canary rollout cho Vita ERP (Frappe bench) từ MONOREPO. Mặc định chạy thử (dry-run): không đổi gì trên server.
 # Chạy thật chỉ khi đặt CONFIRM_CUTOVER=yes. Mọi tham số lấy từ biến môi trường, không có giá trị cứng.
+#
+# Bố cục server và cách cài app từ thư mục con: xem đầu deploy/canary/lib.sh (symlink apps/vita_erp ->
+# $REPO_DIR/backend/apps/vita_erp + pip install -e + apps.txt).
+#
+# Thứ tự: preflight -> sao lưu (bắt buộc) -> ghi ref bản trước -> fetch/ff-only ở REPO_DIR -> liên kết app
+#         -> build Vue SPA -> bench build -> migrate -> tăng dần % canary (nginx + vita_canary_percent).
 #
 # Biến bắt buộc:
 #   DEPLOY_SSH     user@host hoặc alias SSH
 #   DEPLOY_PATH    đường dẫn bench trên server (thư mục chứa apps/, sites/)
 #   DEPLOY_SITE    tên site Frappe
-#   GIT_REMOTE     URL Git remote (đã push)
+#   GIT_REMOTE     URL Git remote của monorepo (đã push)
 #   RELEASE_REF    nhánh/tag/commit cần triển khai
 # Biến tuỳ chọn:
+#   REPO_DIR       bản clone monorepo trên server, mặc định $DEPLOY_PATH/src/erp-vita (chưa có thì clone)
+#   APP_SUBPATH    đường dẫn app trong monorepo, mặc định backend/apps/vita_erp
+#   WEBAPP_BUILD   server (mặc định, build bằng scripts/build_webapp.py trên server) | skip (CI đã đặt artifact)
+#   PYTHON_BIN     python dùng để build webapp, mặc định python3
+#   ALLOW_LOW_RAM  yes để bỏ qua chặn RAM <= 4 GB và swap < 2 GB
+#   NGINX_CONF_PATH  đường dẫn conf nginx trên server; chưa đặt thì bỏ qua bước nginx
+#   NGINX_STABLE_UPSTREAM / NGINX_CANARY_UPSTREAM  mặc định 127.0.0.1:8000 / 127.0.0.1:8001
 #   CANARY_STEPS   danh sách % lưu lượng, mặc định "5 25 100"
 #   CANARY_SOAK_SECONDS  thời gian theo dõi mỗi bước, mặc định 120
 #   HEALTH_URL     mặc định https://$DEPLOY_SITE/api/method/vita_erp.vita_core.frappe_api.health
@@ -16,58 +29,53 @@
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-
-require() {
-  local name="$1"
-  if [ -z "${!name:-}" ]; then
-    echo "THIẾU biến $name. Dừng, chưa làm gì." >&2
-    exit 2
-  fi
-}
+# shellcheck source=lib.sh
+. "$here/lib.sh"
 
 for v in DEPLOY_SSH DEPLOY_PATH DEPLOY_SITE GIT_REMOTE RELEASE_REF; do
   require "$v"
 done
-
-case "$DEPLOY_PATH$DEPLOY_SITE$RELEASE_REF" in
-  *[\;\&\|\$\`\ ]*) echo "Giá trị tham số chứa ký tự không an toàn." >&2; exit 2 ;;
+reject_unsafe RELEASE_REF "$RELEASE_REF"
+case "$GIT_REMOTE" in
+  *[\;\|\$\`\'\"\\\ ]*) die "GIT_REMOTE chứa ký tự không an toàn." ;;
 esac
+init_common
 
 STEPS="${CANARY_STEPS:-5 25 100}"
 SOAK="${CANARY_SOAK_SECONDS:-120}"
 HEALTH_URL="${HEALTH_URL:-https://${DEPLOY_SITE}/api/method/vita_erp.vita_core.frappe_api.health}"
 STAMP="$(date +%Y%m%d-%H%M%S)"
-DRY=1
-[ "${CONFIRM_CUTOVER:-}" = "yes" ] && DRY=0
-
-run_remote() {
-  if [ "$DRY" -eq 1 ]; then
-    echo "[dry-run] ssh $DEPLOY_SSH: $*"
-  else
-    ssh -o BatchMode=yes "$DEPLOY_SSH" "$@"
-  fi
-}
+for pct in $STEPS; do
+  printf '%s' "$pct" | grep -Eq '^[0-9]{1,3}$' && [ "$pct" -le 100 ] || die "CANARY_STEPS chứa giá trị không hợp lệ: '$pct'"
+done
 
 health_ok() {
   curl -fsS --max-time 10 "$HEALTH_URL" | grep -q '"db": *true\|"db":true'
 }
 
-echo "== Canary $STAMP | site=$DEPLOY_SITE ref=$RELEASE_REF dry_run=$DRY =="
+echo "== Canary $STAMP | site=$DEPLOY_SITE ref=$RELEASE_REF repo=$REPO_DIR webapp=$WEBAPP_BUILD dry_run=$DRY =="
 
-# 1. Sao lưu DB trước mọi thay đổi (bắt buộc). Lỗi sao lưu thì dừng.
+# 0. Preflight tài nguyên (đọc chỉ-đọc qua ssh). RAM <= 4 GB mà swap < 2 GB thì dừng trừ khi ALLOW_LOW_RAM=yes.
+preflight || exit 1
+
+# 1. Sao lưu DB trước mọi thay đổi (bắt buộc). Lỗi sao lưu thì dừng (set -e).
 run_remote "cd '$DEPLOY_PATH' && bench --site '$DEPLOY_SITE' backup --with-files"
-run_remote "cd '$DEPLOY_PATH' && echo '$STAMP' > .last_backup_stamp && git -C apps/vita_erp rev-parse HEAD > .previous_release_ref"
+# Ghi ref bản trước của REPO_DIR (monorepo), KHÔNG phải của apps/vita_erp. Lần đầu chưa có repo thì ghi rỗng.
+run_remote "cd '$DEPLOY_PATH' && echo '$STAMP' > .last_backup_stamp && (git -C '$REPO_DIR' rev-parse HEAD > .previous_release_ref 2>/dev/null || : > .previous_release_ref)"
 
-# 2. Lấy mã mới (chỉ fast-forward, không ghi đè thay đổi cục bộ)
-run_remote "cd '$DEPLOY_PATH/apps/vita_erp' && git fetch '$GIT_REMOTE' '$RELEASE_REF' && git merge --ff-only FETCH_HEAD"
+# 2. Lấy mã mới ở REPO_DIR (chỉ fast-forward, không ghi đè thay đổi cục bộ); chưa có repo thì clone
+run_remote "if [ ! -d '$REPO_DIR/.git' ]; then mkdir -p '$(dirname "$REPO_DIR")' && git clone '$GIT_REMOTE' '$REPO_DIR'; fi && cd '$REPO_DIR' && git fetch '$GIT_REMOTE' '$RELEASE_REF' && git merge --ff-only FETCH_HEAD"
 
-# 3. Migrate: tạo DocType, custom field (after_migrate) idempotent
-run_remote "cd '$DEPLOY_PATH' && bench --site '$DEPLOY_SITE' migrate"
+# 3. Liên kết app vào bench, build SPA, build asset bench, rồi migrate (DocType/custom field idempotent)
+ensure_app_link
+build_webapp
 run_remote "cd '$DEPLOY_PATH' && bench build --app vita_erp"
+run_remote "cd '$DEPLOY_PATH' && bench --site '$DEPLOY_SITE' migrate"
 
 # 4. Tăng dần lưu lượng; mỗi bước phải khoẻ thì mới đi tiếp, ngược lại tự rollback
 for pct in $STEPS; do
   echo "-- Bước canary ${pct}% --"
+  render_nginx "$pct"
   run_remote "cd '$DEPLOY_PATH' && bench --site '$DEPLOY_SITE' set-config vita_canary_percent $pct && bench restart"
   if [ "$DRY" -eq 0 ]; then
     sleep "$SOAK"

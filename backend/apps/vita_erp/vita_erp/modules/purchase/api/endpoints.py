@@ -32,3 +32,25 @@ def submit_request(name: str) -> dict[str, Any]:
 def reopen_request(name: str) -> dict[str, Any]:
     check(MOD, "write")
     return svc.reopen(name)
+
+
+@frappe.whitelist()
+@module_guard(MOD)
+def create_po(name: str, po_reference: str = "") -> dict[str, Any]:
+    # Tạo PO từ yêu cầu đã duyệt là cập nhật chứng từ: quyền `write` (không có action riêng)
+    check(MOD, "write")
+    return svc.create_po(name, po_reference)
+
+
+@frappe.whitelist()
+@module_guard(MOD)
+def mark_received(name: str, qty: str | None = None) -> dict[str, Any]:
+    check(MOD, "write")
+    return svc.mark_received(name, qty)
+
+
+@frappe.whitelist()
+@module_guard(MOD)
+def cancel_request(name: str, reason: str = "") -> dict[str, Any]:
+    check(MOD, "cancel")
+    return svc.cancel(name, reason)

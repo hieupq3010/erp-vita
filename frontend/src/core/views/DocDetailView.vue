@@ -4,7 +4,7 @@ import { useRoute } from 'vue-router'
 import { can } from '../access'
 import { allowedActions, pendingLevelText, t5ReminderText, type ActionDef } from '../actions'
 import { callMethod, getDoc, listDocs } from '../api'
-import { ApiError, isForbidden } from '../apiError'
+import { describeError, isForbidden } from '../apiError'
 import { APPROVAL_ACTIONS, approvalFlags, parseAudit, parseFlow } from '../approval'
 import AppDialog from '../components/AppDialog.vue'
 import ApprovalActionBar from '../components/ApprovalActionBar.vue'
@@ -129,7 +129,7 @@ async function load(): Promise<void> {
   } catch (e) {
     if (mine !== seq) return
     if (isForbidden(e)) forbidden.value = e.code
-    else error.value = e instanceof ApiError ? `${e.code}: ${e.message}` : 'Không tải được chứng từ.'
+    else error.value = describeError(e, 'Không tải được chứng từ.')
   } finally {
     if (mine === seq) loading.value = false
   }
@@ -160,7 +160,7 @@ async function exec(a: ActionDef): Promise<void> {
     await load()
   } catch (e) {
     if (isForbidden(e)) forbidden.value = e.code
-    else actionError.value = e instanceof ApiError ? `${e.code}: ${e.message}` : 'Thao tác thất bại.'
+    else actionError.value = describeError(e, 'Thao tác thất bại.')
   } finally {
     busy.value = false
   }

@@ -141,11 +141,21 @@ def confirm_quotation(name: str) -> dict[str, Any]:
 
 
 def cancel_quotation(name: str) -> dict[str, Any]:
-    """Chuyển Cancelled và trả giữ chỗ qua port (idempotent: huỷ lặp không lỗi, không đổi tồn)."""
+    """Chuyển Cancelled, trả giữ chỗ và đóng mọi phiếu duyệt còn mở trong MỘT giao dịch.
+
+    Idempotent: huỷ lặp không lỗi, không đổi tồn, không đóng thêm phiếu nào.
+    """
     doc = frappe.get_doc(DOCTYPE, name)
     changed = q.cancel_plan(doc.status)
-    released = get_ports().stock_reservation.release(doc.name, q.CANCEL_REASON)
+    ports = get_ports()
+    released = ports.stock_reservation.release(doc.name, q.CANCEL_REASON)
+    approvals_closed = ports.approval.cancel_open_requests(DOCTYPE, doc.name, q.CANCEL_REASON)
     if changed:
         doc.status = q.CANCELLED
         doc.save()
-    return {"name": doc.name, "status": doc.status, "released": released}
+    return {
+        "name": doc.name,
+        "status": doc.status,
+        "released": released,
+        "approvals_closed": approvals_closed,
+    }

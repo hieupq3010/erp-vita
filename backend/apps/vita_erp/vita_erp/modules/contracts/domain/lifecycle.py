@@ -46,6 +46,21 @@ def is_expired(end_date: date | None, today: date) -> bool:
     return end_date is not None and end_date < today
 
 
+def plan_expiry(status: str, end_date: date | None, today: date, *, manual: bool = False) -> bool:
+    """Quyết định hết hạn dùng chung cho scheduler và thao tác thủ công.
+
+    True = cần chuyển Active -> Expired. False = không làm gì: hợp đồng đã Expired (gọi lặp
+    idempotent) hoặc (chỉ scheduler) chưa quá end_date. Thủ công được hết hạn sớm khi còn Active.
+    Trạng thái khác (Draft/Terminated) -> BadTransitionError qua bảng chuyển trạng thái.
+    """
+    if status == EXPIRED:
+        return False
+    if not manual and not is_expired(end_date, today):
+        return False
+    next_status(status, EXPIRE)  # ném BadTransitionError nếu không đi được
+    return True
+
+
 def days_to_expiry(end_date: date | None, today: date) -> int | None:
     if end_date is None:
         return None

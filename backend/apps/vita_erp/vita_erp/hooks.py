@@ -8,13 +8,34 @@ app_email = "it@novamed.vn"
 app_license = "Proprietary"
 
 # SPA /vita/... do trang www/vita phuc vu (giong cach nvm_web lam voi /nvm)
-website_route_rules = [{"from_route": "/vita/<path:app_path>", "to_route": "vita"}]
+website_route_rules = [
+    {"from_route": "/vita/<path:app_path>", "to_route": "vita"},
+    # URL ops/canary đã ghi trong tài liệu; ánh xạ sang method whitelisted. Nếu Frappe xử lý /api/*
+    # trước website router thì cần rewrite ở nginx (xem deploy/), hai method vẫn gọi được trực tiếp.
+    {
+        "from_route": "/api/vita/health",
+        "to_route": "api/method/vita_erp.vita_core.frappe_api.health",
+    },
+    {
+        "from_route": "/api/vita/metrics",
+        "to_route": "api/method/vita_erp.vita_core.frappe_api.metrics",
+    },
+]
+
+# X-Request-ID + số đo độ trễ/mã trạng thái (frappe.call truyền response/request theo tên tham số)
+before_request = ["vita_erp.vita_core.request_context.before_request"]
+after_request = ["vita_erp.vita_core.request_context.after_request"]
 
 # Module Registry nap cau hinh bat/tat vao cache sau migrate
 doc_events = {
     "Vita Module Config": {
         "on_update": "vita_erp.vita_core.frappe_api.on_module_config_change",
         "on_trash": "vita_erp.vita_core.frappe_api.warm_module_cache",
+    },
+    # Sửa ma trận quyền trên Desk cũng làm mới cache ma trận
+    "Vita Position Role Matrix": {
+        "on_update": "vita_erp.vita_core.frappe_api.on_matrix_change",
+        "on_trash": "vita_erp.vita_core.frappe_api.on_matrix_change",
     },
     # Cờ đủ hồ sơ CO/CQ/số đăng ký của lô (hook tự kiểm cờ mod_tender_moq)
     "Batch": {

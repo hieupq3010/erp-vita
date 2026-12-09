@@ -10,6 +10,7 @@ import frappe  # type: ignore[import-not-found]
 from vita_erp.vita_core import rbac
 from vita_erp.vita_core.frappe_api import check
 from vita_erp.vita_core.invariants import assert_invariant
+from vita_erp.vita_core.locking import LOCK_BATCHES_OF_ITEM
 
 from ..domain.shelf_life_fefo import allocate
 from .logic import build_batches, build_requirement, check_allocation, lot_id, split_lot_id, to_dec
@@ -32,9 +33,11 @@ def _custom_cols() -> str:
     )
 
 
-def _batch_rows(item: str) -> list[dict[str, Any]]:
-    # khoá các lô của mặt hàng trước khi đọc tồn/đã giữ để 2 yêu cầu song song không bán trùng
-    frappe.db.sql("select name from `tabBatch` where item=%s for update", (item,))
+def _batch_rows(item: str, *, lock: bool = True) -> list[dict[str, Any]]:
+    # Khoá các lô của mặt hàng (thứ tự name, tránh deadlock) TRƯỚC khi đọc tồn/đã giữ để 2 yêu cầu
+    # song song không bán trùng. Mô phỏng (không ghi) không cần khoá.
+    if lock:
+        frappe.db.sql(LOCK_BATCHES_OF_ITEM, (item,))
     return frappe.db.sql(
         f"""select sle.batch_no as batch, sle.warehouse as warehouse,
                    sum(sle.actual_qty) as on_hand, b.expiry_date as expiry,
@@ -73,7 +76,7 @@ def reserve_stock(
     q = to_dec(qty)
     check(MODULE, "create" if write else "read", rbac.Record(owner=frappe.session.user))
     req = build_requirement(delivery_date, requirement)
-    batches = build_batches(_batch_rows(item), _reserved(item))
+    batches = build_batches(_batch_rows(item, lock=write), _reserved(item))
     assert_invariant(all(b.available >= 0 for b in batches), "reserve.available_non_negative")
     alloc = allocate(batches, req, q)
     taken = check_allocation(alloc, batches, q)
