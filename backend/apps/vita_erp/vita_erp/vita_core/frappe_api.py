@@ -154,26 +154,36 @@ class VitaApiError(frappe.ValidationError):  # type: ignore[misc]
     http_status_code = 400
 
 
-_ERROR_CLASSES: dict[int, type[VitaApiError]] = {}
+_ERROR_CLASSES: dict[tuple[int, type | None], type[VitaApiError]] = {}
 MAX_PUBLIC_MESSAGE = 200
 # Dữ liệu vào sai hình dạng/kiểu (JSON hỏng, thiếu khoá, số không hợp lệ): lỗi của người gọi.
 _BAD_INPUT = (ValueError, ArithmeticError, TypeError, KeyError)
 
 
-def _error_class(status: int) -> type[VitaApiError]:
-    cls = _ERROR_CLASSES.get(status)
+def _error_class(status: int, origin: type[VitaError] | None = None) -> type[VitaApiError]:
+    """Lớp lỗi API theo mã HTTP; kế thừa thêm lớp lỗi nghiệp vụ gốc để `except ApprovalError` vẫn bắt được."""
+    key = (status, origin)
+    cls = _ERROR_CLASSES.get(key)
     if cls is None:
-        cls = type(f"VitaApiError{status}", (VitaApiError,), {"http_status_code": status})
-        _ERROR_CLASSES[status] = cls
+        bases: tuple[type, ...] = (VitaApiError,) if origin is None else (VitaApiError, origin)
+        name = f"VitaApiError{status}" + (f"_{origin.__name__}" if origin else "")
+        cls = type(name, bases, {"http_status_code": status})
+        _ERROR_CLASSES[key] = cls
     return cls
 
 
-def _throw(status: int, code: str, text: str, correlation_id: str | None) -> None:
+def _throw(
+    status: int,
+    code: str,
+    text: str,
+    correlation_id: str | None,
+    origin: type[VitaError] | None = None,
+) -> None:
     cid = correlation_id or get_request_id() or new_request_id()
     suffix = f" (ref {cid})"
     message = f"{code}: {text}{suffix}" if text else f"{code}{suffix}"
     frappe.local.response["http_status_code"] = status
-    frappe.throw(message, exc=_error_class(status))
+    frappe.throw(message, exc=_error_class(status, origin))
 
 
 def map_errors(fn: Callable[..., Any]) -> Callable[..., Any]:
@@ -197,7 +207,7 @@ def map_errors(fn: Callable[..., Any]) -> Callable[..., Any]:
                 frappe.log_error(title=f"Vita {e.code} ref {cid}", message=frappe.get_traceback())
                 _throw(e.http_status, e.code, "", cid)
             text = " ".join(str(e).split())[:MAX_PUBLIC_MESSAGE]
-            _throw(e.http_status, e.code, "" if text == e.code else text, cid)
+            _throw(e.http_status, e.code, "" if text == e.code else text, cid, type(e))
         except _BAD_INPUT as e:
             cid = get_request_id() or new_request_id()
             frappe.log_error(title=f"Vita ERR_INVALID_INPUT ref {cid}", message=repr(e))

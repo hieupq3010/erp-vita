@@ -282,6 +282,15 @@ def test_map_errors_vita_error_keeps_code_status_and_adds_ref(core: Any, fake_fr
     assert len(str(long)) < 260
 
 
+def test_map_errors_keeps_domain_error_type_for_in_process_callers(
+    core: Any, fake_frappe: Any
+) -> None:
+    e = _call(core, errors.DuplicateApprovalError("open", correlation_id="c"))
+    assert isinstance(e, errors.DuplicateApprovalError)
+    assert isinstance(e, errors.ApprovalError)
+    assert isinstance(e, core.VitaApiError)
+
+
 def test_map_errors_does_not_echo_internal_value_errors(core: Any, fake_frappe: Any) -> None:
     leak = "SELECT * FROM tabUser WHERE password='hunter2'"
     for exc in (ValueError(leak), KeyError(leak), TypeError(leak), ArithmeticError(leak)):
