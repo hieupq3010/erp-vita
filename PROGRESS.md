@@ -83,3 +83,9 @@ Review phản biện (bảo mật, race, Frappe thật) và cách xử lý: ghi 
 Quyết định thêm: `after_install` seed Vita Module Config (bật hết, không ghi đè); KHÔNG seed quyền ma trận (deny by default), cần cấu hình Vita Position Role Matrix trước khi dùng. Administrator qua hook sau kiểm module bật; System Manager không có vị trí bị hook từ chối.
 Chưa kiểm chứng được ở máy này: toàn bộ lớp Frappe chạy trên bench/MariaDB thật (migrate, hook, khoá hàng, scheduler), nginx `-t`, ssh thật, TLC.
 Deploy: chưa làm. Cần địa chỉ pve01 + xác thực Proxmox (hoặc SSH VM mới) và xác nhận cutover.
+
+### Kết quả CI cho `v2.0.1-rc2` (commit dc5b222, run 48328667303)
+`verify_all --strict` trên GitHub Actions: VERDICT PASS, failed=[], skipped=[]. Cổng 5 PASS: 156 test FrappeTestCase chạy thật (OK, 68,7 giây) + 2 test E2E live. Mutation 4_targeted PASS, Playwright mock + parity PASS, TLA+ job `tla` PASS.
+Lần chạy Frappe thật đầu tiên tìm ra các lỗi mà test local không thấy, đã sửa: client MariaDB đòi TLS, `apps.txt` thiếu xuống dòng khiến bench ghép `erpnextvita_erp`, `get_setting` bị trường Currency chưa lưu (0) che mặc định 5.000.000, thiếu `manage_config` trong Select hành động của ma trận quyền, lớp lỗi API che lớp lỗi nghiệp vụ, lỗi 403 chưa là `PermissionError`, fixture thiếu Gender, uỷ quyền rò giữa các test.
+Tag `v2.0.1-rc1` trỏ vào commit 266bead khi CI còn đỏ; không dời tag đã đẩy (tránh force). Dùng `v2.0.1-rc2`.
+Chưa kiểm chứng: TLC (không có Java ở local, job `tla` của CI đã chạy), nginx `-t` thật, ssh deploy thật.

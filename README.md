@@ -103,7 +103,7 @@ Số liệu lấy từ lần chạy `scripts/verify_all.py` ngày 2026-12-09 sau
 | 2 | Chứng minh hình thức | Z3 (`formal/z3_verify.py`) | PASS, 29/29 mệnh đề lõi + 23/23 mệnh đề parity (`formal/z3_parity_verify.py`: đóng phụ thuộc/toggle, bảo toàn sổ quỹ, cô lập portal). TLA+ có file và job CI `tla`, chưa chạy TLC ở máy local (thiếu Java) |
 | 3 | Unit và property | pytest + Hypothesis, vitest + fast-check | PASS, 1428 test Python, 205 test vitest |
 | 4 | Mutation có chọn lọc | `scripts/mutate.py` trên `domain/` trọng yếu | PASS, 89.9%, ngưỡng 80% (lần chạy đầy đủ sau khi nối parity, exit 0) |
-| 5 | Tích hợp Frappe | FrappeTestCase, ma trận RBAC | SKIPPED ở máy local (không có bench/docker). 156 phương thức FrappeTestCase viết sẵn, chạy ở job CI `frappe-integration` |
+| 5 | Tích hợp Frappe | FrappeTestCase, ma trận RBAC | PASS trên CI (job `frappe-integration`: 156 test FrappeTestCase trên MariaDB 10.6 + Redis + bench thật, kèm 2 test E2E live). Ở máy local không có bench/docker nên SKIPPED |
 | 6 | Build và E2E | vite build, Playwright (chế độ mock) | PASS, 68 test (mock) + 38 test parity (harness riêng) |
 | 7 | Canary và rollback | `deploy/canary/*.sh` | Đã chạy dry-run và kiểm cú pháp; chưa triển khai thật |
 
