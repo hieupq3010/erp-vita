@@ -66,6 +66,8 @@ class FlowBase(tu.VitaTestCase):
 
     def setUp(self) -> None:
         super().setUp()
+        # FrappeTestCase chỉ hoàn tác ở cuối lớp: uỷ quyền do test trước tạo sẽ rò sang test sau
+        frappe.db.delete("Vita Approval Delegation")
         tu.set_module_flags(tu.modules_on())
         tu.set_vita_settings(
             vita_default_approval_levels=[self.mgr.user, self.ceo.user],
