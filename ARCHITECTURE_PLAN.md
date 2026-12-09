@@ -1,0 +1,14 @@
+# ARCHITECTURE_PLAN — VITA ERP v2 (Modular Monolith trên Frappe v15)
+
+1. **Hình dạng repo:** `backend/apps/vita_erp/` (Frappe app) + `frontend/` (Vue 3 + TS strict + Vite) + `formal/` + `deploy/` + `scripts/` + `tests/`. Thư mục tham chiếu (`base-account-to-vita/`, `viindoo-*/`, `vita_tender_moq.md`) chỉ đọc, **không vào git** (chứa `storageState.json`).
+2. **Lõi `vita_core`:** Module Registry (DocType `Vita Module Config` + cache) · Position RBAC (`Vita Position Role Matrix` + Data Scope) · Feature Flags · Approval-agnostic contracts/events · Observability (`/api/vita/health`, `/metrics`, `X-Request-ID`).
+3. **Mỗi module** `modules/<name>/{domain,services,api}`: `domain/` = hàm thuần (Decimal, không import frappe) → test/Z3/mutation được không cần bench; `services/` = ORM; `api/` = controller có decorator `@module_guard` + `@require_permission`.
+4. **Cô lập module:** `import-linter` cấm `modules.A` import `modules.B`; chỉ qua `vita_core.contracts` / `events`. Frontend: `dependency-cruiser` cùng luật.
+5. **Tắt module:** không xoá dữ liệu; API trả 403 `ERR_MODULE_DISABLED`; `/api/vita/bootstrap` trả cờ → FE ẩn menu/route/widget; liên module có fallback (Port null-object).
+6. **RBAC:** nguồn chân lý = server (`permission_query_conditions` + decorator). FE chỉ ẩn/vô hiệu hoá. 5 Data Scope: OWN_ONLY, DEPARTMENT, APPROVER_QUEUE, BRANCH_WAREHOUSE, COMPANY_ALL.
+7. **Webapp:** giữ kiểu `nvm_web` (Vue 3 + vue-router + Vite, build vào `public/`, route Frappe `website_route_rules`, SPA `/vita/...`); nâng lên TypeScript strict. Design = `base-account-to-vita/02_design_system` (tokens.css, animations.css, 4 breakpoint 1440/1280/768/390).
+8. **7 lớp chất lượng:** ruff+pyright+tsc+eslint+knip → unit+Hypothesis+fast-check → mutmut (domain) → Z3 (`formal/z3_verify.py`) + TLA+ → runtime invariants/simulate → `scripts/verify_all.py` → CI + canary.
+9. **Kế thừa nghiệp vụ:** `mod_retail` ← erp-hynozen (`hynozen/` app: api, services, setup); `mod_hrm`+`mod_tender_moq` ← erp-novamed (`nvm_web`) + `vita_tender_moq.md` (14 edge-case); `mod_approvals/purchase/sales/contracts` ← `viindoo-erp-to-vita/06_vita_webapp_blueprint/` (01–06 + `.sql` + `vita_mapping.json`).
+10. **Thứ tự pha:** P1 lõi+harness+shell → P2 retail/hrm/tender/inventory → P3 approvals/purchase/sales/contracts → P4 tổng kiểm → P5 git+canary.
+11. **Giới hạn môi trường máy này (đã kiểm):** KHÔNG có `bench`, `docker`, `java`, `rg`, `pyright`; có `python 3.12`, `node 24`, `uv`, `ruff`, `pytest`, `git`, `gh`, `ssh`. → Test tích hợp `FrappeTestCase` chạy trong container CI/server, không chạy local; mọi logic quan trọng nằm ở `domain/` để verify local. TLC (TLA+) cần Java: local chỉ kiểm cú pháp bằng parser nếu có.
+12. **Thiếu để làm Phase 5 (cần anh cung cấp):** URL Git remote, `user@host`/SSH alias, đường dẫn deploy, `.env` production, xác nhận cutover.
