@@ -1,0 +1,68 @@
+[importlinter]
+root_packages =
+    vita_erp
+include_external_packages = True
+
+[importlinter:contract:parity-independence]
+name = 12 parity modules are independent
+type = independence
+modules =
+    vita_erp.modules.crm
+    vita_erp.modules.omnichannel
+    vita_erp.modules.portal_miniapp
+    vita_erp.modules.treasury
+    vita_erp.modules.einvoice
+    vita_erp.modules.accounting_reports
+    vita_erp.modules.inventory_ops
+    vita_erp.modules.tender_kanban
+    vita_erp.modules.hrm_comp
+    vita_erp.modules.projects
+    vita_erp.modules.collab
+    vita_erp.modules.ai_copilot
+
+[importlinter:contract:parity-not-import-core]
+name = parity modules must not import core modules
+type = forbidden
+source_modules =
+    vita_erp.modules.crm
+    vita_erp.modules.omnichannel
+    vita_erp.modules.portal_miniapp
+    vita_erp.modules.treasury
+    vita_erp.modules.einvoice
+    vita_erp.modules.accounting_reports
+    vita_erp.modules.inventory_ops
+    vita_erp.modules.tender_kanban
+    vita_erp.modules.hrm_comp
+    vita_erp.modules.projects
+    vita_erp.modules.collab
+    vita_erp.modules.ai_copilot
+forbidden_modules =
+    vita_erp.modules.accounting
+    vita_erp.modules.inventory
+    vita_erp.modules.hrm
+    vita_erp.modules.tender_moq
+    vita_erp.modules.approvals
+    vita_erp.modules.purchase
+    vita_erp.modules.sales
+    vita_erp.modules.contracts
+    vita_erp.modules.retail
+
+[importlinter:contract:parity-domain-pure]
+name = parity domain layers must not import frappe
+type = forbidden
+source_modules =
+    vita_erp.modules.crm.domain
+    vita_erp.modules.omnichannel.domain
+    vita_erp.modules.portal_miniapp.domain
+    vita_erp.modules.treasury.domain
+    vita_erp.modules.einvoice.domain
+    vita_erp.modules.accounting_reports.domain
+    vita_erp.modules.inventory_ops.domain
+    vita_erp.modules.tender_kanban.domain
+    vita_erp.modules.hrm_comp.domain
+    vita_erp.modules.projects.domain
+    vita_erp.modules.collab.domain
+    vita_erp.modules.ai_copilot.domain
+forbidden_modules =
+    frappe
+allow_indirect_imports = True

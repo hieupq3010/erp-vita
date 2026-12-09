@@ -110,6 +110,8 @@ def void(book: Book, entry_id: str) -> Book:
         return book
     if target.kind == BANK_CREDIT:
         raise VoucherStateError("bank credit cannot be voided; unreconcile instead")
+    if target.kind in (TRANSFER_IN, TRANSFER_OUT):  # hủy 1 vế làm lệch tổng hai sổ (Z3 P2)
+        raise VoucherStateError("transfer leg cannot be voided alone")
     entries = tuple(replace(e, voided=True) if e.id == entry_id else e for e in book.entries)
     tin, tout = book.total_in, book.total_out
     if target.direction == "IN":
