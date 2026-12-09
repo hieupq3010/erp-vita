@@ -11,6 +11,7 @@ import subprocess
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from collections.abc import Iterator
 from pathlib import Path
@@ -166,3 +167,96 @@ def test_create_persists_across_restart(live: tuple[str, Path, int]) -> None:
     assert code == 200
     assert name in json.dumps(body["message"])
     _ = port
+
+
+def _q(**k: str) -> str:
+    return "?" + urllib.parse.urlencode(k)
+
+
+_CO = "Công ty CP Novamed"
+_PERIOD = {"start": "2026-01-01", "end": "2026-12-31", "company": _CO}
+_LINES = json.dumps([{"item": "NVM-GT-NIT", "qty_tui": 50}])
+_M = "/api/method/vita_erp.modules."
+# (user, đường dẫn, hàm kiểm dữ liệu thật đã seed)
+_DATA_CASES: list[tuple[str, str, Any]] = [
+    ("ceo@vita.local", "approvals.api.endpoints.my_queue", lambda m: len(m["items"]) > 0),
+    ("hr@vita.local", "approvals.api.endpoints.my_queue", lambda m: len(m["items"]) > 0),
+    (
+        "sales@vita.local",
+        "hrm_comp.api.hrm_comp.comp_my_income" + _q(period="2026-11"),
+        lambda m: float(m["gross"]) > 0,
+    ),
+    (
+        "hr@vita.local",
+        "hrm_comp.api.hrm_comp.comp_my_income" + _q(period="2026-12"),
+        lambda m: float(m["gross"]) > 0,
+    ),
+    (
+        "hr@vita.local",
+        "hrm_comp.api.hrm_comp.timesheet_list" + _q(period="2026-12"),
+        lambda m: any(float(r["cong_lam"]) > 0 for r in m),
+    ),
+    ("sales@vita.local", "hrm.api.hrm.my_balance", lambda m: float(m["accrued_ytd"]) > 0),
+    (
+        "ceo@vita.local",
+        "inventory.api.reservation.simulate_reserve"
+        + _q(item="NVM-GT-NIT", warehouse="Kho Tổng HCM", qty="500"),
+        lambda m: m["full"],
+    ),
+    (
+        "keeper@vita.local",
+        "inventory_ops.api.inventory_ops.simulate_issue"
+        + _q(warehouse="Kho Tổng HCM", item="NVM-GT-NIT", qty="10"),
+        lambda m: bool(m),
+    ),
+    (
+        "acc@vita.local",
+        "accounting.api.invoice.simulate_invoice"
+        + _q(lines_json=json.dumps([{"qty": 10, "unit_price": 100000, "tax_percent": 8}])),
+        lambda m: m["total"] == "1080000.00",
+    ),
+    (
+        "ceo@vita.local",
+        "accounting_reports.api.reports.run_report" + _q(name="receivable", **_PERIOD),
+        lambda m: len(m["rows"]) > 0,
+    ),
+    (
+        "ceo@vita.local",
+        "accounting_reports.api.reports.run_report" + _q(name="revenue_expense", **_PERIOD),
+        lambda m: len(m["rows"]) > 0,
+    ),
+    (
+        "ceo@vita.local",
+        "accounting_reports.api.reports.run_report" + _q(name="cash_book", **_PERIOD),
+        lambda m: len(m["rows"]) > 0,
+    ),
+    ("ceo@vita.local", "portal_miniapp.api.kb_public", lambda m: m["total"] > 0),
+    ("ceo@vita.local", "omnichannel.api.list_conversations", lambda m: len(m) > 0),
+    ("ceo@vita.local", "ai_copilot.api.status", lambda m: float(m["spent"]) > 0),
+    (
+        "ceo@vita.local",
+        "retail.api.retail_api.simulate_order" + _q(customer="Bệnh viện Chợ Rẫy", lines=_LINES),
+        lambda m: len(m["lines"]) > 0,
+    ),
+    (
+        "ceo@vita.local",
+        "treasury.api.treasury.book_summary" + _q(code="QT-HCM"),
+        lambda m: float(m["total_in"]) > 0,
+    ),
+    ("ceo@vita.local", "collab.api.collab.list_channels", lambda m: len(m) > 0),
+    ("ceo@vita.local", "crm.api.crm.list_leads", lambda m: len(m) > 0),
+]
+
+
+@pytest.mark.parametrize(
+    ("user", "path", "ok"),
+    _DATA_CASES,
+    ids=[c[1].split("?")[0] + "@" + c[0].split("@")[0] for c in _DATA_CASES],
+)
+def test_module_endpoint_returns_seeded_data(
+    live: tuple[str, Path, int], user: str, path: str, ok: Any
+) -> None:
+    base, data, _ = live
+    code, body = _login(base, data, user).call("GET", _M + path)
+    assert code == 200, body
+    assert ok(body["message"]), body

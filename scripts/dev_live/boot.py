@@ -44,4 +44,7 @@ def init(db_path: Path | None = None) -> object:
         if not meta.get_meta(name).issingle:
             database.ensure_table(name)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
+    from dev_live import ports as dev_ports  # noqa: PLC0415
+
+    dev_ports.install_stock_port()
     return frappe

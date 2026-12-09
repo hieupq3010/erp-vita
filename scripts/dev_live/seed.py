@@ -262,7 +262,7 @@ def build_matrix() -> dict[str, list[dict[str, Any]]]:
     m["Nhân viên"] = _full(staff_mods, ["read", "create", "write", "submit", "cancel"], own) + _full(["mod_approvals"], ["read", "create"], own) \
         + _full(["mod_retail", "mod_inventory", "mod_hrm_comp", "mod_contracts", "mod_tender_kanban"], ["read"], own)
     m["Thủ kho"] = (
-        _full(["mod_inventory", "mod_inventory_ops", "mod_tender_moq"], ["read", "create", "write", "submit", "cancel"], ["BRANCH_WAREHOUSE"])
+        _full(["mod_inventory", "mod_inventory_ops", "mod_tender_moq"], ["read", "create", "write", "submit", "cancel"], ["BRANCH_WAREHOUSE", "OWN_ONLY"])
         + _full(["mod_inventory", "mod_tender_moq"], ["lock_unlock"], ["BRANCH_WAREHOUSE"])
         + _full(["mod_inventory_ops"], ["approve"], ["BRANCH_WAREHOUSE"])
         + _full(["mod_treasury"], ["read", "create", "write"], ["BRANCH_WAREHOUSE"])

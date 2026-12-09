@@ -176,6 +176,13 @@ STANDARD: dict[str, dict[str, Any]] = {
         "autoname": "field:account_name",
         "fields": _fields("account_name company root_type account_type is_group:Check parent_account"),
     },
+    "GL Entry": {
+        "autoname": "hash",
+        "fields": _fields(
+            "account company posting_date:Date voucher_type voucher_no debit:Currency "
+            "credit:Currency is_cancelled:Check remarks party"
+        ),
+    },
     "Comment": {
         "autoname": "hash",
         "fields": _fields(

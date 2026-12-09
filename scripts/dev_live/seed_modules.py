@@ -70,11 +70,13 @@ def seed_checkins() -> None:
         if emp.designation in ("CEO", "IT Admin"):
             continue
         fence = fences.get(emp.branch)
-        for back in range(1, (TODAY - dt.date(TODAY.year, 1, 1)).days + 1):
+        for back in range(0, (TODAY - dt.date(TODAY.year, 1, 1)).days + 1):
             day = TODAY - dt.timedelta(days=back)
             if day.weekday() >= 5 or str(day) in holidays or rng.random() < 0.06:
                 continue
             for hh, mm in ((8, rng.randint(0, 45)), (17, rng.randint(30, 59))):
+                if back == 0 and hh == 17:
+                    continue
                 inside = rng.random() > 0.04
                 jitter = 0.0003 if inside else 0.01
                 frappe.get_doc({

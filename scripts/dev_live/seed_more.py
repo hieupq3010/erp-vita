@@ -96,7 +96,7 @@ def seed_crm() -> None:
             api(SALES, M + "crm.api.crm.create_lead", fields=json.dumps(f))
         first = frappe.get_all("Vita Lead", pluck="name", limit=1)
         if first:
-            api(SALES, M + "crm.api.crm.set_lead_status", name=first[0], new_status="Replied")
+            api(SALES, M + "crm.api.crm.set_lead_status", name=first[0], status="Replied")
     if frappe.db.count("Vita Deal") == 0:
         for title, cust, pipe, target in (
             ("Cung ứng VTTH 2027 - Chợ Rẫy", "Bệnh viện Chợ Rẫy", "Bệnh viện - Vật tư tiêu hao", "Đấu thầu / Chào giá"),
@@ -178,7 +178,7 @@ def seed_misc() -> None:
             ("Bảo quản găng tay nitrile", "Nơi khô ráo, nhiệt độ dưới 30 độ C, tránh ánh nắng trực tiếp.", "Sản phẩm"),
             ("Cách tra cứu CO/CQ", "Vào Kho > Lô hàng, mở lô cần tra để xem trạng thái CO và CQ.", "Hướng dẫn"),
         ):
-            _ins("Vita KB Article", title=t, answer=a, status="Published", is_public=1, audience="all", tags=cat,
+            _ins("Vita KB Article", title=t, answer=a, status="published", is_public=1, audience="public", tags=cat,
                  category=cat, department="Kinh doanh", branch="HCM")
     if frappe.db.count("Vita Omni Conversation") == 0:
         for ch, name, phone, txts in (
@@ -200,9 +200,16 @@ def seed_misc() -> None:
                  cost=random.randint(200, 3000), prompt_sent="(đã ẩn thông tin cá nhân)",
                  department="Ban giám đốc", branch="HCM")
     if frappe.db.count("Vita Inventory Op") == 0:
-        for op, st in (("RECEIPT", "DONE"), ("TRANSFER", "DONE"), ("STOCKTAKE", "OPEN"), ("ISSUE", "OPEN")):
-            _ins("Vita Inventory Op", op_type=op, status=st, idempotency_key=f"seed-op-{op}",
-                 payload=json.dumps({"warehouse": "Kho Tổng HCM"}), department="Kho vận", branch="HCM")
+        ops = M + "inventory_ops.api.inventory_ops."
+        rc = [{"item": "NVM-GT-NIT", "qty": 1000, "remaining": 1000, "tracking": "lot", "lot": "GT-2609", "expiry": "2028-06-30", "needs_expiry": True}]
+        api(KEEPER, ops + "post_receipt", warehouse="Kho Tổng HCM", lines=json.dumps(rc), request_id="seed-rc-1")
+        tr = api(KEEPER, ops + "create_transfer", source="Kho Tổng HCM", dest="Kho Hà Nội",
+                 lines=json.dumps([{"item": "NVM-GT-NIT", "lot": "GT-2601", "qty": 300}]))
+        if tr:
+            api(KEEPER, ops + "dispatch_transfer", name=tr["name"])
+        st = api(KEEPER, ops + "create_stocktake", warehouse="Kho Tổng HCM")
+        if st:
+            api(KEEPER, ops + "start_count", name=st["name"])
 
 
 def seed_comp() -> None:
@@ -210,15 +217,19 @@ def seed_comp() -> None:
     if frappe.db.count("Vita Comp Rule") == 0:
         api(HR, M + "hrm_comp.api.hrm_comp.comp_rule_save", definition=json.dumps(
             {"code": "HOA_HONG", "kind": "PERCENT", "effective_from": f"{y}-01-01", "metric": "doanh_so",
-             "positions": ["Nhân viên kinh doanh"], "rate": "1.5"}))
+             "positions": ["Nhân viên", "Trưởng phòng"], "rate": "1.5"}))
         api(HR, M + "hrm_comp.api.hrm_comp.comp_rule_save", definition=json.dumps(
             {"code": "THUONG_CO_DINH", "kind": "FIXED", "effective_from": f"{y}-01-01", "rate": "500000"}))
     last = (TODAY.replace(day=1) - dt.timedelta(days=1)).strftime("%Y-%m")
     if frappe.db.count("Vita Comp Run") == 0:
-        emp = frappe.get_all("Employee", filters={"user_id": SALES}, pluck="name")
-        if emp:
-            api(HR, M + "hrm_comp.api.hrm_comp.comp_run", period=last, rows=json.dumps(
-                [{"employee": emp[0], "base_salary": "12000000", "metrics": {"doanh_so": "480000000"}}]))
+        salary = {"CEO": 60000000, "Trưởng phòng nhân sự": 28000000, "Trưởng phòng": 30000000, "Nhân viên": 12000000,
+                  "Thủ kho": 10000000, "Kế toán": 15000000, "Nhân viên thực tập": 5000000, "IT Admin": 20000000}
+        emps = frappe.get_all("Employee", filters={"status": "Active"}, fields=["name", "designation"])
+        rng = random.Random(7)
+        for period in ((TODAY.replace(day=1) - dt.timedelta(days=31)).strftime("%Y-%m"), last, TODAY.strftime("%Y-%m")):
+            rows = [{"employee": e.name, "base_salary": str(salary.get(e.designation, 10000000)),
+                     "metrics": {"doanh_so": str(rng.randint(150, 600) * 1000000)}} for e in emps]
+            api(HR, M + "hrm_comp.api.hrm_comp.comp_run", period=period, rows=json.dumps(rows))
     if frappe.db.count("Vita Policy") == 0:
         r = api(HR, M + "hrm_comp.api.hrm_comp.policy_create_draft", policy_code="NOI-QUY-2027",
                 title="Nội quy lao động 2027",
@@ -230,8 +241,34 @@ def seed_comp() -> None:
         api(HR, M + "hrm_comp.api.hrm_comp.timesheet_close", period=last)
 
 
+def seed_accounting_reports() -> None:
+    co = "Công ty CP Novamed"
+    if frappe.db.count("Sales Invoice") == 0:
+        for i, (cust, amt, paid, ago) in enumerate((("Bệnh viện Đa khoa Tâm Anh", 61560000, 61560000, 40), ("Bệnh viện Chợ Rẫy", 118800000, 0, 25),
+                                                    ("Phòng khám Đa khoa Hoàn Mỹ", 14000000, 5000000, 15), ("Nhà thuốc Long Châu Q1", 4212000, 0, 5))):
+            d = TODAY - dt.timedelta(days=ago)
+            inv = frappe.get_doc({"doctype": "Sales Invoice", "customer": cust, "company": co, "posting_date": d, "due_date": d + dt.timedelta(days=30),
+                                  "grand_total": amt, "outstanding_amount": amt - paid, "status": "Paid" if paid == amt else "Unpaid", "docstatus": 1})
+            inv.insert(ignore_permissions=True)
+            _ins("GL Entry", account="Doanh thu bán hàng", company=co, posting_date=d, voucher_type="Sales Invoice", voucher_no=inv.name,
+                 debit=0, credit=amt, is_cancelled=0, remarks=f"Doanh thu {cust}")
+            _ins("GL Entry", account="Giá vốn hàng bán", company=co, posting_date=d, voucher_type="Sales Invoice", voucher_no=inv.name,
+                 debit=int(amt * 0.7), credit=0, is_cancelled=0, remarks=f"Giá vốn {cust}")
+            if paid:
+                _ins("Payment Entry", company=co, payment_type="Receive", party_type="Customer", party=cust, posting_date=d + dt.timedelta(days=3),
+                     paid_amount=paid, unallocated_amount=0, docstatus=1)
+                _ins("GL Entry", account="Ngân hàng Vietcombank", company=co, posting_date=d + dt.timedelta(days=3), voucher_type="Payment Entry",
+                     voucher_no=f"PE-{i}", debit=paid, credit=0, is_cancelled=0, remarks=f"Thu tiền {cust}")
+        _ins("Payment Entry", company=co, payment_type="Receive", party_type="Customer", party="Bệnh viện Chợ Rẫy", posting_date=TODAY - dt.timedelta(days=2),
+             paid_amount=20000000, unallocated_amount=20000000, docstatus=1)
+        _ins("GL Entry", account="Tiền mặt", company=co, posting_date=TODAY - dt.timedelta(days=4), voucher_type="Journal Entry", voucher_no="JV-1",
+             debit=8000000, credit=0, is_cancelled=0, remarks="Thu tiền mặt")
+        _ins("GL Entry", account="Tiền mặt", company=co, posting_date=TODAY - dt.timedelta(days=3), voucher_type="Journal Entry", voucher_no="JV-2",
+             debit=0, credit=2500000, is_cancelled=0, remarks="Chi tiền mặt")
+
+
 def run_more() -> None:
-    for fn in (seed_tender, seed_retail, seed_crm, seed_treasury, seed_einvoice, seed_projects_collab, seed_misc, seed_comp):
+    for fn in (seed_tender, seed_retail, seed_crm, seed_treasury, seed_einvoice, seed_projects_collab, seed_misc, seed_comp, seed_accounting_reports):
         frappe.set_user("Administrator")
         try:
             fn()
