@@ -39,3 +39,4 @@ backend/apps/vita_erp/vita_erp/public/vita/
 
 # dev-live (DB SQLite, mật khẩu thử, phiên)
 .local/
+.claude/worktrees/
