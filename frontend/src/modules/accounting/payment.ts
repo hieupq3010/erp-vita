@@ -22,7 +22,8 @@ export function outstandingPairs(rows: readonly DueRow[]): { pairs: [string, str
 }
 
 /** Số tiền thanh toán phải là số thập phân không âm. */
-export function paymentError(text: string): string | null {
+export function paymentError(raw: string | number | null | undefined): string | null {
+  const text = String(raw ?? '')
   const d = parseDec(text)
   if (text.trim() === '') return 'Nhập số tiền thanh toán'
   if (d === null || d.n < 0n) return 'Số tiền thanh toán không hợp lệ'

@@ -3,7 +3,7 @@ import { methodPath } from '../../core/docConfig'
 import type { AiStatus, CopilotSuggestion, SimulateResult } from './types'
 
 const M = 'mod_ai_copilot'
-const p = (fn: string): string => methodPath(M, `api.${fn}`)
+const p = (fn: string): string => methodPath(M, fn)
 
 export const fetchAiStatus = (): Promise<AiStatus> => callMethod<AiStatus>(p('status'))
 
