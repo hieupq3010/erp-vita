@@ -37,7 +37,14 @@ def test_every_mapped_doctype_has_json_and_valid_module():
 
 
 def test_every_vita_doctype_is_mapped_or_core():
-    core = {"Vita Module Config", "Vita Position Role Matrix", "Vita ERP Settings"}
+    core = {
+        "Vita Module Config",
+        "Vita Position Role Matrix",
+        "Vita ERP Settings",
+        "Vita Seen Record",
+        "Vita User Pref",
+        "Vita Menu Config",
+    }
     unmapped = set(_doctypes()) - set(DOCTYPE_MODULE) - core - set(CHILD_DOCTYPES)
     assert not unmapped, unmapped
 
@@ -168,7 +175,14 @@ def test_approval_open_statuses_match_domain():
 
 
 def test_settings_and_core_doctypes_stay_system_manager_only():
-    core = {"Vita Module Config", "Vita Position Role Matrix", "Vita ERP Settings"}
+    core = {
+        "Vita Module Config",
+        "Vita Position Role Matrix",
+        "Vita ERP Settings",
+        "Vita Seen Record",
+        "Vita User Pref",
+        "Vita Menu Config",
+    }
     for name, d in _doctypes().items():
         if name in core or name in SYSTEM_MANAGER_ONLY:
             assert set(_roles(d)) == {"System Manager"}, name

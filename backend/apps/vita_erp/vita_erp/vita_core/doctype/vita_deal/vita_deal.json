@@ -88,6 +88,27 @@
    "fieldtype": "Link",
    "label": "Chi nhánh",
    "options": "Branch"
+  },
+  {
+   "fieldname": "is_deleted",
+   "fieldtype": "Check",
+   "label": "Is Deleted"
+  },
+  {
+   "fieldname": "deleted_reason",
+   "fieldtype": "Data",
+   "label": "Deleted Reason"
+  },
+  {
+   "fieldname": "deleted_by",
+   "fieldtype": "Link",
+   "label": "Deleted By",
+   "options": "User"
+  },
+  {
+   "fieldname": "deleted_at",
+   "fieldtype": "Datetime",
+   "label": "Deleted At"
   }
  ],
  "permissions": [

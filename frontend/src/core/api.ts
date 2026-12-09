@@ -33,7 +33,9 @@ export async function fetchBootstrap(): Promise<Bootstrap> {
     credentials: 'include',
   })
   if (!res.ok) return failFrom(res)
-  const body = (await res.json()) as { message: Bootstrap }
+  const body = (await res.json()) as { message: Bootstrap | { guest: true } }
+  // Chưa có phiên: server trả 200 {guest:true}; báo như 401 để loadSession hiện màn đăng nhập (không có lỗi mạng).
+  if ('guest' in body.message) throw new ApiError(401, 'ERR_LOGIN_REQUIRED', 'login required', '')
   return body.message
 }
 

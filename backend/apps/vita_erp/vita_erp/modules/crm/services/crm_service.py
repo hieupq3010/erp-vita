@@ -53,14 +53,16 @@ def list_leads(kind: str = "dang_mo", search: str = "", limit: int = 200) -> lis
     rows = frappe.get_all(
         LEAD,
         fields=["name", "lead_name", "company_name", "mobile_no", "email_id", "city", "source",
-                "status", "lead_owner", "score", "owner", "modified"],
+                "status", "lead_owner", "score", "owner", "modified", "is_deleted"],
         order_by="modified desc",
         limit_page_length=min(int(limit), 500),
     )  # fmt: skip
     needle = search.strip().lower()[:100]
     out: list[dict[str, Any]] = []
     for r in rows:
-        if not ld.matches_filter(kind, r["status"], r.get("lead_owner") or "", user):
+        if r.get("is_deleted") or not ld.matches_filter(
+            kind, r["status"], r.get("lead_owner") or "", user
+        ):
             continue
         hay = f"{r['lead_name']} {r['company_name']} {r['mobile_no']} {r['email_id']}".lower()
         if needle and needle not in hay:
@@ -110,10 +112,11 @@ def deal_board(pipeline: str) -> dict[str, Any]:
         DEAL,
         filters={"pipeline": pipeline},
         fields=["name", "title", "customer", "stage", "stage_since", "amount", "sales_person",
-                "status", "owner"],
+                "status", "owner", "is_deleted"],
         order_by="modified desc",
         limit_page_length=500,
     )  # fmt: skip
+    rows = [r for r in rows if not r.get("is_deleted")]
     today = date.today()
     by_stage: dict[str, list[dict[str, Any]]] = {s.name: [] for s in stages}
     stage_map = {s.name: s for s in stages}
@@ -186,9 +189,10 @@ def funnel(scope_all: bool = False) -> dict[str, Any]:
         filters["sales_person"] = frappe.session.user
     rows = frappe.get_all(
         DEAL, filters=filters,
-        fields=["pipeline", "sales_person", "amount", "probability", "status"],
+        fields=["pipeline", "sales_person", "amount", "probability", "status", "is_deleted"],
         limit_page_length=2000,
     )  # fmt: skip
+    rows = [r for r in rows if not r.get("is_deleted")]
     deals = [dl.FunnelDeal(r["pipeline"], r["sales_person"], _dec(r["amount"]),
                            int(r["probability"] or 0), r["status"]) for r in rows]  # fmt: skip
     return {
