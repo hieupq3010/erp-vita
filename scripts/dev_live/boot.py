@@ -79,8 +79,8 @@ def init(db_path: Path | None = None) -> object:
         if p not in sys.path:
             sys.path.insert(0, p)
     LOCAL_DIR.mkdir(parents=True, exist_ok=True)
-    from dev_live import meta, shim  # noqa: PLC0415
-    from dev_live.store import Database  # noqa: PLC0415
+    from dev_live import meta, shim
+    from dev_live.store import Database
 
     database = Database(db_path or DB_PATH)
     frappe = shim.install(database)

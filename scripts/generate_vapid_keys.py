@@ -66,12 +66,16 @@ def _git_ignored(path: Path) -> bool:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Sinh cặp khoá VAPID cho Web Push")
-    ap.add_argument("--subject", default=DEFAULT_SUBJECT, help="mailto:... hoặc https://...")
+    ap.add_argument(
+        "--subject", default=DEFAULT_SUBJECT, help="mailto:... hoặc https://..."
+    )
     ap.add_argument(
         "--write-dev", action="store_true", help=f"ghi vào {DEV_FILE.relative_to(ROOT)}"
     )
     ap.add_argument(
-        "--force", action="store_true", help="ghi đè file dev đã có (khoá cũ mất hiệu lực)"
+        "--force",
+        action="store_true",
+        help="ghi đè file dev đã có (khoá cũ mất hiệu lực)",
     )
     ns = ap.parse_args(argv)
     for stream in (sys.stdout, sys.stderr):
@@ -84,10 +88,14 @@ def main(argv: list[str] | None = None) -> int:
 
     if ns.write_dev:
         if not _git_ignored(DEV_FILE):
-            print(".gitignore chưa có `.local/`: từ chối ghi khoá riêng.", file=sys.stderr)
+            print(
+                ".gitignore chưa có `.local/`: từ chối ghi khoá riêng.", file=sys.stderr
+            )
             return 3
         if DEV_FILE.exists() and not ns.force:
-            print(f"{DEV_FILE.relative_to(ROOT)} đã có, giữ nguyên (thêm --force để sinh lại).")
+            print(
+                f"{DEV_FILE.relative_to(ROOT)} đã có, giữ nguyên (thêm --force để sinh lại)."
+            )
             return 0
         _write_private(DEV_FILE, env_text(public, private, ns.subject))
         print(

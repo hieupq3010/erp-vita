@@ -7,7 +7,7 @@ import json
 from typing import Any
 
 from .seed import REPORT, api
-from .seed_modules import ACC, CEO, HR, KEEPER, SALES, SMGR, TENDER, TODAY, M, _iso  # noqa: F401
+from .seed_modules import ACC, CEO, HR, KEEPER, SALES, SMGR, TENDER, TODAY, M, _iso
 from .shim import frappe
 
 P = M + "projects.api.projects."

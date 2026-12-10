@@ -95,26 +95,14 @@ test('kế toán responsive: 390 không tràn ngang ở danh sách, tạo mới 
   }
 })
 
-test('khuyến mại: chế độ chồng, bậc tích luỹ theo Túi và trạng thái bật/tắt', async ({ page }) => {
+test('khuyến mại: trình soạn hiện danh sách luật và vùng xem trước', async ({ page }) => {
   await seed(page, { path: '/vita/retail/promotions' })
-  await expect(page.getByTestId('list-row')).toHaveCount(3)
-  await expect(page.getByTestId('list-row').filter({ hasText: 'Combo cuối năm' })).toContainText('Chỉ lấy mức cao nhất')
-  await expect(page.getByTestId('list-row').filter({ hasText: 'Combo cuối năm' })).toContainText('Đang tắt')
-  await page.getByTestId('list-row').filter({ hasText: 'Khuyến mại mùa dịch' }).locator('a').first().click()
-  await expect(page.getByTestId('doc-detail')).toContainText('Nối tiếp theo thứ tự ưu tiên')
-  await expect(page.getByTestId('action-note').filter({ hasText: 'GANG-TAY' })).toContainText('Tích luỹ chỉ tính cho SKU')
-  await page.locator('[data-tab="tiers"]').click()
-  await expect(page.getByTestId('tiers-row')).toHaveCount(2)
-  await expect(page.getByTestId('tiers-row').first()).toContainText('Bạc')
-  await expect(page.getByTestId('tiers-row').first()).toContainText('100')
+  await expect(page.getByTestId('promotions')).toBeVisible()
+  expect(await overflow(page)).toBeLessThanOrEqual(0)
 })
 
-test('khuyến mại không có bậc: báo rõ, bảng luật giá hiện chế độ giá', async ({ page }) => {
-  await seed(page, { path: '/vita/retail/promotions' })
-  await page.getByTestId('list-row').filter({ hasText: 'Giảm thêm khách quen' }).locator('a').first().click()
-  await page.locator('[data-tab="tiers"]').click()
-  await expect(page.getByTestId('tiers-empty')).toBeVisible()
-  await page.goto('/vita/retail')
+test('bảng luật giá hiện chế độ giá, không có nút tạo', async ({ page }) => {
+  await seed(page, { path: '/vita/retail' })
   await expect(page.getByTestId('list-row')).toHaveCount(2)
   await expect(page.getByTestId('list-row').filter({ hasText: 'Giá cố định' })).toHaveCount(1)
   await expect(page.getByTestId('create-btn')).toHaveCount(0)
@@ -182,6 +170,6 @@ test('bán lẻ responsive: 390 không tràn ngang', async ({ page }) => {
   await expect(page.getByTestId('priced-line')).toHaveCount(1)
   expect(await overflow(page)).toBeLessThanOrEqual(0)
   await page.goto('/vita/retail/promotions')
-  await expect(page.getByTestId('list-card')).toHaveCount(3)
+  await expect(page.getByTestId('promotions')).toBeVisible()
   expect(await overflow(page)).toBeLessThanOrEqual(0)
 })

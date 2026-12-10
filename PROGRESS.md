@@ -100,3 +100,14 @@ Hợp nhất `feat/live-base-ui` + 3 agent song song (HRM/Dự án/Collab; Thầ
 - Chưa sửa (Medium, ghi ở `reports/MORNING_REPORT.md`): danh sách khách/liên hệ không lọc scope, webhook webchat guest không rate limit, `issue_miniapp_token` tin `zalo_id` client, `check_conflicts` lộ id sự kiện PRIVATE, `post_note` chỉ cần read.
 - Chưa kiểm chứng ở máy này: FrappeTestCase (CI), TLC (CI), Web Push thật, deploy thật.
 
+
+## Checkpoint 7 (2026-12-10): Base.vn hóa giao diện, vá 5 Medium, G072, 3 UI, Web Push, 4 adapter, parity
+Chạy song song nhiều agent (sở hữu file riêng). Số liệu dưới đây lấy từ lần chạy local cuối của phiên này; CI chưa xác nhận tại thời điểm ghi.
+- Giao diện: shell Base (rail tối 64px, App Switcher, lưới ứng dụng, sidebar phải), `iconRegistry.ts` (lucide, test không thiếu icon), `BaseKanbanBoard` duy nhất (SortableJS, optimistic + rollback), áp cho Thầu/CRM Deal/Bảng việc/Việc của tôi. Live kéo thả thật + F5: pass.
+- Bảo mật: 5 lỗ hổng Medium đã đóng (scope CRM, rate limit 429 webchat guest, `issue_miniapp_token` xác thực server-side, `check_conflicts` ẩn PRIVATE, `post_note` cần action `comment` mới, ACTIONS 14→15). Z3 core 29/29, parity 29/29.
+- Chức năng: G072 5 màn Thầu/MOQ, chính sách + quy tắc lương thưởng (có Simulate), import sao kê 3 bước, vòng đời HĐĐT, hộp thư omnichannel, tri thức nội bộ, phiếu chi + đối chiếu phiếu thu, 4 báo cáo kế toán, bán lẻ/CTV/voucher/khuyến mại, phễu CRM, lead tự gán, khối Hôm nay 27 khối theo vai, phiếu kỹ thuật, bàn giao việc khi nghỉ phép.
+- Web Push: VAPID P-256 (`scripts/generate_vapid_keys.py`, khoá dev ở `.local/vapid_dev.env`), SW, `pywebpush`; test với receiver local (chữ ký ES256, aes128gcm, giải mã RFC 8291). Chưa gửi qua FCM/Mozilla thật.
+- 4 adapter HTTP thật (Zalo OA/MiniApp, Meta Graph, PayOS, Vietinvoice) + SePay/Casso: contract test bằng `responses`; mặc định TẮT/SANDBOX, thiếu khoá báo "chưa cấu hình". Mã/đường dẫn viết theo tài liệu công khai, chưa thử với dịch vụ thật.
+- CI: thêm job `nginx-validate` (render template canary + `nginx -t`), `verify` phụ thuộc `tla` và `nginx-validate`. Chưa chạy được ở local.
+- Kiểm local: pytest toàn backend 0 lỗi, vitest 391, Playwright mock + parity qua, live 21/21 (`live-full-verification`) và các spec gap J/K/L/M, g072, wave3-ui, integrations, push, kanban pass; `verify_all --skip-mutation`: VERDICT PARTIAL (failed=[], bỏ qua mutation đầy đủ và Frappe integration, chạy ở CI).
+- Parity (`reports/PARITY_NOVAMED_HYNOZEN_100.md`): CHƯA 100%. Novamed 61/137 VERIFIED_LIVE, Hynozen 53/131; còn gap cần khoá ngoài/chưa làm (cổng CTV, PayOS thật, HĐĐT job, kênh Zalo/Meta thật...).

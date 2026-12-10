@@ -2,7 +2,8 @@
 import { computed, onMounted, ref } from 'vue'
 import { ApiError, describeError } from '../apiError'
 import { derivePushState, disablePush, enablePush, fetchPushConfig, pushErrorMessage, pushPermission, pushSupported, sendTestPush, thisDeviceSubscribed, type PushConfig } from '../pushClient'
-import { accountProfile, changePassword, logoutOtherDevices, updateProfile, type AccountProfile } from '../shellApi'
+import { accountProfile, changePassword, logoutOtherDevices, removeAvatar, updateProfile, uploadAvatar, type AccountProfile } from '../shellApi'
+import BaseAvatar from '../../design-system/BaseAvatar.vue'
 import BaseConfirmModal from '../../design-system/BaseConfirmModal.vue'
 import BaseIcon from '../../design-system/BaseIcon.vue'
 import BasePageHeader from '../../design-system/BasePageHeader.vue'
@@ -89,6 +90,41 @@ async function saveProfile(): Promise<void> {
   }
 }
 
+const AVATAR_MAX = 256 * 1024
+async function pickAvatar(ev: Event): Promise<void> {
+  const input = ev.target as HTMLInputElement
+  const file = input.files?.[0]
+  input.value = ''
+  if (file === undefined) return
+  if (file.size > AVATAR_MAX) {
+    toastError('Ảnh quá lớn, tối đa 256 KB.')
+    return
+  }
+  busy.value = true
+  try {
+    const buf = new Uint8Array(await file.arrayBuffer())
+    let bin = ''
+    for (const b of buf) bin += String.fromCharCode(b)
+    profile.value = await uploadAvatar(btoa(bin))
+    toastOk('Đã đổi ảnh đại diện')
+  } catch (e) {
+    toastError(describeError(e, 'Không đổi được ảnh đại diện.'))
+  } finally {
+    busy.value = false
+  }
+}
+async function dropAvatar(): Promise<void> {
+  busy.value = true
+  try {
+    profile.value = await removeAvatar()
+    toastOk('Đã xoá ảnh đại diện')
+  } catch (e) {
+    toastError(describeError(e, 'Không xoá được ảnh.'))
+  } finally {
+    busy.value = false
+  }
+}
+
 async function savePassword(): Promise<void> {
   pwError.value = null
   if (pw.value.next !== pw.value.again) {
@@ -133,6 +169,15 @@ onMounted(() => {
         <div class="bstat"><dt>Vị trí</dt><dd style="font-size: var(--font-size-16)">{{ profile.designation || '—' }}</dd></div>
         <div class="bstat"><dt>Phòng ban</dt><dd style="font-size: var(--font-size-16)">{{ profile.department || '—' }}</dd></div>
       </dl>
+      <div class="av-row" data-testid="avatar-block">
+        <BaseAvatar :name="profile.full_name" :size="64" :src="profile.avatar || undefined" />
+        <div>
+          <label class="bbtn" for="ac-avatar">Đổi ảnh đại diện</label>
+          <input id="ac-avatar" class="visually-hidden" type="file" accept="image/png,image/jpeg,image/webp" data-testid="avatar-input" @change="pickAvatar" />
+          <button v-if="profile.avatar" type="button" class="bbtn" data-testid="avatar-remove" :disabled="busy" @click="dropAvatar">Xoá ảnh</button>
+          <p class="hint">PNG, JPEG hoặc WebP, tối đa 256 KB.</p>
+        </div>
+      </div>
       <h3 class="blabel">Hồ sơ</h3>
       <form class="bform" novalidate @submit.prevent="saveProfile">
         <div class="bfield"><label for="ac-ph">Điện thoại</label><input id="ac-ph" v-model="form.mobile_no" inputmode="tel" autocomplete="tel" /></div>
@@ -184,4 +229,5 @@ onMounted(() => {
 @media (max-width: 480px) {
   .push-panel > .bbtn { flex: 1 1 100%; }
 }
+.av-row { display: flex; align-items: center; gap: var(--space-16); margin-bottom: var(--space-16); }
 </style>

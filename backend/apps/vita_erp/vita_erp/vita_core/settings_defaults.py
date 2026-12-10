@@ -20,6 +20,8 @@ DEFAULTS: dict[str, Any] = {
     "vita_approval_sla_hours": 48,
     "vita_allow_ceo_post_approval": False,
     "vita_crm_deal_grace_days": 30,
+    "vita_crm_lead_sla_hours": 4,  # lead mở chưa phản hồi: nhắc ở N giờ, chuyển người trực khác ở 2N giờ
+    "vita_crm_ownership_days": 90,  # thời hạn quyền sở hữu khách mỗi lần nhận/giao
     # Bán lẻ/CTV (gap L): thuế TNCN khấu trừ cho CTV, mức chi tối thiểu, tự hủy đơn trả trước, voucher sinh nhật.
     "vita_retail_pit_threshold": "5000000",
     "vita_retail_pit_rate": "10",

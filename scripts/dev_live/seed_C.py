@@ -102,7 +102,7 @@ EXTRA_DEALS = (
 
 
 def _path(pipeline: str, target: str | None) -> list[str]:
-    from vita_erp.modules.crm.domain import deal as dl  # noqa: PLC0415
+    from vita_erp.modules.crm.domain import deal as dl
 
     stages = [s.name for s in dl.stages_of(pipeline)]
     if target is None:

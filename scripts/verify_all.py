@@ -49,7 +49,7 @@ def run(cmd: list[str], cwd: Path, env_extra: dict[str, str] | None = None) -> S
 
     env = {**os.environ, **(env_extra or {})}
     t = time.time()
-    p = subprocess.run(  # noqa: S603
+    p = subprocess.run(
         cmd,
         cwd=cwd,
         capture_output=True,
@@ -66,7 +66,7 @@ def run(cmd: list[str], cwd: Path, env_extra: dict[str, str] | None = None) -> S
 
 def gate_static() -> Gate:
     g = Gate("1_static_and_boundary_lint")
-    bin_ = lambda n: str(VENV_SCRIPTS / n)  # noqa: E731
+    bin_ = lambda n: str(VENV_SCRIPTS / n)
     be_env = {"PYTHONPATH": str(BACKEND / "apps" / "vita_erp")}
     g.steps += [
         run([bin_("ruff"), "check", "--output-format=concise", "."], BACKEND),
@@ -118,7 +118,7 @@ def run_counted_tests(cmd: list[str], cwd: Path) -> Step:
     import re
 
     t = time.time()
-    p = subprocess.run(  # noqa: S603
+    p = subprocess.run(
         cmd,
         cwd=cwd,
         capture_output=True,

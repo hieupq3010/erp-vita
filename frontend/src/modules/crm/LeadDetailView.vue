@@ -10,6 +10,7 @@ import BasePageHeader from '../../design-system/BasePageHeader.vue'
 import BaseSlideOverDrawer from '../../design-system/BaseSlideOverDrawer.vue'
 import BaseStatusPill from '../../design-system/BaseStatusPill.vue'
 import { toastError, toastOk } from '../../design-system/toast'
+import LeadOpsPanel from './LeadOpsPanel.vue'
 import { convertLead, setLeadStatus, simulateConvert } from './api'
 import { LEAD_STATUSES, LEAD_STATUS_LABEL, PIPELINES } from './logic'
 import type { ConvertOptions, ConvertResult } from './types'
@@ -157,6 +158,7 @@ onMounted(() => void load())
         </div>
         <div v-if="canWrite && lead['status'] !== 'Converted'" class="bfield full"><div><button type="submit" class="bbtn primary" :disabled="busy">Lưu thay đổi</button></div></div>
       </form>
+      <LeadOpsPanel :key="`${name}-${lead['lead_owner'] ?? ''}`" :name="name" :tags="lead['tags'] ?? ''" :owner="lead['lead_owner'] ?? ''" :escalation="Number(lead['escalation_level'] ?? 0)" :open="isOpen" @changed="load" />
       <NotesThread ref-doctype="Vita Lead" :ref-name="name" />
     </template>
 

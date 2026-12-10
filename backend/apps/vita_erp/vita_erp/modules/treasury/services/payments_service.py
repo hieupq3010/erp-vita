@@ -124,9 +124,11 @@ def voucher_create(
     if not frappe.db.exists(BOOK, book):
         raise NotFoundError("cashbook")
     key = idempotency_key.strip()[:140] or frappe.generate_hash(length=16)
-    prior = frappe.db.get_value(VOUCHER, {"idempotency_key": key}, ["name", "status"], as_dict=True)
+    prior = frappe.get_all(
+        VOUCHER, filters={"idempotency_key": key}, fields=["name", "status"], limit_page_length=1
+    )
     if prior:
-        return {"name": prior["name"], "status": prior["status"], "duplicate": True}
+        return {"name": prior[0]["name"], "status": prior[0]["status"], "duplicate": True}
     d = frappe.get_doc(
         {
             "doctype": VOUCHER, "book": book, "payee": payee.strip()[:140], "category": category.strip()[:140],

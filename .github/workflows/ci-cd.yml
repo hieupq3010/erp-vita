@@ -64,7 +64,7 @@ jobs:
             d="$RUNNER_TEMP/ngx-$pct"
             python scripts/render_nginx_conf.py --out-dir "$d" --percent "$pct"
             # -p: prefix riêng để không cần quyền ghi /var/log, /run; mẫu chỉ dùng IP literal nên không cần stub upstream/cert
-            nginx -t -p "$d" -c "$d/nginx.conf"
+            sudo nginx -t -p "$d" -c "$d/nginx.conf"
           done
 
   mutation-crosscheck:

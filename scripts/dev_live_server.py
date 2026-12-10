@@ -13,12 +13,12 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from dev_live import boot  # noqa: E402
+from dev_live import boot
 
 
 def _migrate(frappe: object) -> None:
     """Như `bench migrate` (post_model_sync): vá idempotent cho DB dev tạo trước khi có action mới."""
-    from vita_erp.patches import grant_comment_action  # noqa: PLC0415
+    from vita_erp.patches import grant_comment_action
 
     frappe.set_user("Administrator")  # type: ignore[attr-defined]
     grant_comment_action.execute()
@@ -43,7 +43,7 @@ def main(argv: list[str] | None = None) -> int:
     if ns.reset:
         boot.reset_files()
     frappe = boot.init()
-    from dev_live import seed, server  # noqa: PLC0415
+    from dev_live import seed, server
 
     empty = frappe.db.count("User") == 0  # type: ignore[attr-defined]
     if ns.seed or (empty and not ns.no_seed):

@@ -11,6 +11,7 @@ from vita_erp.vita_core.errors import InvalidArgumentError, NotFoundError, Permi
 from vita_erp.vita_core.frappe_api import can, check, write_audit
 
 from ..domain import request_view as rv
+from ..domain.handover import parse_items
 from ..domain.leave import LEAVE_TYPES, leave_days, resolve_chain
 from .common import MODULE, current_employee, own_record, parse_date, to_flag
 from .leave_service import (
@@ -24,7 +25,7 @@ from .logic import draws_balance, leave_year
 
 APPROVAL_DT = "Vita Approval Request"
 _FIELDS = ["name", "employee", "leave_type", "from_date", "to_date", "from_half", "to_half", "days", "status", "owner",
-           "department", "branch", "modified"]  # fmt: skip
+           "department", "branch", "modified", "handover_to", "handover_note", "handover_json", "handover_returned"]  # fmt: skip
 
 
 def _record(r: Any) -> rbac.Record:
@@ -118,6 +119,8 @@ def request_detail(name: str) -> dict[str, Any]:
     )  # fmt: skip
     return {
         **_view(r),
+        "handover": {"to": r.get("handover_to") or "", "note": r.get("handover_note") or "",
+                     "items": len(parse_items(r.get("handover_json"))), "returned": bool(r.get("handover_returned"))},
         "chain": [{"code": s.code, "label": s.label, "state": s.state} for s in rv.chain_progress(chain, r["status"], approved)],
         "actions": {"edit": act.edit, "delete": act.delete, "submit": act.submit, "approve": act.approve, "cancel": act.cancel},
     }  # fmt: skip

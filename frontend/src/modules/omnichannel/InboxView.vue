@@ -50,7 +50,13 @@ function fail(e: unknown, fallback: string): void {
 
 async function loadList(): Promise<void> {
   try {
-    list.value = await fetchInbox(query.value)
+    const r = (await fetchInbox(query.value)) as Partial<InboxList>
+    // Phản hồi thiếu trường (API cũ/lỗi một phần) không được làm vỡ màn hình.
+    list.value = {
+      items: r.items ?? [],
+      counts: { OPEN: r.counts?.OPEN ?? 0, WAITING_CUSTOMER: r.counts?.WAITING_CUSTOMER ?? 0, DONE: r.counts?.DONE ?? 0 },
+      by_channel: r.by_channel ?? {},
+    }
     error.value = null
   } catch (e) {
     fail(e, 'Không tải được hộp thư.')
@@ -287,7 +293,7 @@ onBeforeUnmount(() => {
           <div v-else class="log" aria-busy="true"><span v-for="n in 3" :key="n" class="bskel" style="height: 36px; margin-bottom: 8px" /></div>
           <form v-if="canWrite" class="composer" @submit.prevent="send">
             <label class="grow"><span class="visually-hidden">Nội dung trả lời</span>
-              <textarea v-model="draft" rows="2" maxlength="2000" placeholder="Nhập tin trả lời. Enter để gửi, Shift+Enter xuống dòng." data-testid="reply-text" @keydown="onKey" />
+              <textarea v-model="draft" aria-label="Nội dung trả lời" rows="2" maxlength="2000" placeholder="Nhập tin trả lời. Enter để gửi, Shift+Enter xuống dòng." data-testid="reply-text" @keydown="onKey" />
             </label>
             <button type="submit" class="bbtn primary" :disabled="sending || draft.trim() === ''" data-testid="reply-send">Gửi</button>
           </form>
@@ -368,7 +374,7 @@ onBeforeUnmount(() => {
 .bubble time { display: block; margin-top: var(--space-2); text-align: right; }
 .composer { display: flex; gap: var(--space-8); padding: var(--space-8) var(--space-12); border-top: 1px solid var(--color-border-subtle); align-items: flex-end; }
 .composer .grow { flex: 1; }
-.composer textarea { width: 100%; resize: none; }
+.composer textarea { width: 100%; resize: none; font: inherit; padding: var(--space-8); border: 1px solid var(--color-border-subtle); border-radius: var(--radius-card); }
 .pad { padding: var(--space-12); margin: 0; }
 .info { padding: var(--space-12); overflow-y: auto; gap: var(--space-12); }
 .ihead { display: flex; justify-content: space-between; align-items: center; }

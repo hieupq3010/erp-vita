@@ -54,8 +54,12 @@ def request_leave(
     from_half: Any = 0,
     to_half: Any = 0,
     draft: str = "",
+    handover_to: str = "",
+    handover_note: str = "",
 ) -> dict[str, Any]:
-    return leave_service.request_leave(leave_type, from_date, to_date, from_half, to_half, draft)
+    return leave_service.request_leave(
+        leave_type, from_date, to_date, from_half, to_half, draft, handover_to, handover_note
+    )
 
 
 @frappe.whitelist(methods=["POST"])

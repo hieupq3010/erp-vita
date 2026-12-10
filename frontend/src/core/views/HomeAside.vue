@@ -63,7 +63,7 @@ function overdue(row: QueueRow): boolean {
   <aside class="ha" aria-label="Hồ sơ và việc cần xử lý" data-testid="home-aside">
     <section class="ha-card ha-profile" aria-label="Hồ sơ nhanh" data-testid="home-profile">
       <div class="ha-who">
-        <BaseAvatar :name="name" :size="44" />
+        <BaseAvatar :name="name" :size="44" :src="profile?.avatar || undefined" />
         <div class="ha-id">
           <strong>{{ name }}</strong>
           <span>{{ title }}<template v-if="dept"> · {{ dept }}</template></span>

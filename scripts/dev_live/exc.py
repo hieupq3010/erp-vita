@@ -11,7 +11,7 @@ class ValidationError(FrappeException):
     http_status_code = 417
 
 
-class PermissionError(FrappeException):  # noqa: A001  (tên giữ như frappe.PermissionError)
+class PermissionError(FrappeException):
     http_status_code = 403
 
 
@@ -23,7 +23,7 @@ class DoesNotExistError(ValidationError):
     http_status_code = 404
 
 
-class NameError(ValidationError):  # noqa: A001
+class NameError(ValidationError):
     http_status_code = 409
 
 

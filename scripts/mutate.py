@@ -190,7 +190,7 @@ def main() -> int:
     # ini riêng: pythonpath trỏ vào bản sao đã đột biến, KHÔNG dùng pyproject (sẽ che bản đột biến)
     ini = "[pytest]" + chr(10) + f"pythonpath = {(tmp / 'apps').as_posix()}" + chr(10)
     (tmp / "pytest.ini").write_text(ini, encoding="utf-8")
-    base = subprocess.run(  # noqa: S603  kiểm soát: bản gốc PHẢI xanh, nếu không điểm số vô nghĩa
+    base = subprocess.run(
         [sys.executable, "-m", "pytest", "-x", "-q", "-p", "no:cacheprovider",
          "-c", str(tmp / "pytest.ini"), "--rootdir", str(BACKEND), *tests],
         cwd=BACKEND, capture_output=True, text=True, timeout=300,
@@ -212,7 +212,7 @@ def main() -> int:
             for i in sites:
                 src, line = mutate(tree, i)
                 path.write_text(src, encoding="utf-8")
-                r = subprocess.run(  # noqa: S603
+                r = subprocess.run(
                     [sys.executable, "-m", "pytest", "-x", "-q", "-p", "no:cacheprovider",
                      "-c", str(tmp / "pytest.ini"), "--rootdir", str(BACKEND), *tests],
                     cwd=BACKEND, capture_output=True, text=True, timeout=300,

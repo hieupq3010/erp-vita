@@ -85,7 +85,10 @@ scheduler_events = {
     ],
     "monthly": ["vita_erp.modules.hrm.services.accrual_service.recompute_leave_balances"],
     "cron": {
-        "*/5 * * * *": ["vita_erp.modules.collab.services.reminder_service.send_event_reminders"],
+        "*/5 * * * *": [
+            "vita_erp.modules.collab.services.reminder_service.send_event_reminders",
+            "vita_erp.modules.crm.services.lead_ops_service.escalate_run",
+        ],
         "0 7 * * *": ["vita_erp.modules.projects.services.task_service.send_daily_digest"],
         "0 6 * * 5": ["vita_erp.modules.retail.services.jobs.weekly_payout"],
         "0 6 5 * *": ["vita_erp.modules.retail.services.jobs.monthly_payout"],
@@ -95,6 +98,8 @@ scheduler_events = {
         "vita_erp.modules.contracts.services.contract_service.expire_due_contracts",
         "vita_erp.modules.inventory_ops.services.wms_service.purge_expired_pii",
         "vita_erp.modules.crm.services.sla_service.run_daily",
+        "vita_erp.modules.crm.services.customer_ops_service.expire_daily",
+        "vita_erp.modules.hrm.services.leave_service.return_handover_daily",
         "vita_erp.modules.tender_moq.services.demand_service.tender_auto_reorder",
         "vita_erp.modules.retail.services.jobs.daily",
     ],

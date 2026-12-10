@@ -10,13 +10,14 @@ import { buildKpiCards, KPI_DEFS } from '../kpi'
 import { formatVnd } from '../money'
 import { notices, openNotice } from '../notifications'
 import { session } from '../session'
-import { accountProfile, getPins, homeBlocks, setPins, type AccountProfile, type HomeBlock } from '../shellApi'
+import { accountProfile, getPins, homeBlocks, setPins, type AccountProfile, type HomeAction, type HomeBlock } from '../shellApi'
 import StatusBadge from '../components/StatusBadge.vue'
 import BaseIcon from '../../design-system/BaseIcon.vue'
 import BaseSlideOverDrawer from '../../design-system/BaseSlideOverDrawer.vue'
 import { requestPalette } from '../../design-system/shellState'
 import { toastError, toastOk } from '../../design-system/toast'
 import HomeAside from './HomeAside.vue'
+import HomeToday from './HomeToday.vue'
 import type { HomeBlockItem, QueueRow } from './homeTypes'
 
 const bootstrap = computed(() => session.data)
@@ -31,6 +32,7 @@ const counts = ref<Record<string, number | null>>({})
 const queueError = ref<string | null>(null)
 const loadingQueue = ref(false)
 const blocks = ref<HomeBlock[]>([])
+const actions = ref<HomeAction[]>([])
 const profile = ref<AccountProfile | null>(null)
 
 async function load(): Promise<void> {
@@ -69,9 +71,12 @@ async function load(): Promise<void> {
 }
 async function loadBlocks(): Promise<void> {
   try {
-    blocks.value = (await homeBlocks()).blocks
+    const r = await homeBlocks()
+    blocks.value = r.blocks
+    actions.value = r.actions
   } catch {
     blocks.value = []
+    actions.value = []
   }
 }
 async function loadProfile(): Promise<void> {
@@ -217,6 +222,8 @@ watch(
         Hệ thống đang triển khai thử nghiệm ở mức {{ canary.percent }}%. {{ canary.in_canary ? 'Tài khoản của bạn nằm trong nhóm thử nghiệm.' : 'Tài khoản của bạn chưa nằm trong nhóm thử nghiệm.' }}
       </p>
 
+      <HomeToday :blocks="blocks" :actions="actions" />
+
       <section class="hm-apps" aria-labelledby="apps-title">
         <div class="hm-apps-head">
           <h2 id="apps-title">Ứng dụng</h2>
@@ -261,7 +268,7 @@ watch(
       :queue="queue"
       :queue-error="queueError"
       :loading-queue="loadingQueue"
-      :blocks="blocks"
+      :blocks="blocks.filter((b) => b.count > 0).slice(0, 6)"
       :notices="notices.items"
       @open-approval="openApproval"
       @open-task="openTask"

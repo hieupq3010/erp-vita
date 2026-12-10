@@ -16,6 +16,7 @@ import { usePromiseGate } from '../../design-system/usePromiseGate'
 import { dealBoard, moveDeal } from './api'
 import { PIPELINES, canDropDeal, columnTotal, needsLostReason, slaLabel, slaTone } from './logic'
 import type { DealBoard, DealCard } from './types'
+import { createCustomerInline } from './opsApi'
 import { createDeal, listCustomers } from './wapi'
 import type { CustomerRow } from './wtypes'
 
@@ -91,6 +92,37 @@ const draftError = computed(() => {
   if (draft.value.lines.some((l) => l.item.trim() !== '' && (parseDec(l.qty) === null || parseDec(l.rate) === null))) return 'Số lượng hoặc đơn giá không hợp lệ.'
   return null
 })
+// Khách mới ngay trong form deal: trùng tên/SĐT/MST thì hỏi dùng khách cũ hay vẫn tạo mới.
+const newCust = ref(false)
+const nc = ref({ customer_name: '', customer_type: 'Company', tax_id: '', mobile_no: '' })
+const ncDups = ref<{ customer: string; reasons: string[] }[]>([])
+const REASON: Record<string, string> = { name: 'trùng tên', phone: 'trùng SĐT', tax_id: 'trùng MST' }
+async function saveNewCustomer(force = false): Promise<void> {
+  busy.value = true
+  try {
+    const r = await createCustomerInline({ ...nc.value }, force)
+    if (r.status === 'DUPLICATES') {
+      ncDups.value = r.matches ?? []
+      return
+    }
+    toastOk(`Đã tạo khách ${r.customer_name ?? ''}`)
+    custSearch.value = r.customer_name ?? ''
+    await searchCustomers()
+    draft.value.customer = r.name ?? ''
+    newCust.value = false
+    ncDups.value = []
+    nc.value = { customer_name: '', customer_type: 'Company', tax_id: '', mobile_no: '' }
+  } catch (e) {
+    toastError(describeError(e, 'Không tạo được khách hàng.'))
+  } finally {
+    busy.value = false
+  }
+}
+function useExisting(name: string): void {
+  draft.value.customer = name
+  newCust.value = false
+  ncDups.value = []
+}
 async function searchCustomers(): Promise<void> {
   try {
     customers.value = await listCustomers(custSearch.value.trim())
@@ -175,7 +207,21 @@ onMounted(() => {
           <select id="df-cust" v-model="draft.customer" size="4" aria-label="Chọn khách hàng">
             <option v-for="c in customers" :key="c.name" :value="c.name">{{ c.customer_name }}{{ c.tax_id ? ` · ${c.tax_id}` : '' }}</option>
           </select>
+          <div><button type="button" class="bbtn" data-testid="new-customer-toggle" :aria-expanded="newCust" @click="newCust = !newCust">{{ newCust ? 'Đóng form khách mới' : 'Khách mới' }}</button></div>
         </div>
+        <fieldset v-if="newCust" class="bfield full" data-testid="new-customer">
+          <legend class="blabel">Khách hàng mới</legend>
+          <input v-model="nc.customer_name" aria-label="Tên khách hàng mới" placeholder="Tên công ty / cá nhân" />
+          <select v-model="nc.customer_type" aria-label="Loại khách"><option value="Company">Công ty</option><option value="Individual">Cá nhân</option></select>
+          <input v-model="nc.tax_id" aria-label="Mã số thuế" placeholder="Mã số thuế (nếu có)" />
+          <input v-model="nc.mobile_no" aria-label="Điện thoại" inputmode="tel" placeholder="Điện thoại (nếu có)" />
+          <div v-if="ncDups.length > 0" class="bnote warn" role="alert" data-testid="new-customer-dups">
+            Có thể trùng khách đã có:
+            <ul><li v-for="d in ncDups" :key="d.customer">{{ d.customer }} ({{ d.reasons.map((r) => REASON[r] ?? r).join(', ') }}) <button type="button" class="bbtn" @click="useExisting(d.customer)">Dùng khách này</button></li></ul>
+            <button type="button" class="bbtn" :disabled="busy" @click="saveNewCustomer(true)">Vẫn tạo khách mới</button>
+          </div>
+          <div><button type="button" class="bbtn primary" data-testid="new-customer-save" :disabled="busy || nc.customer_name.trim() === ''" @click="saveNewCustomer(false)">Tạo khách</button></div>
+        </fieldset>
         <div class="bfield full"><label for="df-pipe">Luồng</label><select id="df-pipe" v-model="draft.pipeline"><option v-for="p in PIPELINES" :key="p" :value="p">{{ p }}</option></select></div>
         <fieldset class="bfield full">
           <legend class="blabel">Sản phẩm</legend>

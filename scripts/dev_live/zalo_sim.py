@@ -107,13 +107,13 @@ class SimulatedZaloAdapter:
     def _require_configured(self) -> None:
         from vita_erp.modules.portal_miniapp.domain.errors import (
             ZaloAuthUnavailableError,
-        )  # noqa: PLC0415
+        )
 
         if not self._app_secret or not self._sim_key:
             raise ZaloAuthUnavailableError("Zalo mô phỏng chưa cấu hình")
 
     def _identity(self, data: dict[str, Any]) -> Any:
-        from vita_erp.modules.portal_miniapp.domain.zalo_auth import ZaloIdentity  # noqa: PLC0415
+        from vita_erp.modules.portal_miniapp.domain.zalo_auth import ZaloIdentity
 
         return ZaloIdentity(
             zalo_id=str(data.get("id", "")), name=str(data.get("name", ""))
@@ -121,7 +121,7 @@ class SimulatedZaloAdapter:
 
     def verify_access_token(self, access_token: str) -> Any:
         self._require_configured()
-        from vita_erp.modules.portal_miniapp.domain import gateway as gw  # noqa: PLC0415
+        from vita_erp.modules.portal_miniapp.domain import gateway as gw
 
         proof = gw.appsecret_proof(
             self._app_secret, access_token
@@ -142,6 +142,6 @@ class SimulatedZaloAdapter:
 
 
 def build_adapter(*, app_id: str, app_secret: str) -> SimulatedZaloAdapter:
-    from .shim import CONF  # noqa: PLC0415
+    from .shim import CONF
 
     return SimulatedZaloAdapter(app_id, app_secret, str(CONF.get("zalo_sim_key") or ""))

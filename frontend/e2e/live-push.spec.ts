@@ -199,6 +199,7 @@ test('chuỗi đầy đủ với service worker thật + receiver cục bộ: b�
   const gone = rx.url(`/gone/${b64u(randomBytes(9))}`)
   rx.status.set(new URL(gone).pathname, 410)
   const ctx = await newCtx(browser)
+  await call(ctx, 'push_unsubscribe') // dọn máy còn sót của lần chạy trước (endpoint chết sẽ làm job thử lại chờ lâu)
   const errors: string[] = []
   // Thay PushManager.subscribe/getSubscription ở tầng trình duyệt: endpoint trỏ receiver, khoá do test giữ.
   await ctx.addInitScript(

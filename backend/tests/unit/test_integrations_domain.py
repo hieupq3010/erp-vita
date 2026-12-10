@@ -255,6 +255,136 @@ def test_provider_specs() -> None:
         assert p.modules  # mỗi tích hợp gắn ít nhất một module
 
 
+SPEC_SNAPSHOT = {
+    "zalo": (
+        "Zalo OA & Mini App",
+        ("mod_omnichannel", "mod_portal_miniapp"),
+        "Zalo OA API v3 (gửi/nhận tin, làm mới token) và xác minh Mini App.",
+        "",
+        (
+            ("ZALO_APP_ID", "App ID", False, True, ""),
+            ("ZALO_APP_SECRET", "App Secret", True, True, ""),
+            ("ZALO_OA_SECRET", "OA Secret Key (xác thực webhook)", True, True, ""),
+            ("ZALO_OA_REFRESH_TOKEN", "Refresh token OA (khởi tạo)", True, False, ""),
+            ("ZALO_OA_ACCESS_TOKEN", "Access token OA (khởi tạo)", True, False, ""),
+            ("ZALO_OA_API_BASE", "API gốc OA", False, False, "https://openapi.zalo.me"),
+            ("ZALO_OAUTH_BASE", "API gốc OAuth", False, False, "https://oauth.zaloapp.com"),
+            ("ZALO_GRAPH_BASE", "API gốc Open API", False, False, "https://graph.zalo.me"),
+        ),
+    ),
+    "meta": (
+        "Meta (Facebook)",
+        ("mod_omnichannel",),
+        "Graph API: Posts, Comments, Inbox, Ads insights; webhook hub.challenge + chữ ký X-Hub.",
+        "",
+        (
+            ("META_APP_ID", "App ID", False, True, ""),
+            ("META_APP_SECRET", "App Secret", True, True, ""),
+            ("META_VERIFY_TOKEN", "Verify token webhook", True, True, ""),
+            ("META_PAGE_ID", "Page ID", False, True, ""),
+            ("META_PAGE_ACCESS_TOKEN", "Page access token", True, True, ""),
+            ("META_AD_ACCOUNT_ID", "Ad account ID (Ads insights)", False, False, ""),
+            ("META_GRAPH_VERSION", "Phiên bản Graph API", False, False, "v23.0"),
+            ("META_GRAPH_BASE", "API gốc Graph", False, False, "https://graph.facebook.com"),
+        ),
+    ),
+    "payos": (
+        "PayOS",
+        ("mod_treasury",),
+        "Link thanh toán QR, tra cứu trạng thái, webhook HMAC-SHA256.",
+        "",
+        (
+            ("VITA_PAYOS_CLIENT_ID", "Client ID", False, True, ""),
+            ("VITA_PAYOS_API_KEY", "API Key", True, True, ""),
+            ("VITA_PAYOS_CHECKSUM_KEY", "Checksum Key", True, True, ""),
+            ("VITA_PAYOS_BASE_URL", "API gốc PayOS", False, False, "https://api-merchant.payos.vn"),
+            ("VITA_PAYOS_RETURN_URL", "URL quay lại sau thanh toán", False, False, ""),
+            ("VITA_PAYOS_CANCEL_URL", "URL khi huỷ thanh toán", False, False, ""),
+        ),
+    ),
+    "vietinvoice": (
+        "Vietinvoice",
+        ("mod_einvoice",),
+        "Đăng nhập lấy token, phát hành/điều chỉnh/thay thế/hủy, tải PDF/XML.",
+        "",
+        (
+            ("VITA_EINVOICE_BASE_URL", "API gốc Vietinvoice", False, True, ""),
+            ("VITA_EINVOICE_TAX_CODE", "Mã số thuế", False, True, ""),
+            ("VITA_EINVOICE_USERNAME", "Tài khoản", True, True, ""),
+            ("VITA_EINVOICE_PASSWORD", "Mật khẩu", True, True, ""),
+            ("VITA_EINVOICE_SERIES", "Ký hiệu hóa đơn", False, False, ""),
+        ),
+    ),
+}
+
+
+def test_provider_spec_snapshot_pins_every_label_default_and_secret_flag() -> None:
+    got = {
+        s.id: (
+            s.label, tuple(s.modules), s.doc, s.mode_key,
+            tuple((f.name, f.label, f.secret, f.required, f.default) for f in s.fields),
+        )
+        for s in pol.PROVIDERS
+    }  # fmt: skip
+    assert got == SPEC_SNAPSHOT
+
+
+def test_classify_status_boundaries_and_report_defaults() -> None:
+    assert pol.classify_status(300) == pol.K_REJECTED
+    assert pol.classify_status(299) == pol.K_OK
+    r = pol.ConnectionReport("p", pol.SANDBOX, pol.ST_OK, True, "ok")
+    assert (r.latency_ms, r.missing, r.correlation_id, r.checked) == (0, (), "", ())
+    assert pol.ProviderSpec("x", "X", (), ()).mode_key == ""
+    assert pol.FieldSpec("A", "a").secret is False and pol.FieldSpec("A", "a").required is True
+
+
+def test_meta_error_message_format_and_truncation() -> None:
+    with pytest.raises(IntegrationRejectedError) as ei:
+        mg.raise_for_error({"error": {"code": 100, "message": "m" * 500, "fbtrace_id": "T" * 50}})
+    text = str(ei.value)
+    assert text.startswith("Meta lỗi 100: ") and text.endswith(" (fbtrace " + "T" * 32 + ")")
+    assert len(text) == 200 + len(" (fbtrace " + "T" * 32 + ")")
+    with pytest.raises(IntegrationRejectedError) as ei2:
+        mg.raise_for_error({"error": {"code": 100, "message": "x"}})
+    assert str(ei2.value) == "Meta lỗi 100: x"
+    assert mg.MAX_PAGES == 5
+    for code in (10, 200, 299):
+        with pytest.raises(IntegrationRejectedError, match="thiếu quyền"):
+            mg.raise_for_error({"error": {"code": code, "message": "p"}})
+    with pytest.raises(IntegrationRejectedError) as ei3:
+        mg.raise_for_error({"error": {"code": 100, "message": "p"}})
+    assert "thiếu quyền" not in str(ei3.value)
+
+
+def test_meta_since_boundary_is_exclusive() -> None:
+    ts = mg.iso_to_epoch("2026-12-10T08:30:00+0000")
+    cs = (mg.FbComment("c1", "p", "u1", "An", "hi", "2026-12-10T08:30:00+0000"),)
+    assert mg.comments_to_inbound(cs, "PAGE", since=ts) == ()
+    assert len(mg.comments_to_inbound(cs, "PAGE", since=ts - 1)) == 1
+    data = {"data": [{"id": "t", "messages": {"data": [
+        {"id": "m1", "message": "x", "from": {"id": "u1"}, "created_time": "2026-12-10T08:30:00+0000"},
+    ]}}]}  # fmt: skip
+    assert mg.parse_conversations(data, "PAGE", since=ts) == ()
+    assert len(mg.parse_conversations(data, "PAGE", since=ts - 1)) == 1
+    # người gửi rỗng / là chính Page / thiếu id: bỏ
+    bad = {"data": [{"id": "t", "messages": {"data": [
+        {"id": "m2", "from": {"id": "PAGE"}, "created_time": "2026-12-10T08:30:00+0000"},
+        {"id": "", "from": {"id": "u1"}, "created_time": "2026-12-10T08:30:00+0000"},
+        {"id": "m3", "from": {"id": ""}, "created_time": "2026-12-10T08:30:00+0000"},
+    ]}}]}  # fmt: skip
+    assert mg.parse_conversations(bad, "PAGE", since=0) == ()
+
+
+def test_meta_numeric_parsers_and_send_result() -> None:
+    out = mg.parse_insights(
+        {"data": [{"campaign_id": "c", "impressions": 7, "clicks": "x", "reach": None, "spend": 5}]}
+    )
+    assert (out[0].impressions, out[0].clicks, out[0].reach, out[0].spend) == (7, 0, 0, Decimal(5))
+    res = mg.parse_send_response({"message_id": "m1"})
+    assert res.ok is True and res.external_id == "m1" and res.error == ""
+    assert mg.parse_insights({"data": [{"campaign_id": "c", "spend": "0"}]})[0].spend == Decimal(0)
+
+
 @given(st.integers(min_value=0, max_value=30), st.floats(min_value=0.0, max_value=1.0))
 def test_backoff_never_exceeds_cap_property(attempt: int, jitter: float) -> None:
     d = pol.backoff_delay(attempt, base=0.5, cap=8.0, jitter=jitter)

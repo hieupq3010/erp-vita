@@ -381,7 +381,7 @@ def make_handler(app: App) -> type[BaseHTTPRequestHandler]:
             try:
                 for path in frappe.get_hooks("after_request") or []:
                     frappe.call(path, response=resp, request=req)
-            except Exception:  # noqa: BLE001
+            except Exception:
                 log.exception("after_request hook failed")
             extra = {**extra, **resp.headers}
             if "X-Request-ID" not in extra:

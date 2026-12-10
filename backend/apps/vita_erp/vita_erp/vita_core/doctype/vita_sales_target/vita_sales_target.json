@@ -1,0 +1,77 @@
+{
+	"doctype": "DocType",
+	"name": "Vita Sales Target",
+	"module": "Vita Core",
+	"modified": "2026-12-09 00:00:00.000000",
+	"autoname": "hash",
+	"engine": "InnoDB",
+	"track_changes": 1,
+	"issingle": 0,
+	"is_submittable": 0,
+	"fields": [
+		{
+			"fieldname": "sales_person",
+			"fieldtype": "Data",
+			"label": "Sales Person",
+			"reqd": 1,
+			"in_list_view": 1
+		},
+		{
+			"fieldname": "period_type",
+			"fieldtype": "Select",
+			"label": "Period Type",
+			"options": "YEAR\nQUARTER\nMONTH",
+			"reqd": 1
+		},
+		{
+			"fieldname": "year",
+			"fieldtype": "Int",
+			"label": "Year",
+			"reqd": 1
+		},
+		{
+			"fieldname": "period_index",
+			"fieldtype": "Int",
+			"label": "Period Index"
+		},
+		{
+			"fieldname": "amount",
+			"fieldtype": "Currency",
+			"label": "Amount",
+			"reqd": 1
+		},
+		{
+			"fieldname": "note",
+			"fieldtype": "Small Text",
+			"label": "Note"
+		},
+		{
+			"fieldname": "department",
+			"fieldtype": "Link",
+			"label": "Phòng ban",
+			"options": "Department"
+		},
+		{
+			"fieldname": "branch",
+			"fieldtype": "Link",
+			"label": "Chi nhánh",
+			"options": "Branch"
+		}
+	],
+	"permissions": [
+		{
+			"role": "System Manager",
+			"read": 1,
+			"write": 1,
+			"create": 1,
+			"delete": 1
+		},
+		{
+			"role": "Employee",
+			"read": 1,
+			"print": 1,
+			"export": 1,
+			"report": 1
+		}
+	]
+}

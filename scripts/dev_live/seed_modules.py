@@ -120,7 +120,7 @@ def seed_checkins() -> None:
         if emp.designation in ("CEO", "IT Admin"):
             continue
         fence = fences.get(emp.branch)
-        for back in range(0, (TODAY - dt.date(TODAY.year, 1, 1)).days + 1):
+        for back in range((TODAY - dt.date(TODAY.year, 1, 1)).days + 1):
             day = TODAY - dt.timedelta(days=back)
             if day.weekday() >= 5 or str(day) in holidays or rng.random() < 0.06:
                 continue
@@ -152,7 +152,7 @@ def seed_checkins() -> None:
 
 @step("hrm: leave balances")
 def seed_balances() -> None:
-    from vita_erp.modules.hrm.services import accrual_service  # noqa: PLC0415
+    from vita_erp.modules.hrm.services import accrual_service
 
     accrual_service.recompute_leave_balances()
 
@@ -383,11 +383,14 @@ def run_all() -> None:
             REPORT["failed"].append(
                 {"step": fn.__name__, "error": f"{type(e).__name__}: {e}"}
             )
-    from .seed_more import run_more  # noqa: PLC0415
+    from .seed_more import run_more
 
     run_more()
     __import__(f"{__package__}.seed_C", fromlist=["run_c"]).run_c()  # Agent C
-    __import__(f"{__package__}.seed_g072", fromlist=["run_g072"]).run_g072()  # G072 Thầu/MOQ
+    __import__(
+        f"{__package__}.seed_g072", fromlist=["run_g072"]
+    ).run_g072()  # G072 Thầu/MOQ
 
     __import__(f"{__package__}.seed_gapJ", fromlist=["run_gapJ"]).run_gapJ()  # gap J
     __import__(f"{__package__}.seed_gapL", fromlist=["run_gapL"]).run_gapL()  # gap L
+    __import__(f"{__package__}.seed_gapM", fromlist=["run_gapM"]).run_gapM()  # gap M

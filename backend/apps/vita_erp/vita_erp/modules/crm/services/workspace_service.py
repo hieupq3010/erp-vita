@@ -73,6 +73,9 @@ def get_lead(name: str) -> dict[str, Any]:
         for k in ("name", "lead_name", "company_name", "mobile_no", "email_id", "city",
                   "source", "tax_id", "status", "lead_owner", "owner", "modified")
     }  # fmt: skip
+    data["tags"] = _s(getattr(doc, "tags", ""))
+    data["last_contact_on"] = _s(getattr(doc, "last_contact_on", ""))[:10]
+    data["escalation_level"] = _s(getattr(doc, "escalation_level", 0) or 0)
     data["score"] = _s(getattr(doc, "score", 0) or 0)
     data["band"] = ld.score_band(int(getattr(doc, "score", 0) or 0))
     data["open"] = "1" if ld.is_open(doc.status) else "0"

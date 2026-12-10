@@ -345,6 +345,15 @@ def can(module: str, action: str, record: rbac.Record | None = None) -> bool:
     ).allowed
 
 
+def can_user(user_id: str, module: str, action: str, record: rbac.Record | None = None) -> bool:
+    """Như `can` nhưng cho một user KHÁC người gọi (chia lead, giao việc): không ném, không đặt http_status."""
+    if not user_id or user_id == "Guest":
+        return False
+    return rbac.decide(
+        _current_user(user_id), _load_matrix(), _requested_modules(), module, action, record
+    ).allowed
+
+
 def action_predicate(module: str, action: str) -> Callable[[rbac.Record | None], bool]:
     """Bộ lọc không ném lỗi cho danh sách/tìm kiếm: dựng user + ma trận một lần, kiểm từng bản ghi."""
     if frappe.session.user == "Guest":

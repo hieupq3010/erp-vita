@@ -77,7 +77,6 @@ export function notConfiguredText(code: string): string | null {
 }
 
 /** Dòng tin cho chat: IN bên trái, OUT bên phải. */
-export const isOutbound = (d: 'IN' | 'OUT'): boolean => d === 'OUT'
 
 export function fmtVnd(raw: string | number): string {
   const n = Number(raw)

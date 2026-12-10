@@ -143,6 +143,8 @@ Biến môi trường mẫu nằm ở [`.env.example`](.env.example), không ch�
 
 ## Kiểm chứng
 
+Ghi chú trạng thái (2026-12-10): `verify_all --skip-mutation` local = VERDICT PARTIAL (failed=[]); mutation đầy đủ và Frappe integration chạy ở CI. Parity với hệ thống nguồn chưa đạt 100%, xem `reports/PARITY_NOVAMED_HYNOZEN_100.md`.
+
 ```powershell
 .venv\Scripts\python scripts\verify_all.py
 ```

@@ -58,7 +58,7 @@ def _like_regex(pattern: str, escape: str = "\\") -> re.Pattern[str]:
             continue
         out.append(".*" if ch == "%" else "." if ch == "_" else re.escape(ch))
         i += 1
-    return re.compile("^" + "".join(out) + "$", re.I | re.S)
+    return re.compile("^" + "".join(out) + "$", re.IGNORECASE | re.DOTALL)
 
 
 _LIKE_CACHE: dict[str, re.Pattern[str]] = {}
@@ -75,8 +75,10 @@ def _like(pattern: Any, value: Any, escape: Any = "\\") -> int | None:
     return 1 if rx.match(str(value)) else 0
 
 
-_FOR_UPDATE = re.compile(r"\s+for\s+update\b(?:\s+(?:nowait|skip\s+locked))?", re.I)
-_SHARE_MODE = re.compile(r"\s+lock\s+in\s+share\s+mode\b", re.I)
+_FOR_UPDATE = re.compile(
+    r"\s+for\s+update\b(?:\s+(?:nowait|skip\s+locked))?", re.IGNORECASE
+)
+_SHARE_MODE = re.compile(r"\s+lock\s+in\s+share\s+mode\b", re.IGNORECASE)
 _TABLE_REF = re.compile(r"`tab([^`]+)`")
 
 
@@ -713,7 +715,7 @@ class Database:
 
 
 def _alias(field: str) -> str:
-    m = re.search(r"\s+as\s+(\w+)\s*$", field, re.I)
+    m = re.search(r"\s+as\s+(\w+)\s*$", field, re.IGNORECASE)
     if m:
         return m.group(1)
     m = re.fullmatch(r"`?(\w+)`?", field)
@@ -742,7 +744,7 @@ def _std(col: str, value: Any) -> Any:
     return value
 
 
-_session_user_getter: Callable[[], str] = lambda: "Administrator"  # noqa: E731
+_session_user_getter: Callable[[], str] = lambda: "Administrator"
 
 
 def set_session_user_getter(fn: Callable[[], str]) -> None:

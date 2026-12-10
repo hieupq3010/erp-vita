@@ -575,7 +575,7 @@ def _full(
 
 
 def build_matrix() -> dict[str, list[dict[str, Any]]]:
-    from vita_erp.vita_core.registry import ALL_MODULES  # noqa: PLC0415
+    from vita_erp.vita_core.registry import ALL_MODULES
 
     allm = [m for m in ALL_MODULES if m != "mod_core"]
     every = [
@@ -681,7 +681,7 @@ def build_matrix() -> dict[str, list[dict[str, Any]]]:
             own,
         )
     )
-    from vita_erp.vita_core import default_matrix  # noqa: PLC0415
+    from vita_erp.vita_core import default_matrix
 
     m["Thủ kho"] = default_matrix.warehouse_keeper()
     m["Kế toán"] = (
@@ -731,7 +731,7 @@ def build_matrix() -> dict[str, list[dict[str, Any]]]:
 
 @step("position-role-matrix")
 def seed_matrix() -> None:
-    from vita_erp.vita_core import frappe_api  # noqa: PLC0415
+    from vita_erp.vita_core import frappe_api
 
     with as_user("Administrator"):
         for pos, grants in build_matrix().items():
@@ -740,10 +740,10 @@ def seed_matrix() -> None:
 
 @step("module-flags")
 def seed_flags() -> None:
-    from vita_erp.setup.custom_fields import ensure_custom_fields  # noqa: PLC0415
-    from vita_erp.setup.install import seed_module_configs  # noqa: PLC0415
-    from vita_erp.vita_core import frappe_api  # noqa: PLC0415
-    from vita_erp.vita_core.registry import ALL_MODULES  # noqa: PLC0415
+    from vita_erp.setup.custom_fields import ensure_custom_fields
+    from vita_erp.setup.install import seed_module_configs
+    from vita_erp.vita_core import frappe_api
+    from vita_erp.vita_core.registry import ALL_MODULES
 
     ensure_custom_fields()
     seed_module_configs()
@@ -771,7 +771,7 @@ def run() -> None:
     seed_matrix()
     seed_flags()
     seed_settings()
-    from . import seed_modules  # noqa: PLC0415
+    from . import seed_modules
 
     seed_modules.run_all()
     boot.LOCAL_DIR.joinpath("seed_report.json").write_text(

@@ -170,6 +170,8 @@ def _upsert_spend(row: AdSpendRow) -> tuple[str, bool]:
     }  # fmt: skip
     existing = frappe.db.get_value(SPEND, key, "name")
     if existing:
+        if not row.campaign_name:  # nhập lại không kèm tên: giữ tên cũ
+            values.pop("campaign_name")
         frappe.db.set_value(SPEND, existing, values)
         return str(existing), False
     doc = frappe.get_doc({"doctype": SPEND, **key, **values}).insert(ignore_permissions=True)

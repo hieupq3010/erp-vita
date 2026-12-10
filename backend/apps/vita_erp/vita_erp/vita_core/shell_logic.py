@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import base64
+import binascii
 import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
@@ -17,7 +19,12 @@ MIN_PASSWORD = 10
 ROUTE_RE = re.compile(r"^/vita/[a-z0-9][a-z0-9/_-]{0,80}$")
 APP_ID_RE = re.compile(r"^[a-z][a-z0-9_-]{0,30}$")
 MAX_NOTE = 2000
-PREF_KEYS = frozenset({"pinned_apps", "bio"})
+PREF_KEYS = frozenset({"pinned_apps", "bio", "avatar"})
+AVATAR_MAX_BYTES = 256 * 1024
+_AVATAR_MAGIC: tuple[tuple[bytes, str], ...] = (
+    (bytes([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]), "image/png"),
+    (bytes([0xFF, 0xD8, 0xFF]), "image/jpeg"),
+)
 
 
 @dataclass(frozen=True)
@@ -129,6 +136,29 @@ def clean_profile(fields: Mapping[str, object]) -> dict[str, str]:
     if "bio" in fields:
         out["bio"] = " ".join(str(fields["bio"] or "").split())[:300]
     return out
+
+
+def clean_avatar(content_b64: object) -> str:
+    """Ảnh đại diện: base64 -> data URL. Chỉ PNG/JPEG/WebP (nhận bằng byte đầu, KHÔNG tin tên/loại do client gửi), <= 256 KB."""
+    text = re.sub(r"\s+", "", str(content_b64 or ""))
+    if "," in text[:80] and text.startswith("data:"):
+        text = text.split(",", 1)[1]
+    if not text:
+        raise InvalidArgumentError("Chưa chọn ảnh")
+    if len(text) > AVATAR_MAX_BYTES * 4 // 3 + 8:
+        raise InvalidArgumentError("Ảnh quá lớn (tối đa 256 KB)")
+    try:
+        raw = base64.b64decode(text, validate=True)
+    except (binascii.Error, ValueError):
+        raise InvalidArgumentError("Ảnh không hợp lệ") from None
+    if len(raw) > AVATAR_MAX_BYTES:
+        raise InvalidArgumentError("Ảnh quá lớn (tối đa 256 KB)")
+    mime = next((m for sig, m in _AVATAR_MAGIC if raw.startswith(sig)), "")
+    if not mime and raw[:4] == b"RIFF" and raw[8:12] == b"WEBP":
+        mime = "image/webp"
+    if not mime:
+        raise InvalidArgumentError("Chỉ nhận ảnh PNG, JPEG hoặc WebP")
+    return f"data:{mime};base64,{text}"
 
 
 def clean_note(content: object) -> str:

@@ -81,6 +81,26 @@
 			"options": "Vita Leave Request",
 			"print_hide": 1,
 			"read_only": 1
+		},
+		{
+			"fieldname": "handover_to",
+			"fieldtype": "Data",
+			"label": "Handover To"
+		},
+		{
+			"fieldname": "handover_note",
+			"fieldtype": "Small Text",
+			"label": "Handover Note"
+		},
+		{
+			"fieldname": "handover_json",
+			"fieldtype": "Long Text",
+			"label": "Handover Items"
+		},
+		{
+			"fieldname": "handover_returned",
+			"fieldtype": "Check",
+			"label": "Handover Returned"
 		}
 	],
 	"permissions": [

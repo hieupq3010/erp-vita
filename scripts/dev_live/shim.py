@@ -162,7 +162,7 @@ def call(fn: Any, *args: Any, **kwargs: Any) -> Any:
 def get_hooks(
     hook: str | None = None, default: Any = None, app_name: str | None = None
 ) -> Any:
-    import vita_erp.hooks as app_hooks  # noqa: PLC0415  (import muộn: cần sys.path đã có)
+    import vita_erp.hooks as app_hooks
 
     if hook is None:
         return _dict(
@@ -345,7 +345,7 @@ class _Cache:
         with self._lock:
             raw = self._data.get(key) if self._alive(key) else None
         if raw is not None:
-            return pickle.loads(raw)  # noqa: S301  (dữ liệu do chính tiến trình ghi)
+            return pickle.loads(raw)
         if generator is not None:
             value = generator()
             self.set_value(key, value)

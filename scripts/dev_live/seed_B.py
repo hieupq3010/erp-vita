@@ -1,4 +1,3 @@
-# ruff: noqa: E501
 """Seed Agent B: Kho (việc kho, chuyến, soạn gộp, nhận hàng, bàn giao tiền), Thầu và Việc.
 
 Gọi API whitelisted thật dưới đúng người dùng (RBAC thật); idempotent (kiểm số lượng trước khi tạo).
@@ -90,7 +89,7 @@ def _mk_job(
 def seed_kho_jobs() -> None:
     if frappe.db.count("Vita Inventory Op", {"op_type": "JOB"}) > 2:
         return
-    dl = lambda d: _iso(TODAY + dt.timedelta(days=d))  # noqa: E731
+    dl = lambda d: _iso(TODAY + dt.timedelta(days=d))
     specs = [
         (
             "WMS-0001",

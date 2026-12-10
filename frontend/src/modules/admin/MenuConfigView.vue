@@ -5,7 +5,8 @@ import { describeError } from '../../core/apiError'
 import { APPS, visibleMenu } from '../../core/apps'
 import { reloadMenuConfig } from '../../core/menuConfig'
 import { session } from '../../core/session'
-import { getMenuConfig, saveMenuConfig, type MenuConfig } from '../../core/shellApi'
+import { getMenuConfig, resetMenuConfig, saveMenuConfig, type MenuConfig } from '../../core/shellApi'
+import BaseConfirmModal from '../../design-system/BaseConfirmModal.vue'
 import BasePageHeader from '../../design-system/BasePageHeader.vue'
 import { toastError, toastOk } from '../../design-system/toast'
 
@@ -24,6 +25,37 @@ const pins = ref<string[]>([])
 const busy = ref(false)
 const error = ref<string | null>(null)
 const MAX_PINS = 5
+const preview = ref(false)
+const confirmReset = ref<'one' | 'all' | null>(null)
+// Xem trước: đúng những gì người ở vị trí này sẽ thấy sau khi lưu (mục hiện, theo thứ tự, nhóm theo ứng dụng).
+const previewGroups = computed(() => {
+  const out: { app: string; items: Row[] }[] = []
+  for (const r of rows.value) {
+    if (r.hidden) continue
+    const g = out.find((x) => x.app === r.app)
+    if (g) g.items.push(r)
+    else out.push({ app: r.app, items: [r] })
+  }
+  return out
+})
+const pinRows = computed(() => pins.value.map((p) => rows.value.find((r) => r.route === p)).filter((r): r is Row => r !== undefined))
+
+async function doReset(): Promise<void> {
+  const mode = confirmReset.value
+  confirmReset.value = null
+  if (mode === null) return
+  busy.value = true
+  try {
+    const res = await resetMenuConfig(mode === 'one' ? position.value : '')
+    toastOk(mode === 'one' ? `Đã đặt lại menu của ${position.value} về mặc định` : `Đã đặt lại ${res.reset} cấu hình menu về mặc định`)
+    await pick(position.value)
+    await reloadMenuConfig()
+  } catch (e) {
+    toastError(describeError(e, 'Không đặt lại được menu.'))
+  } finally {
+    busy.value = false
+  }
+}
 
 // Danh mục mục menu của người quản trị (đã lọc quyền của họ): server chỉ nhận route /vita/..., FE chỉ áp lên mục sẵn có.
 const catalog = computed(() => {
@@ -97,8 +129,20 @@ onMounted(async () => {
       <label class="hint" for="mc-pos">Vị trí</label>
       <select id="mc-pos" :value="position" @change="pick(($event.target as HTMLSelectElement).value)"><option v-for="p in positions" :key="p" :value="p">{{ p }}</option></select>
       <span class="bfilter-spacer" />
+      <button type="button" class="bbtn" data-testid="menu-preview-toggle" :aria-pressed="preview" :disabled="position === ''" @click="preview = !preview">{{ preview ? 'Ẩn xem trước' : 'Xem trước' }}</button>
+      <button type="button" class="bbtn" data-testid="menu-reset-one" :disabled="busy || position === ''" @click="confirmReset = 'one'">Đặt lại vị trí này</button>
+      <button type="button" class="bbtn danger" data-testid="menu-reset-all" :disabled="busy" @click="confirmReset = 'all'">Đặt lại tất cả</button>
       <button type="button" class="bbtn primary" :disabled="busy || position === ''" @click="save">Lưu menu</button>
     </div>
+    <section v-if="preview" class="mc-preview" data-testid="menu-preview" aria-label="Xem trước menu">
+      <p class="hint">Chưa lưu: đây là menu của “{{ position }}” nếu bạn bấm Lưu menu.</p>
+      <div v-for="g in previewGroups" :key="g.app" class="mc-group">
+        <strong>{{ g.app }}</strong>
+        <ul><li v-for="r in g.items" :key="r.route">{{ r.label }}</li></ul>
+      </div>
+      <p v-if="previewGroups.length === 0" class="bnote">Mọi mục đang bị ẩn.</p>
+      <p class="hint">Thanh dưới trên điện thoại: {{ pinRows.length > 0 ? pinRows.map((r) => r.label).join(', ') : 'chưa ghim mục nào' }}.</p>
+    </section>
     <div class="btable-wrap">
       <table class="btable">
         <thead><tr><th scope="col">Hiện</th><th scope="col">Mục menu</th><th scope="col">Ứng dụng</th><th scope="col">Ghim di động</th><th scope="col">Thứ tự</th></tr></thead>
@@ -116,5 +160,11 @@ onMounted(async () => {
         </tbody>
       </table>
     </div>
+    <BaseConfirmModal :open="confirmReset !== null" title="Đặt lại menu" :message="confirmReset === 'all' ? 'Mọi vị trí sẽ quay về menu mặc định (hiện toàn bộ mục theo quyền). Không ảnh hưởng quyền truy cập.' : `Menu của ${position} sẽ quay về mặc định. Không ảnh hưởng quyền truy cập.`" confirm-label="Đặt lại" danger @confirm="doReset" @cancel="confirmReset = null" />
   </div>
 </template>
+
+<style scoped>
+.mc-preview { display: grid; gap: var(--space-8); padding: var(--space-16); margin-bottom: var(--space-16); border: 1px solid var(--color-border-default); border-radius: var(--radius-card, 8px); background: var(--color-surface-page-gray); }
+.mc-group ul { margin: var(--space-4) 0 0; padding-left: var(--space-16); columns: 2 220px; }
+</style>

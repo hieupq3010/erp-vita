@@ -7,7 +7,6 @@ import type {
   ChannelStatus,
   ContactPatch,
   ConvStatus,
-  Conversation,
   ConversationDetail,
   FbComment,
   FbPostRow,
@@ -18,8 +17,6 @@ import type {
 const M = 'mod_omnichannel'
 const p = (fn: string): string => methodPath(M, fn)
 
-export const fetchConversations = (status?: ConvStatus): Promise<Conversation[]> =>
-  callMethod<Conversation[]>(p('list_conversations'), status ? { status } : {})
 
 export const assignConversation = (conv: string, user: string): Promise<{ name: string; assigned_to: string }> =>
   callMethod(p('assign'), { conv, user })

@@ -6,6 +6,7 @@ import { formatVnd } from '../../core/money'
 import BaseDataTable from '../../design-system/BaseDataTable.vue'
 import BasePageHeader from '../../design-system/BasePageHeader.vue'
 import BaseStatusPill from '../../design-system/BaseStatusPill.vue'
+import CustomerOpsPanel from './CustomerOpsPanel.vue'
 import { customerTabs } from './wapi'
 import type { ContactRow, CustomerTabs, DealRow, TenderRow } from './wtypes'
 
@@ -55,6 +56,7 @@ onMounted(async () => {
         </BaseDataTable>
         <BaseDataTable v-else :columns="[{ key: 'first_name', label: 'Người liên hệ' }, { key: 'phone', label: 'Điện thoại' }, { key: 'email', label: 'Email' }]" :rows="data.contacts" :row-key="(r: ContactRow) => r.name" empty-title="Chưa có liên hệ" />
       </div>
+      <CustomerOpsPanel :customer="name" />
     </template>
   </div>
 </template>

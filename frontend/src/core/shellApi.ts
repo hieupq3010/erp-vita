@@ -23,8 +23,24 @@ export interface HomeBlock {
   module: string
   count: number
   alert?: number
+  icon?: string
+  amount?: string
   route: string
   items: { label: string; sub: string; route: string }[]
+}
+
+export interface HomeAction {
+  id: string
+  label: string
+  route: string
+  icon: string
+}
+
+interface HomeData {
+  blocks: HomeBlock[]
+  actions: HomeAction[]
+  personas: string[]
+  generated: string
 }
 
 export interface MenuConfig {
@@ -41,6 +57,7 @@ export interface AccountProfile {
   bio: string
   designation: string
   department: string
+  avatar: string
 }
 
 export interface SeenState {
@@ -49,7 +66,7 @@ export interface SeenState {
 }
 
 export const globalSearch = (q: string): Promise<SearchResult> => callRead<SearchResult>(`${S}global_search`, { q })
-export const homeBlocks = (): Promise<{ blocks: HomeBlock[] }> => callRead<{ blocks: HomeBlock[] }>(`${S}home_blocks`)
+export const homeBlocks = (): Promise<HomeData> => callRead<HomeData>(`${S}home_blocks`)
 export const getPins = (): Promise<{ pinned: string[] }> => callRead<{ pinned: string[] }>(`${S}get_pins`)
 export const setPins = (pinned: string[]): Promise<{ pinned: string[] }> => callMethod(`${S}set_pins`, { pinned })
 export const myMenuConfig = (): Promise<MenuConfig> => callRead<MenuConfig>(`${S}my_menu_config`)
@@ -60,6 +77,9 @@ export const accountProfile = (): Promise<AccountProfile> => callRead<AccountPro
 export const updateProfile = (fields: { mobile_no: string; bio: string }): Promise<AccountProfile> => callMethod(`${S}update_profile`, { fields })
 export const changePassword = (oldPassword: string, newPassword: string): Promise<{ changed: boolean }> =>
   callMethod(`${S}change_password`, { old_password: oldPassword, new_password: newPassword })
+export const uploadAvatar = (content: string): Promise<AccountProfile> => callMethod(`${S}upload_avatar`, { content })
+export const removeAvatar = (): Promise<AccountProfile> => callMethod(`${S}remove_avatar`)
+export const resetMenuConfig = (position = ''): Promise<{ position: string; reset: number }> => callMethod(`${S}reset_menu_config`, { position })
 export const logoutOtherDevices = (): Promise<{ done: boolean }> => callMethod(`${S}logout_other_devices`)
 export const markSeen = (refDoctype: string, refName: string): Promise<{ seen: boolean }> => callMethod(`${S}mark_seen`, { ref_doctype: refDoctype, ref_name: refName })
 export const seenState = (refDoctype: string, refName: string): Promise<SeenState> => callRead<SeenState>(`${S}seen_state`, { ref_doctype: refDoctype, ref_name: refName })

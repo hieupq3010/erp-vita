@@ -35,7 +35,38 @@ export interface DealDetail {
   tenders: TenderRow[]
 }
 
-export interface Funnel {
+interface FunnelSale {
+  sales_person: string
+  target: string | null
+  signed: string
+  weighted: string
+  coverage: string | null
+  open_deals: number
+  stalled: number
+}
+interface FunnelStage {
+  stage: string
+  advanced: number
+  lost: number
+  pending: number
+  rate: string | null
+}
+interface StalledDeal {
+  name: string
+  title: string
+  stage: string
+  sales_person: string
+  amount: string
+  days: number
+}
+export interface FunnelAdvanced {
+  quarter: { year: number; q: number; target: string | null; source: string }
+  sales: FunnelSale[]
+  conversion: { pipeline: string; stages: FunnelStage[] }[]
+  win_rate: { won: number; lost: number; rate: string | null }
+  stalled: { days: number; count: number; items: StalledDeal[] }
+}
+export interface Funnel extends Partial<FunnelAdvanced> {
   by_pipeline: Record<string, string>
   by_sales: Record<string, string>
 }

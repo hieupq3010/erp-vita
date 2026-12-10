@@ -421,3 +421,77 @@ def test_validate_and_due():
     assert not sub.is_due(sub.PAUSED, TODAY, None, TODAY)
     assert not sub.is_due(sub.ACTIVE, date(2026, 12, 11), None, TODAY)
     assert not sub.is_due(sub.ACTIVE, TODAY, date(2026, 12, 9), TODAY)
+
+
+# ------------------------------------------------------------ catalog (trình soạn KM, giá niêm yết)
+from vita_erp.modules.retail.domain import catalog as cg  # noqa: E402
+
+
+def test_promotion_phase():
+    t = date(2026, 12, 10)
+    assert cg.phase(False, None, None, t) == cg.OFF
+    assert cg.phase(True, date(2026, 12, 11), None, t) == cg.UPCOMING
+    assert cg.phase(True, None, date(2026, 12, 9), t) == cg.EXPIRED
+    assert cg.phase(True, date(2026, 12, 10), date(2026, 12, 10), t) == cg.RUNNING
+
+
+def test_validate_promotion_ok_and_normalised():
+    out = cg.validate_promotion(
+        {
+            "title": " Tết ",
+            "percent": "7.5",
+            "tiers": [{"name": "Bạc", "min_bags": 50}, {"name": "Vàng", "min_bags": "120"}],
+        }
+    )
+    assert (
+        out["title"] == "Tết" and out["percent"] == "7.5" and out["stacking_mode"] == "COMPOUNDING"
+    )
+    assert '"min_bags": "50"' in out["accumulation_tiers_json"]
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {"title": "x", "percent": 5},
+        {"title": "Ok", "percent": 101},
+        {"title": "Ok", "percent": -1},
+        {"title": "Ok", "percent": "abc"},
+        {"title": "Ok", "percent": 5, "stacking_mode": "NOPE"},
+        {"title": "Ok", "percent": 5, "max_discount_cap": 150},
+        {"title": "Ok", "percent": 5, "valid_from": "2026-12-10", "valid_to": "2026-12-01"},
+        {
+            "title": "Ok",
+            "percent": 5,
+            "tiers": [{"name": "A", "min_bags": 5}, {"name": "B", "min_bags": 5}],
+        },
+        {"title": "Ok", "percent": 5, "tiers": [{"name": "", "min_bags": 5}]},
+        {"title": "Ok", "percent": 5, "tiers": [{"name": "A", "min_bags": i} for i in range(13)]},
+    ],
+)
+def test_validate_promotion_rejects(bad):
+    with pytest.raises(cg.CatalogError):
+        cg.validate_promotion(bad)
+
+
+def test_tiers_roundtrip_with_items():
+    items, tiers = cg.validate_tiers(
+        {"items": ["A", "B"], "tiers": [{"name": "Bạc", "min_bags": 10}]}
+    )
+    assert items == ["A", "B"]
+    assert cg.validate_tiers(cg.tiers_json(items, tiers)) == (items, tiers)
+    assert cg.tiers_json(None, []) == ""
+
+
+@settings(max_examples=100)
+@given(st.lists(st.integers(0, 10_000), min_size=0, max_size=12, unique=True))
+def test_tiers_strictly_increasing_accepted(mins):
+    mins.sort()
+    items, tiers = cg.validate_tiers([{"name": f"T{m}", "min_bags": m} for m in mins])
+    assert [int(t["min_bags"]) for t in tiers] == mins and items is None
+
+
+def test_validate_price():
+    assert cg.validate_price("390000") == D(390000)
+    for bad in ("0", "-5", "12.5", "x"):
+        with pytest.raises(cg.CatalogError):
+            cg.validate_price(bad)

@@ -21,6 +21,7 @@ from vita_erp.vita_core.frappe_api import apply_data_scope
 MODULE = "mod_crm"
 CUSTOMER = "Customer"
 CONVERSION = "Vita CRM Conversion"
+OWNERSHIP = "Vita Customer Ownership"
 SCAN_MAX = 5000
 
 
@@ -39,6 +40,19 @@ def visible_customer_names(rows: Iterable[dict[str, Any]]) -> set[str]:
             limit_page_length=SCAN_MAX,
         )
         seen |= {str(c["customer"]) for c in apply_data_scope(MODULE, "read", conv)}
+    rest = [n for n in rest if n not in seen]
+    if rest:  # khách đang được GIAO cho mình (sở hữu còn hạn) thì mình phải mở được
+        mine = frappe.get_all(
+            OWNERSHIP,
+            filters={
+                "customer": ["in", rest],
+                "status": "ACTIVE",
+                "owner_user": frappe.session.user,
+            },
+            fields=["customer"],
+            limit_page_length=SCAN_MAX,
+        )
+        seen |= {str(m["customer"]) for m in mine}
     return seen
 
 

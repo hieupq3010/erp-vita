@@ -136,6 +136,7 @@ import {
   RemoveFormatting,
   Underline,
   type LucideIcon,
+  Wrench,
 } from 'lucide-vue-next'
 
 /** Nét và các cỡ chuẩn; mọi icon dùng đúng bộ này. */
@@ -224,6 +225,7 @@ export const ICON_MAP = {
   inbound: ArrowDownToLine,
   outbound: ArrowUpFromLine,
   tasks: ListChecks,
+  tools: Wrench,
   hourglass: Hourglass,
   trend: TrendingUp,
   scale: Scale,

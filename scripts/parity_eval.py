@@ -43,7 +43,7 @@ def _run(
     import os
 
     t = time.time()
-    p = subprocess.run(  # noqa: S603
+    p = subprocess.run(
         cmd, cwd=cwd, capture_output=True, text=True, errors="replace", check=False,
         env={**os.environ, **(env or {})},
     )  # fmt: skip
