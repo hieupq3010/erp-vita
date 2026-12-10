@@ -60,6 +60,22 @@
    "read_only": 1
   },
   {
+   "fieldname": "posting_date",
+   "fieldtype": "Date",
+   "label": "Posting Date"
+  },
+  {
+   "fieldname": "description",
+   "fieldtype": "Small Text",
+   "label": "Description"
+  },
+  {
+   "fieldname": "import_batch",
+   "fieldtype": "Data",
+   "label": "Import Batch",
+   "read_only": 1
+  },
+  {
    "fieldname": "department",
    "fieldtype": "Link",
    "label": "Phòng ban",
@@ -70,6 +86,17 @@
    "fieldtype": "Link",
    "label": "Chi nhánh",
    "options": "Branch"
+  },
+  {
+   "fieldname": "residual_status",
+   "fieldtype": "Select",
+   "label": "Xử lý phần dư",
+   "options": "\nDEPOSIT\nSUSPENSE\nREFUNDED\nOTHER_INCOME"
+  },
+  {
+   "fieldname": "residual_note",
+   "fieldtype": "Small Text",
+   "label": "Ghi chú phần dư"
   }
  ],
  "autoname": "field:idempotency_key",

@@ -9,7 +9,7 @@ from typing import Any
 from urllib.parse import urlsplit
 
 
-class _dict(dict):  # noqa: N801  (tên giữ như frappe._dict)
+class _dict(dict):
     """dict truy cập bằng thuộc tính; khoá thiếu trả None (giống frappe._dict)."""
 
     def __getattr__(self, key: str) -> Any:
@@ -71,8 +71,7 @@ def get_datetime(value: Any = None) -> dt.datetime:
     if isinstance(value, dt.date):
         return dt.datetime(value.year, value.month, value.day)
     text = str(value).strip().replace("T", " ")
-    if text.endswith("Z"):
-        text = text[:-1]
+    text = text.removesuffix("Z")
     if len(text) <= 10:
         return dt.datetime.fromisoformat(text)
     return dt.datetime.fromisoformat(text)
@@ -125,7 +124,9 @@ def get_last_day(value: Any = None) -> dt.date:
 
 
 def sql_datetime(value: dt.datetime) -> str:
-    return value.strftime("%Y-%m-%d %H:%M:%S") + (f".{value.microsecond:06d}" if value.microsecond else "")
+    return value.strftime("%Y-%m-%d %H:%M:%S") + (
+        f".{value.microsecond:06d}" if value.microsecond else ""
+    )
 
 
 def json_default(value: Any) -> Any:

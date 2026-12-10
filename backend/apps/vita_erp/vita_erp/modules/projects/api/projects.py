@@ -1,4 +1,3 @@
-# ruff: noqa: E501
 """Endpoint mod_projects: guard module -> dịch vụ (dịch vụ tự kiểm quyền)."""
 
 from __future__ import annotations

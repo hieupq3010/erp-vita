@@ -26,6 +26,7 @@ export const M = {
   HRM: 'vita_erp.modules.hrm.api.hrm.',
   TND: 'vita_erp.modules.tender_moq.api.tender_moq.',
   TOWER: 'vita_erp.modules.tender_moq.api.tower.',
+  HUB: 'vita_erp.modules.tender_moq.api.hub.',
 }
 
 type CallResult = { ok: true; value: Record<string, unknown> } | { ok: false; code: string; message: string }

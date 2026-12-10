@@ -7,11 +7,13 @@ import type {
   ChatMessage,
   Conflict,
   CreateEventResult,
+  EventDetail,
   EventReminder,
   FinalizeResult,
   MeetingDetail,
   MeetingRole,
   MeetingSummary,
+  RsvpAnswer,
   ThreadItem,
 } from './types'
 
@@ -111,3 +113,14 @@ export function createEvent(
   })
 }
 
+
+/** Id lần lặp có dạng `MÃ#ngày`: chỉ lấy mã sự kiện gốc. */
+const baseId = (id: string): string => id.split('#')[0] ?? id
+
+export function getEvent(id: string): Promise<EventDetail> {
+  return callMethod<EventDetail>(p('get_event'), { name: baseId(id) })
+}
+
+export function rsvp(id: string, answer: RsvpAnswer): Promise<{ name: string; answer: RsvpAnswer }> {
+  return callMethod(p('rsvp'), { name: baseId(id), answer })
+}

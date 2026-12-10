@@ -9,6 +9,7 @@ from typing import Any
 import frappe  # type: ignore[import-not-found]
 
 from vita_erp.vita_core.attribution import clean_reserved_for
+from vita_erp.vita_core.db_retry import retry_on_lock_conflict
 from vita_erp.vita_core.errors import ReservationConflictError
 from vita_erp.vita_core.fefo import Lot, Reservation, reserve_fefo
 from vita_erp.vita_core.invariants import assert_invariant
@@ -48,7 +49,7 @@ def _load(item: str, warehouse: str, *, lock: bool = True) -> tuple[list[Lot], l
             where b.item = %s and mv.warehouse = %s and b.disabled = 0
               and (b.expiry_date is null or b.expiry_date >= %s)
             group by b.name, b.expiry_date
-            order by b.name""",  # noqa: S608  # hằng số SQL nội bộ, giá trị truyền qua tham số
+            order by b.name""",  # hằng số SQL nội bộ, giá trị truyền qua tham số
         (*batch_movements_params(item), item, warehouse, date.today().isoformat()),
         as_dict=True,
     )
@@ -91,6 +92,7 @@ def simulate(item: str, warehouse: str, qty: Decimal) -> Reservation:
     return reserve_fefo(_lots(item, warehouse, lock=False), qty)
 
 
+@retry_on_lock_conflict
 def reserve(item: str, warehouse: str, qty: Decimal, reserved_for: str) -> Reservation:
     """Giữ chỗ FEFO cho một chứng từ. Idempotent theo (reserved_for, item, warehouse): đã có dòng
     RESERVED cho bộ ba này thì KHÔNG giữ thêm (bấm đúp/gọi lại không giữ đôi); trả đúng phần đã giữ

@@ -42,6 +42,28 @@
    "label": "Detail Json"
   },
   {
+   "fieldname": "channel",
+   "fieldtype": "Select",
+   "label": "Channel",
+   "options": "PROVIDER\nTAX_AUTHORITY",
+   "default": "PROVIDER"
+  },
+  {
+   "fieldname": "tax_status",
+   "fieldtype": "Data",
+   "label": "Tax Status"
+  },
+  {
+   "fieldname": "tax_ref",
+   "fieldtype": "Data",
+   "label": "Tax Ref"
+  },
+  {
+   "fieldname": "message",
+   "fieldtype": "Small Text",
+   "label": "Message"
+  },
+  {
    "fieldname": "department",
    "fieldtype": "Link",
    "label": "Phòng ban",

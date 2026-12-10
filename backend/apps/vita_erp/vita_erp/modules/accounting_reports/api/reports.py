@@ -16,14 +16,16 @@ M = "mod_accounting_reports"
 @frappe.whitelist()
 @module_guard(M)
 @map_errors
-def run_report(name: str, company: str, start: str, end: str) -> dict[str, Any]:
-    return svc.run(name, company, start, end)
+def run_report(
+    name: str, company: str, start: str, end: str, group: str = "item"
+) -> dict[str, Any]:
+    return svc.run(name, company, start, end, group)
 
 
 @frappe.whitelist()
 @module_guard(M)
 @map_errors
 def export_report(
-    name: str, company: str, start: str, end: str, fmt: str = "csv"
+    name: str, company: str, start: str, end: str, fmt: str = "csv", group: str = "item"
 ) -> dict[str, Any]:
-    return svc.export(name, company, start, end, fmt)
+    return svc.export(name, company, start, end, fmt, group)

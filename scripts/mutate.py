@@ -30,6 +30,13 @@ TARGETS = [
     "vita_erp/modules/tender_moq/domain/forecast_minmax.py",
     "vita_erp/modules/tender_moq/domain/lead_time_sla.py",
     "vita_erp/modules/tender_moq/domain/moq_copurchase.py",
+    # G072: lưới phân bổ, hàng đợi nhu cầu, gợi ý Min/Max, tháp điều khiển, gom MOQ, parser AI.
+    "vita_erp/modules/tender_moq/domain/allocation.py",
+    "vita_erp/modules/tender_moq/domain/demand.py",
+    "vita_erp/modules/tender_moq/domain/minmax_suggest.py",
+    "vita_erp/modules/tender_moq/domain/control.py",
+    "vita_erp/modules/tender_moq/domain/pooling.py",
+    "vita_erp/modules/tender_moq/domain/ai_parse.py",
     "vita_erp/modules/retail/domain/commission.py",
     "vita_erp/modules/accounting/domain/invoicing.py",
     "vita_erp/modules/approvals/domain/delegation.py",
@@ -48,11 +55,23 @@ TARGETS = [
     "vita_erp/vita_core/locking.py",
     "vita_erp/vita_core/audit.py",
     "vita_erp/vita_core/observability.py",
+    # Wave 2 bảo mật: hạn mức webhook guest, kiểm origin/token, xác minh Zalo trước khi cấp token.
+    "vita_erp/modules/omnichannel/domain/ratelimit.py",
+    "vita_erp/modules/omnichannel/domain/guard.py",
+    "vita_erp/modules/portal_miniapp/domain/zalo_auth.py",
+    # Wave 4.2: tích hợp ngoài (chính sách, Zalo OA, Meta Graph, Zalo Open API, PayOS, Vietinvoice).
+    "vita_erp/vita_core/integration_policy.py",
+    "vita_erp/modules/omnichannel/domain/zalo_oa.py",
+    "vita_erp/modules/omnichannel/domain/meta_graph.py",
+    "vita_erp/modules/portal_miniapp/domain/zalo_openapi.py",
+    "vita_erp/modules/treasury/domain/payos_api.py",
+    "vita_erp/modules/einvoice/domain/vietinvoice.py",
 ]
 TESTS = [
     "tests/unit/test_core_domain.py",
     "tests/unit/test_review_fixes.py",
     "tests/unit/test_tender_moq.py",
+    "tests/unit/test_tender_hub_domain.py",
     "tests/unit/test_retail_hrm.py",
     "tests/unit/test_accounting_ports.py",
     "tests/unit/test_decisions_2026_12.py",
@@ -63,6 +82,8 @@ TESTS = [
     "tests/unit/test_mutation_approvals.py",
     "tests/unit/test_mutation_vita_core.py",
     "tests/unit/test_mutation_misc.py",
+    "tests/unit/test_wave2_security.py",
+    "tests/unit/test_integrations_domain.py",
     "tests/property",
 ]
 # Tệp thuần mới: chỉ đưa vào khi CẢ tệp đích lẫn tệp test của nó đã tồn tại (không có test thì 100% mutant sống,
@@ -148,7 +169,9 @@ def mutate(tree: ast.AST, idx: int) -> tuple[str, int]:
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--threshold", type=float, default=80.0)
-    ap.add_argument("--limit", type=int, default=0, help="giới hạn mutant mỗi file (0 = hết)")
+    ap.add_argument(
+        "--limit", type=int, default=0, help="giới hạn mutant mỗi file (0 = hết)"
+    )
     ap.add_argument(
         "--only",
         default="",
@@ -167,7 +190,7 @@ def main() -> int:
     # ini riêng: pythonpath trỏ vào bản sao đã đột biến, KHÔNG dùng pyproject (sẽ che bản đột biến)
     ini = "[pytest]" + chr(10) + f"pythonpath = {(tmp / 'apps').as_posix()}" + chr(10)
     (tmp / "pytest.ini").write_text(ini, encoding="utf-8")
-    base = subprocess.run(  # noqa: S603  kiểm soát: bản gốc PHẢI xanh, nếu không điểm số vô nghĩa
+    base = subprocess.run(
         [sys.executable, "-m", "pytest", "-x", "-q", "-p", "no:cacheprovider",
          "-c", str(tmp / "pytest.ini"), "--rootdir", str(BACKEND), *tests],
         cwd=BACKEND, capture_output=True, text=True, timeout=300,
@@ -189,7 +212,7 @@ def main() -> int:
             for i in sites:
                 src, line = mutate(tree, i)
                 path.write_text(src, encoding="utf-8")
-                r = subprocess.run(  # noqa: S603
+                r = subprocess.run(
                     [sys.executable, "-m", "pytest", "-x", "-q", "-p", "no:cacheprovider",
                      "-c", str(tmp / "pytest.ini"), "--rootdir", str(BACKEND), *tests],
                     cwd=BACKEND, capture_output=True, text=True, timeout=300,
@@ -217,7 +240,9 @@ def main() -> int:
         "survivors": survivors,
         "files": report,
     }
-    if not args.only and not args.tests:  # chạy một phần không được ghi đè báo cáo đầy đủ
+    if (
+        not args.only and not args.tests
+    ):  # chạy một phần không được ghi đè báo cáo đầy đủ
         (ROOT / "reports").mkdir(exist_ok=True)
         (ROOT / "reports" / "mutation.json").write_text(json.dumps(out, indent=2))
     print(f"mutation score {score:.1f}% ({kil}/{tot}); threshold {args.threshold}%")

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
-const props = withDefaults(defineProps<{ name: string; size?: number }>(), { size: 32 })
+const props = withDefaults(defineProps<{ name: string; size?: number; src?: string | undefined }>(), { size: 32, src: '' })
 
 // Màu lấy từ bảng theme của token (không hard-code); chọn ổn định theo tên.
 const THEME_VARS = ['--theme-1-primary', '--theme-3-primary', '--theme-4-primary', '--theme-6-primary', '--theme-7-primary', '--theme-8-primary']
@@ -20,5 +20,6 @@ const bg = computed(() => {
 </script>
 
 <template>
-  <span class="bavatar" :style="{ '--av': `${size}px`, '--av-bg': bg }" role="img" :aria-label="name">{{ initials }}</span>
+  <span class="bavatar" :style="{ '--av': `${size}px`, '--av-bg': bg }" role="img" :aria-label="name"><img v-if="src" class="bavatar-img" :src="src" alt="" />
+    <template v-else>{{ initials }}</template></span>
 </template>

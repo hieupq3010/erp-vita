@@ -1,0 +1,66 @@
+{
+	"doctype": "DocType",
+	"name": "Vita Partner Otp",
+	"module": "Vita Core",
+	"modified": "2026-12-09 00:00:00.000000",
+	"autoname": "hash",
+	"engine": "InnoDB",
+	"track_changes": 1,
+	"issingle": 0,
+	"is_submittable": 0,
+	"fields": [
+		{
+			"fieldname": "mobile",
+			"fieldtype": "Data",
+			"label": "Mobile",
+			"reqd": 1
+		},
+		{
+			"fieldname": "purpose",
+			"fieldtype": "Data",
+			"label": "Purpose",
+			"default": "register"
+		},
+		{
+			"fieldname": "code_hash",
+			"fieldtype": "Data",
+			"label": "Code Hash"
+		},
+		{
+			"fieldname": "expires_epoch",
+			"fieldtype": "Int",
+			"label": "Expires Epoch"
+		},
+		{
+			"fieldname": "attempts",
+			"fieldtype": "Int",
+			"label": "Attempts"
+		},
+		{
+			"fieldname": "used",
+			"fieldtype": "Check",
+			"label": "Used"
+		},
+		{
+			"fieldname": "department",
+			"fieldtype": "Link",
+			"label": "Phòng ban",
+			"options": "Department"
+		},
+		{
+			"fieldname": "branch",
+			"fieldtype": "Link",
+			"label": "Chi nhánh",
+			"options": "Branch"
+		}
+	],
+	"permissions": [
+		{
+			"role": "System Manager",
+			"read": 1,
+			"write": 1,
+			"create": 1,
+			"delete": 1
+		}
+	]
+}

@@ -1,4 +1,3 @@
-# ruff: noqa: E501
 """Endpoint bàn giao tiền thủ kho: guard module -> map_errors -> service (service tự `check` quyền)."""
 
 from __future__ import annotations

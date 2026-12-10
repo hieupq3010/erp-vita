@@ -1,4 +1,4 @@
-import type { IconName } from './icons'
+import type { IconName } from './iconRegistry'
 
 export interface ShellApp {
   readonly id: string

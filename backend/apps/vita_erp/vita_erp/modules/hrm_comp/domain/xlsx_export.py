@@ -1,4 +1,3 @@
-# ruff: noqa: E501
 """Ghi bảng công ra XLSX bằng OOXML thuần (zipfile): khổ ngang, cột cuối tuần xám, dòng Cộng, khung ký."""
 
 from __future__ import annotations

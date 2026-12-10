@@ -109,6 +109,9 @@ export interface PolicyVersion {
   status: PolicyStatus
   content_hash: string
   intact: boolean
+  body_html: string
+  published_at: string | null
+  effective_from: string | null
 }
 
 export interface PendingPolicy {
@@ -125,4 +128,69 @@ export interface UnreadReport {
   percent_read: number
   unread: string[]
   by_position: Record<string, number>
+  people: { employee: string; name: string; position: string }[]
+}
+
+export interface PolicyOverview {
+  policy_code: string
+  title: string
+  current_version: number | null
+  latest_version: number
+  latest_status: PolicyStatus
+  draft_version: number | null
+  required_positions: string[]
+  published_at: string | null
+  required: number | null
+  read: number | null
+  percent_read: number | null
+}
+
+export interface PolicyVersionRow {
+  version: number
+  status: PolicyStatus
+  title: string
+  required_positions: string[]
+  published_at: string | null
+  effective_from: string | null
+  content_hash: string
+  required: number | null
+  read: number | null
+  percent_read: number | null
+}
+
+export interface MyPolicy {
+  policy_code: string
+  version: number
+  title: string
+  published_at: string | null
+  effective_from: string | null
+  acked: boolean
+  acked_at: string | null
+}
+
+export interface RuleVersion {
+  rule_key: string
+  code: string
+  kind: string
+  effective_from: string
+  metric: string
+  positions: string[]
+  manual: boolean
+  definition: Record<string, unknown>
+  metrics: string[]
+  in_effect: boolean
+}
+
+export interface SimulateEmployeeResult {
+  period: string
+  position: string
+  base_salary: string
+  gross: string
+  pit: string
+  net: string
+  held: string
+  lines: IncomeLine[]
+  trace: { code: string; gates_ok: boolean; failed_gates: string[]; multiplier: string; disposition: string }[]
+  metrics_used: string[]
+  draft_applied: boolean
 }

@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { ICONS, type IconName } from './icons'
+import { ICON_MAP, ICON_STROKE, type IconName, type IconSize } from './iconRegistry'
 
-const props = defineProps<{ name: IconName }>()
-const d = computed(() => ICONS[props.name])
+const props = defineProps<{ name: IconName; size?: IconSize }>()
+const icon = computed(() => ICON_MAP[props.name])
+const px = computed<number>(() => props.size ?? 18)
 </script>
 
 <template>
-  <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path :d="d" fill-rule="evenodd" /></svg>
+  <component :is="icon" class="vicon" :size="px" :stroke-width="ICON_STROKE" aria-hidden="true" focusable="false" />
 </template>

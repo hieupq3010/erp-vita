@@ -1,6 +1,5 @@
 """Phân hệ Việc cá nhân: Việc của tôi (theo vai), chi tiết + hành động, bình luận, đính kèm, lặp lại, bản tin."""
 
-# ruff: noqa: E501
 from __future__ import annotations
 
 import base64
@@ -283,6 +282,7 @@ def set_people(
 def add_comment(name: str, text: str) -> dict[str, Any]:
     doc = ps._get(ITEM, name)
     check(MODULE, "read", _record(doc))
+    check(MODULE, "comment", _record(doc))  # ghi bình luận là ghi DB: không đủ với quyền `read`
     if ps._role(doc, frappe.session.user) is wf.Role.OTHER and frappe.session.user != doc.owner:
         raise PermissionDeniedError("Bạn không thuộc việc này.")
     c = frappe.get_doc(
@@ -311,7 +311,7 @@ def _own_comment(cid: str) -> Any:
 
 
 def edit_comment(comment: str, text: str) -> dict[str, Any]:
-    check(MODULE, "read")
+    check(MODULE, "comment")
     c = _own_comment(comment)
     c.content = tk.clean_comment(text)
     c.save(ignore_permissions=True)
@@ -319,7 +319,7 @@ def edit_comment(comment: str, text: str) -> dict[str, Any]:
 
 
 def delete_comment(comment: str) -> dict[str, Any]:
-    check(MODULE, "read")
+    check(MODULE, "comment")
     _own_comment(comment)
     frappe.delete_doc("Comment", comment, ignore_permissions=True, force=True)
     return {"name": comment}

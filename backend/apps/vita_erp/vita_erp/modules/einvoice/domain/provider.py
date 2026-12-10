@@ -1,4 +1,3 @@
-# ruff: noqa: E501
 """Provider Adapter HĐĐT: Protocol + MockProvider (CI) + DryRunProvider + khung Vietinvoice.
 
 Không gọi mạng thật trong repo này: Vietinvoice nhận `transport` được tiêm vào; mặc định chặn mạng.
@@ -14,6 +13,9 @@ from dataclasses import dataclass, field
 from typing import Any, Protocol
 
 from vita_erp.vita_core.errors import VitaError
+
+from .document import Document
+from .render import RenderContext, render_pdf, render_xml
 
 
 class ProviderError(VitaError):
@@ -107,6 +109,23 @@ class DryRunProvider(MockProvider):
         return ProviderResult(
             r.invoice_id.replace("mock-", "dry-"), r.series, r.number, r.lookup_code
         )
+
+    def lookup(self, invoice_id: str) -> ProviderResult:
+        self._maybe_fail("lookup")
+        return ProviderResult(invoice_id, self.series, invoice_id.removeprefix("dry-"), "")
+
+    def sync_sequence(self, highest_issued: int) -> None:
+        """Số hóa đơn tiếp theo = số lớn nhất đã cấp (đọc từ DB) + 1: tiến trình khởi động lại không cấp trùng."""
+        if highest_issued > self._seq:
+            self._seq = highest_issued
+
+    def represent(self, doc: Document, ctx: RenderContext, fmt: str) -> bytes:
+        """Bản thể hiện PDF/XML sinh offline (không gọi mạng)."""
+        if fmt == "pdf":
+            return render_pdf(doc, ctx)
+        if fmt == "xml":
+            return render_xml(doc, ctx).encode("utf-8")
+        raise ProviderError("format must be pdf or xml")
 
 
 Transport = Callable[[str, str, Mapping[str, Any], Mapping[str, str]], Mapping[str, Any]]

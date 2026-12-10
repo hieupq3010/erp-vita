@@ -39,6 +39,39 @@
 			"read_only": 1
 		},
 		{
+			"fieldname": "hospital_doc_ref",
+			"fieldtype": "Data",
+			"label": "Hospital Doc Ref"
+		},
+		{
+			"fieldname": "allocation_status",
+			"fieldtype": "Select",
+			"label": "Allocation Status",
+			"options": "RECEIVED\nFULLY_ALLOCATED\nPARTIALLY_ALLOCATED\nSHORTAGE\nDELIVERING\nCOMPLETED"
+		},
+		{
+			"fieldname": "sla_risk_level",
+			"fieldtype": "Select",
+			"label": "SLA Risk",
+			"options": "\nGREEN\nYELLOW\nRED"
+		},
+		{
+			"fieldname": "allow_partial_delivery",
+			"fieldtype": "Check",
+			"label": "Allow Partial Delivery",
+			"default": "1"
+		},
+		{
+			"fieldname": "received_on",
+			"fieldtype": "Date",
+			"label": "Received On"
+		},
+		{
+			"fieldname": "dispatch_text",
+			"fieldtype": "Long Text",
+			"label": "Dispatch Text"
+		},
+		{
 			"fieldname": "department",
 			"fieldtype": "Link",
 			"label": "Phòng ban",

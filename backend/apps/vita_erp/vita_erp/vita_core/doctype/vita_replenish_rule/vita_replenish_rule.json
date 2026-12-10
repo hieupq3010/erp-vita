@@ -67,6 +67,31 @@
 			"label": "Required Date"
 		},
 		{
+			"fieldname": "moq_qty",
+			"fieldtype": "Float",
+			"label": "MOQ Qty"
+		},
+		{
+			"fieldname": "supplier",
+			"fieldtype": "Data",
+			"label": "Default Supplier"
+		},
+		{
+			"fieldname": "ai_suggested_min",
+			"fieldtype": "Float",
+			"label": "AI Suggested Min"
+		},
+		{
+			"fieldname": "ai_suggested_max",
+			"fieldtype": "Float",
+			"label": "AI Suggested Max"
+		},
+		{
+			"fieldname": "service_level_z",
+			"fieldtype": "Float",
+			"label": "Service Level Z"
+		},
+		{
 			"fieldname": "department",
 			"fieldtype": "Link",
 			"label": "Phòng ban",

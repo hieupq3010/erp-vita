@@ -1,4 +1,3 @@
-# ruff: noqa: E501
 """Lead: trạng thái (ERPNext chuẩn), guard chuyển trạng thái, chấm điểm, nguồn, bộ lọc."""
 
 from __future__ import annotations

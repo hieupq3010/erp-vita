@@ -8,7 +8,9 @@ from typing import Any
 
 from .util import _dict
 
-APP_ROOT = Path(__file__).resolve().parents[2] / "backend" / "apps" / "vita_erp" / "vita_erp"
+APP_ROOT = (
+    Path(__file__).resolve().parents[2] / "backend" / "apps" / "vita_erp" / "vita_erp"
+)
 
 NO_COLUMN = {
     "Section Break", "Column Break", "Tab Break", "Table", "Table MultiSelect", "HTML", "Button",
@@ -33,7 +35,9 @@ def sql_type(fieldtype: str) -> str:
     return "TEXT"
 
 
-def _f(name: str, ftype: str = "Data", options: str | None = None, **kw: Any) -> dict[str, Any]:
+def _f(
+    name: str, ftype: str = "Data", options: str | None = None, **kw: Any
+) -> dict[str, Any]:
     return {"fieldname": name, "fieldtype": ftype, "options": options, **kw}
 
 
@@ -50,12 +54,20 @@ def _fields(spec: str) -> list[dict[str, Any]]:
 STANDARD: dict[str, dict[str, Any]] = {
     "User": {
         "autoname": "field:email",
-        "fields": _fields("email first_name last_name full_name enabled:Check user_type language send_welcome_email:Check mobile_no")
+        "fields": _fields(
+            "email first_name last_name full_name enabled:Check user_type language send_welcome_email:Check mobile_no"
+        )
         + [_f("roles", "Table", "Has Role")],
     },
     "Has Role": {"istable": 1, "fields": _fields("role")},
-    "Role": {"autoname": "field:role_name", "fields": _fields("role_name desk_access:Check")},
-    "Designation": {"autoname": "field:designation_name", "fields": _fields("designation_name description")},
+    "Role": {
+        "autoname": "field:role_name",
+        "fields": _fields("role_name desk_access:Check"),
+    },
+    "Designation": {
+        "autoname": "field:designation_name",
+        "fields": _fields("designation_name description"),
+    },
     "Department": {
         "autoname": "field:department_name",
         "fields": _fields("department_name parent_department company is_group:Check"),
@@ -84,7 +96,10 @@ STANDARD: dict[str, dict[str, Any]] = {
         )
         + [_f("uoms", "Table", "UOM Conversion Detail")],
     },
-    "UOM Conversion Detail": {"istable": 1, "fields": _fields("uom conversion_factor:Float")},
+    "UOM Conversion Detail": {
+        "istable": 1,
+        "fields": _fields("uom conversion_factor:Float"),
+    },
     "Item Group": {
         "autoname": "field:item_group_name",
         "fields": _fields("item_group_name is_group:Check parent_item_group"),
@@ -110,11 +125,15 @@ STANDARD: dict[str, dict[str, Any]] = {
     },
     "Warehouse": {
         "autoname": "field:warehouse_name",
-        "fields": _fields("warehouse_name company branch parent_warehouse is_group:Check disabled:Check"),
+        "fields": _fields(
+            "warehouse_name company branch parent_warehouse is_group:Check disabled:Check"
+        ),
     },
     "Bin": {
         "autoname": "hash",
-        "fields": _fields("item_code warehouse actual_qty:Float reserved_qty:Float projected_qty:Float"),
+        "fields": _fields(
+            "item_code warehouse actual_qty:Float reserved_qty:Float projected_qty:Float"
+        ),
     },
     "Batch": {
         "autoname": "field:batch_id",
@@ -128,15 +147,23 @@ STANDARD: dict[str, dict[str, Any]] = {
         "fields": _fields(
             "item_code warehouse batch_no actual_qty:Float is_cancelled:Check posting_date:Date "
             "posting_datetime:Datetime voucher_type voucher_no serial_and_batch_bundle "
-            "incoming_rate:Currency valuation_rate:Currency stock_value:Currency company"
+            "incoming_rate:Currency valuation_rate:Currency stock_value:Currency company "
+            "stock_value_difference:Currency"
         ),
     },
     "Serial and Batch Bundle": {
         "autoname": "hash",
-        "fields": _fields("item_code warehouse total_qty:Float") + [_f("entries", "Table", "Serial and Batch Entry")],
+        "fields": _fields("item_code warehouse total_qty:Float")
+        + [_f("entries", "Table", "Serial and Batch Entry")],
     },
-    "Serial and Batch Entry": {"istable": 1, "fields": _fields("batch_no qty:Float warehouse")},
-    "Stock Settings": {"issingle": 1, "fields": _fields("valuation_method stock_uom item_naming_by")},
+    "Serial and Batch Entry": {
+        "istable": 1,
+        "fields": _fields("batch_no qty:Float warehouse"),
+    },
+    "Stock Settings": {
+        "issingle": 1,
+        "fields": _fields("valuation_method stock_uom item_naming_by"),
+    },
     "Holiday List": {
         "autoname": "field:holiday_list_name",
         "fields": _fields("holiday_list_name from_date:Date to_date:Date")
@@ -154,13 +181,31 @@ STANDARD: dict[str, dict[str, Any]] = {
     },
     "Sales Order Item": {
         "istable": 1,
-        "fields": _fields("item_code qty:Float rate:Currency amount:Currency uom warehouse"),
+        "fields": _fields(
+            "item_code qty:Float rate:Currency amount:Currency uom warehouse"
+        ),
     },
     "Sales Invoice": {
         "autoname": "series:ACC-SINV-.YYYY.-.#####",
         "is_submittable": 1,
         "fields": _fields(
             "customer company posting_date:Date due_date:Date grand_total:Currency "
+            "outstanding_amount:Currency status customer_name net_total:Currency "
+            "total_taxes_and_charges:Currency is_return:Check source"
+        )
+        + [_f("items", "Table", "Sales Invoice Item")],
+    },
+    "Sales Invoice Item": {
+        "istable": 1,
+        "fields": _fields(
+            "item_code item_name qty:Float net_amount:Currency amount:Currency"
+        ),
+    },
+    "Purchase Invoice": {
+        "autoname": "series:ACC-PINV-.YYYY.-.#####",
+        "is_submittable": 1,
+        "fields": _fields(
+            "supplier supplier_name company posting_date:Date grand_total:Currency "
             "outstanding_amount:Currency status"
         ),
     },
@@ -174,7 +219,9 @@ STANDARD: dict[str, dict[str, Any]] = {
     },
     "Account": {
         "autoname": "field:account_name",
-        "fields": _fields("account_name company root_type account_type is_group:Check parent_account"),
+        "fields": _fields(
+            "account_name company root_type account_type is_group:Check parent_account"
+        ),
     },
     "GL Entry": {
         "autoname": "hash",
@@ -193,8 +240,12 @@ STANDARD: dict[str, dict[str, Any]] = {
         "autoname": "hash",
         "fields": _fields("method error:LongText reference_doctype reference_name"),
     },
-    "Email Queue": {"autoname": "hash", "fields": _fields("sender recipients subject message:LongText")},
+    "Email Queue": {
+        "autoname": "hash",
+        "fields": _fields("sender recipients subject message:LongText"),
+    },
 }
+
 
 class Meta:
     def __init__(self, doctype: str, raw: dict[str, Any], *, standard: bool) -> None:
@@ -225,7 +276,11 @@ class Meta:
         return name in self._by_name
 
     def get_table_fields(self) -> list[_dict]:
-        return [f for f in self._by_name.values() if f.fieldtype in ("Table", "Table MultiSelect")]
+        return [
+            f
+            for f in self._by_name.values()
+            if f.fieldtype in ("Table", "Table MultiSelect")
+        ]
 
     def column_fields(self) -> list[_dict]:
         return [f for f in self._by_name.values() if f.fieldtype not in NO_COLUMN]
@@ -268,7 +323,9 @@ def get_meta(doctype: str, cached: bool = True) -> Meta:
         return _CACHE[doctype]
     path = _index().get(doctype)
     if path is not None:
-        meta = Meta(doctype, json.loads(path.read_text(encoding="utf-8")), standard=False)
+        meta = Meta(
+            doctype, json.loads(path.read_text(encoding="utf-8")), standard=False
+        )
     elif doctype in STANDARD:
         meta = Meta(doctype, STANDARD[doctype], standard=True)
     else:  # DocType lạ: giản đồ cho phép (tự thêm cột khi dùng)

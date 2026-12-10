@@ -8,7 +8,7 @@ import BaseIcon from './BaseIcon.vue'
 import BaseSubSidebar from './BaseSubSidebar.vue'
 import BaseToast from './BaseToast.vue'
 import CommandPalette from './CommandPalette.vue'
-import { pageAction } from './shellState'
+import { pageAction, paletteRequest } from './shellState'
 import type { ShellApp, ShellCreate, ShellMenuGroup, ShellMenuItem, ShellNotice, ShellSearchItem } from './shellTypes'
 
 const props = defineProps<{
@@ -40,9 +40,20 @@ const bell = ref(false)
 const create = ref(false)
 const account = ref(false)
 const main = ref<HTMLElement | null>(null)
+const tip = ref<{ text: string; y: number } | null>(null)
 
-const railApps = computed(() => props.apps.slice(0, 6))
-const hasMenu = computed(() => props.menu.length > 0)
+/** Mục trên rail: ứng dụng (trừ Quản trị, nằm ở đáy dưới tên Cài đặt) + vạch kẻ khi đổi nhóm phân hệ. */
+const railItems = computed(() => {
+  const out: Array<{ app: ShellApp; sep: boolean }> = []
+  let prev = ''
+  for (const a of props.apps) {
+    if (a.id === 'admin') continue
+    out.push({ app: a, sep: prev !== '' && a.category !== prev })
+    prev = a.category
+  }
+  return out
+})
+const hasMenu = computed(() => props.menu.length > 0 && props.activeId !== 'home')
 
 function closeAll(): void {
   railOpen.value = false
@@ -52,6 +63,7 @@ function closeAll(): void {
   bell.value = false
   create.value = false
   account.value = false
+  tip.value = null
 }
 function onKey(e: KeyboardEvent): void {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
@@ -68,6 +80,15 @@ function onDocClick(e: MouseEvent): void {
     create.value = false
     account.value = false
   }
+}
+function showTip(e: Event, text: string): void {
+  const el = e.currentTarget
+  if (!(el instanceof HTMLElement)) return
+  const r = el.getBoundingClientRect()
+  tip.value = { text, y: r.top + r.height / 2 }
+}
+function hideTip(): void {
+  tip.value = null
 }
 onMounted(() => {
   document.addEventListener('keydown', onKey)
@@ -90,6 +111,7 @@ watch(
   (t) => (document.title = `${t} · Vita ERP`),
   { immediate: true },
 )
+watch(paletteRequest, () => (palette.value = true))
 
 function go(r: string): void {
   closeAll()
@@ -105,26 +127,75 @@ function runCreate(c: ShellCreate): void {
     <a class="skip-link" href="#main">Bỏ qua điều hướng</a>
 
     <nav class="brail" aria-label="Điều hướng chính" data-testid="rail">
-      <button type="button" class="brail-logo" aria-label="Về trang chủ Vita" @click="go('/vita/home')"><span>V</span></button>
-      <ul class="brail-list" style="list-style: none; margin: 0; padding: 0">
-        <li v-for="a in railApps" :key="a.id">
-          <router-link :to="a.entry" class="brail-item" :class="{ active: a.id === activeId }" :aria-current="a.id === activeId ? 'page' : undefined" :data-nav="a.id">
-            <BaseIcon :name="a.icon" />{{ a.label }}
+      <button type="button" class="brail-logo" aria-label="Về trang chủ Vita" @click="go('/vita/home')" @mouseenter="showTip($event, 'Vita ERP')" @mouseleave="hideTip">
+        <svg class="brail-mark" viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+          <rect width="32" height="32" rx="9" />
+          <path d="M9 10.5 16 23l7-12.5" />
+        </svg>
+        <span class="brail-brand">Vita ERP</span>
+      </button>
+      <ul class="brail-list">
+        <li v-for="it in railItems" :key="it.app.id" :class="{ 'brail-sep': it.sep }">
+          <router-link
+            :to="it.app.entry"
+            class="brail-item nav-item"
+            :class="{ active: it.app.id === activeId }"
+            :aria-current="it.app.id === activeId ? 'page' : undefined"
+            :data-nav="it.app.id"
+            @mouseenter="showTip($event, it.app.label)"
+            @focus="showTip($event, it.app.label)"
+            @mouseleave="hideTip"
+            @blur="hideTip"
+          >
+            <BaseIcon :name="it.app.icon" :size="20" /><span class="brail-label">{{ it.app.label }}</span>
           </router-link>
-        </li>
-        <li>
-          <button type="button" class="brail-item" aria-haspopup="dialog" :aria-expanded="switcher" data-testid="app-switcher-btn" @click="switcher = !switcher">
-            <BaseIcon name="apps" />Ứng dụng
-          </button>
         </li>
       </ul>
       <div class="brail-foot">
-        <router-link v-if="settingsRoute" :to="settingsRoute" class="brail-item"><BaseIcon name="settings" />Cài đặt</router-link>
+        <button
+          type="button"
+          class="brail-item nav-item"
+          aria-haspopup="dialog"
+          :aria-expanded="switcher"
+          data-testid="app-switcher-btn"
+          @click="switcher = !switcher"
+          @mouseenter="showTip($event, 'Tất cả ứng dụng')"
+          @focus="showTip($event, 'Tất cả ứng dụng')"
+          @mouseleave="hideTip"
+          @blur="hideTip"
+        >
+          <BaseIcon name="apps" :size="20" /><span class="brail-label">Ứng dụng</span>
+        </button>
+        <router-link
+          v-if="settingsRoute"
+          :to="settingsRoute"
+          class="brail-item nav-item"
+          :class="{ active: activeId === 'admin' }"
+          :aria-current="activeId === 'admin' ? 'page' : undefined"
+          data-nav="admin"
+          @mouseenter="showTip($event, 'Cài đặt')"
+          @focus="showTip($event, 'Cài đặt')"
+          @mouseleave="hideTip"
+          @blur="hideTip"
+        >
+          <BaseIcon name="settings" :size="20" /><span class="brail-label">Cài đặt</span>
+        </router-link>
         <div class="bmenu-wrap">
-          <button type="button" class="brail-item" aria-haspopup="menu" :aria-expanded="account" data-testid="account-btn" @click.stop="account = !account">
-            <BaseAvatar :name="user" :size="28" />Tài khoản
+          <button
+            type="button"
+            class="brail-item brail-avatar"
+            aria-haspopup="menu"
+            :aria-expanded="account"
+            data-testid="account-btn"
+            @click.stop="account = !account"
+            @mouseenter="showTip($event, user)"
+            @focus="showTip($event, user)"
+            @mouseleave="hideTip"
+            @blur="hideTip"
+          >
+            <BaseAvatar :name="user" :size="30" /><span class="brail-label">Tài khoản</span>
           </button>
-          <div v-if="account" class="bmenu" role="menu" style="top: auto; bottom: 4px; left: calc(100% + 4px); right: auto">
+          <div v-if="account" class="bmenu brail-menu" role="menu">
             <div class="who">{{ user }}<small v-if="userSub">{{ userSub }}</small></div>
             <button v-if="accountRoute" type="button" role="menuitem" data-testid="account-link" @click="go(accountRoute)"><BaseIcon name="person" />Tài khoản của tôi</button>
             <button type="button" role="menuitem" data-testid="logout" @click="emit('logout')"><BaseIcon name="logout" />Đăng xuất</button>
@@ -132,36 +203,37 @@ function runCreate(c: ShellCreate): void {
         </div>
       </div>
     </nav>
+    <div v-if="tip" class="brail-tip" :style="{ top: `${tip.y}px` }" aria-hidden="true">{{ tip.text }}</div>
 
     <div class="bshell-body" :class="{ 'no-menu': !hasMenu }">
       <div class="bshell-main">
         <header class="btop">
-          <button type="button" class="btop-btn btop-menu-btn" aria-label="Mở điều hướng" :aria-expanded="railOpen" data-testid="menu-btn" @click="railOpen = !railOpen"><BaseIcon name="menu" /></button>
+          <button type="button" class="btop-btn btop-menu-btn" aria-label="Mở điều hướng" :aria-expanded="railOpen" data-testid="menu-btn" @click="railOpen = !railOpen"><BaseIcon name="menu" :size="20" /></button>
           <div class="btop-titles">
             <div v-if="crumb" class="btop-crumb">{{ crumb }}</div>
             <h2 class="btop-title" data-testid="topbar-title">{{ title }}</h2>
           </div>
           <div class="btop-actions">
-            <button type="button" class="btop-search" aria-label="Tìm nhanh (Ctrl+K)" data-testid="palette-btn" @click="palette = true">
-              <BaseIcon name="search" /><span>Tìm nhanh…</span><kbd>Ctrl K</kbd>
+            <button v-if="activeId !== 'home'" type="button" class="btop-search" aria-label="Tìm nhanh (Ctrl+K)" data-testid="palette-btn" @click="palette = true">
+              <BaseIcon name="search" :size="16" /><span>Tìm nhanh…</span><kbd>Ctrl K</kbd>
             </button>
             <div class="bmenu-wrap">
               <button type="button" class="btop-btn" :aria-label="notices.length > 0 ? `Thông báo, ${notices.length} chưa xử lý` : 'Thông báo'" aria-haspopup="menu" :aria-expanded="bell" data-testid="bell" @click.stop="bell = !bell">
-                <BaseIcon name="bell" /><span v-if="notices.length > 0" class="btop-badge">{{ notices.length > 99 ? '99+' : notices.length }}</span>
+                <BaseIcon name="bell" :size="20" /><span v-if="notices.length > 0" class="btop-badge">{{ notices.length > 99 ? '99+' : notices.length }}</span>
               </button>
               <div v-if="bell" class="bmenu" role="menu" style="min-width: 300px">
                 <p v-if="notices.length === 0" class="bmenu-empty">Không có việc nào đang chờ bạn.</p>
                 <button v-for="n in notices.slice(0, 8)" :key="n.id" type="button" role="menuitem" @click="emit('noticeOpen', n.id); go(n.route)">{{ n.text }}</button>
               </div>
             </div>
-            <button v-if="pageAction" type="button" class="btn-cta" data-testid="cta" @click="pageAction?.run()"><BaseIcon name="plus" /><span>{{ pageAction.label }}</span></button>
+            <button v-if="pageAction" type="button" class="btn-cta" data-testid="cta" @click="pageAction?.run()"><BaseIcon name="create" :size="16" /><span>{{ pageAction.label }}</span></button>
             <div v-else-if="creates.length > 0" class="bmenu-wrap">
-              <button type="button" class="btn-cta" aria-haspopup="menu" :aria-expanded="create" data-testid="cta" @click.stop="create = !create"><BaseIcon name="plus" /><span>Tạo mới</span></button>
+              <button type="button" class="btn-cta" aria-haspopup="menu" :aria-expanded="create" data-testid="cta" @click.stop="create = !create"><BaseIcon name="create" :size="16" /><span>Tạo mới</span></button>
               <div v-if="create" class="bmenu" role="menu">
                 <button v-for="c in creates" :key="c.route" type="button" role="menuitem" @click="runCreate(c)">{{ c.label }}</button>
               </div>
             </div>
-            <button v-if="hasMenu" type="button" class="btop-btn btop-side-btn" aria-label="Mở menu phân hệ" :aria-expanded="sideOpen" @click="sideOpen = !sideOpen"><BaseIcon name="list" /></button>
+            <button v-if="hasMenu" type="button" class="btop-btn btop-side-btn" aria-label="Mở menu phân hệ" :aria-expanded="sideOpen" @click="sideOpen = !sideOpen"><BaseIcon name="layoutList" :size="20" /></button>
           </div>
         </header>
         <main id="main" ref="main" class="bshell-content" tabindex="-1"><slot /></main>
@@ -170,7 +242,7 @@ function runCreate(c: ShellCreate): void {
     </div>
 
     <div v-if="railOpen || sideOpen" class="bpop-scrim" style="z-index: 29" @click="closeAll" />
-    <AppSwitcher v-if="switcher" :apps="apps" @close="switcher = false" @pick="switcher = false" />
+    <AppSwitcher v-if="switcher" :apps="apps" :active-id="activeId" @close="switcher = false" @pick="switcher = false" />
     <CommandPalette v-if="palette" :items="searchItems" :remote="remoteSearch" @close="palette = false" @go="go" />
     <BaseBottomNav :items="bottomNav ?? []" />
     <BaseToast />

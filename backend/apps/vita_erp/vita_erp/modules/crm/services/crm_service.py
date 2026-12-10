@@ -1,4 +1,3 @@
-# ruff: noqa: E501
 """Dịch vụ CRM (ORM Frappe): Lead, Deal, Khách 360, chuyển đổi idempotent.
 
 Mọi quyết định nghiệp vụ nằm ở `domain/` (hàm thuần); file này chỉ đọc/ghi và kiểm quyền server.
@@ -7,7 +6,7 @@ Mọi quyết định nghiệp vụ nằm ở `domain/` (hàm thuần); file nà
 from __future__ import annotations
 
 from dataclasses import asdict
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Any
 
@@ -30,6 +29,8 @@ from ..domain import deal as dl
 from ..domain import lead as ld
 from ..domain.c360 import ProfileFields, aggregate_360
 from ..domain.party import Party, canonical_phone
+from . import customer_scope as cs
+from . import funnel_service, lead_ops_service
 
 MODULE = "mod_crm"
 LEAD = "Vita Lead"
@@ -99,7 +100,8 @@ def list_leads(kind: str = "dang_mo", search: str = "", limit: int = 200) -> lis
     return out
 
 
-def create_lead(fields: dict[str, str]) -> dict[str, Any]:
+def create_lead(fields: dict[str, str], auto_assign: bool = False) -> dict[str, Any]:
+    """Tạo lead. `auto_assign`: giao ngay cho người đang trực ít lead nhất (không ai trực thì giữ người tạo)."""
     check(MODULE, "create")
     clean = ld.validate_new_lead(fields)
     score = ld.score_lead(
@@ -114,11 +116,17 @@ def create_lead(fields: dict[str, str]) -> dict[str, Any]:
     )
     doc = frappe.get_doc(
         {"doctype": LEAD, **clean, "status": "Open", "lead_owner": frappe.session.user,
-         "score": score, **_scope_of()}
+         "score": score, "waiting_since": datetime.now(), **_scope_of()}
     )  # fmt: skip
     doc.insert()
     write_audit(LEAD, doc.name, "create", {"score": score})
-    return {"name": doc.name, "score": score, "band": ld.score_band(score)}
+    assignee = frappe.session.user
+    if auto_assign:
+        pick = lead_ops_service.pick_assignee(doc)
+        if pick and pick != frappe.session.user:
+            lead_ops_service.hand_over(doc, pick, "Giao tự động theo người đang trực")
+            assignee = pick
+    return {"name": doc.name, "score": score, "band": ld.score_band(score), "lead_owner": assignee}
 
 
 def set_lead_status(name: str, new_status: str) -> dict[str, Any]:
@@ -211,29 +219,22 @@ def move_deal(name: str, stage: str, lost_reason: str = "", reopen: bool = False
 
 
 def funnel(scope_all: bool = False) -> dict[str, Any]:
+    """Phễu trọng số + phần mở rộng (mục tiêu quý, chuyển bước, tỷ lệ thắng, đứng yên). Data Scope áp từng deal."""
     check(MODULE, "read")
-    filters: dict[str, Any] = {"status": "Open"}
-    if not scope_all:
-        filters["sales_person"] = frappe.session.user
-    rows = frappe.get_all(
-        DEAL, filters=filters,
-        fields=["pipeline", "sales_person", "amount", "probability", "status", "is_deleted"],
-        limit_page_length=2000,
-    )  # fmt: skip
-    rows = [r for r in rows if not r.get("is_deleted")]
+    rows = [r for r in funnel_service.visible_deals(scope_all) if r["status"] == "Open"]
     deals = [dl.FunnelDeal(r["pipeline"], r["sales_person"], _dec(r["amount"]),
                            int(r["probability"] or 0), r["status"]) for r in rows]  # fmt: skip
     return {
         "by_pipeline": {k: str(v) for k, v in dl.weighted_pipeline(deals).items()},
         "by_sales": {k: str(v) for k, v in dl.weighted_by_sales(deals).items()},
+        **funnel_service.advanced(scope_all),
     }
 
 
 # ---------------------------------------------------------------- Khách 360
 def customer_360(customer: str) -> dict[str, Any]:
     check(MODULE, "read")
-    if not frappe.db.exists("Customer", customer):
-        raise NotFoundError(f"customer {customer} not found")
+    cs.require_customer_visible(customer)  # 404 nếu không có, 403 nếu ngoài Data Scope
     req = requested_modules()
     c = frappe.get_doc("Customer", customer)
     orders = ports.orders_port(req)

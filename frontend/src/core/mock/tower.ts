@@ -13,21 +13,21 @@ const MODULE = 'mod_tender_moq'
 
 /** Thập phân hữu hạn dạng BigInt có thang 3 (đủ cho SL/tiền của mock). */
 const SCALE = 1000n
-function dec(raw: unknown, what: string): bigint {
+export function dec(raw: unknown, what: string): bigint {
   const t = s(raw).trim() || '0'
   const m = /^(-?)(\d+)(?:\.(\d{1,3}))?$/.exec(t)
   if (!m) return fail('ERR_INVALID_INPUT', 400, `${what} is not a number`)
   const v = BigInt(m[2] ?? '0') * SCALE + BigInt((m[3] ?? '').padEnd(3, '0') || '0')
   return m[1] === '-' ? -v : v
 }
-function str(v: bigint): string {
+export function str(v: bigint): string {
   const neg = v < 0n
   const a = neg ? -v : v
   const whole = (a / SCALE).toString()
   const frac = (a % SCALE).toString().padStart(3, '0').replace(/0+$/, '')
   return `${neg ? '-' : ''}${whole}${frac ? `.${frac}` : ''}`
 }
-const pct = (num: bigint, den: bigint): string => (den <= 0n ? '0' : str((num * 100n * SCALE) / den))
+export const pct = (num: bigint, den: bigint): string => (den <= 0n ? '0' : str((num * 100n * SCALE) / den))
 
 function quotaOf(t: Doc, called: bigint): Record<string, string> {
   const effective = dec(t['won_qty'], 'won_qty') + dec(t['amended_delta'], 'amended_delta')
@@ -92,15 +92,15 @@ function annexSim(a: Args, write: boolean): Record<string, unknown> {
 
 interface Line { name: string; participant: string; participant_type: string; commitment_status: string; item: string; qty: string; fob_value: string; weight_kg: string; volume_cbm: string }
 
-const linesOf = (pool: string): Doc[] => rows(load(), LINE_DT).filter((l) => l['pool'] === pool)
+export const linesOf = (pool: string): Doc[] => rows(load(), LINE_DT).filter((l) => l['pool'] === pool)
 const counted = (l: Doc): boolean => l['commitment_status'] !== 'WITHDRAWN' && !(l['participant_type'] === 'EXTERNAL_PARTNER' && !['CONFIRMED', 'DEPOSITED'].includes(s(l['commitment_status'])))
 
-function totals(lines: Doc[]): { qty: bigint; value: bigint } {
+export function totals(lines: Doc[]): { qty: bigint; value: bigint } {
   const on = lines.filter(counted)
   return { qty: on.reduce((x, l) => x + dec(l['qty'], 'qty'), 0n), value: on.reduce((x, l) => x + dec(l['fob_value'], 'fob_value'), 0n) }
 }
 
-function reasonsOf(p: Doc, lines: Doc[]): string[] {
+export function reasonsOf(p: Doc, lines: Doc[]): string[] {
   const t = totals(lines)
   const why: string[] = []
   if (p['pool_type'] === 'CO_PURCHASE') {

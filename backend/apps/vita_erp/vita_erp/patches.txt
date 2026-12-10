@@ -2,3 +2,4 @@
 
 [post_model_sync]
 vita_erp.patches.backfill_pending_approvers
+vita_erp.patches.grant_comment_action

@@ -1,4 +1,4 @@
-# ARCHITECTURE_PLAN — VITA ERP v2 (Modular Monolith trên Frappe v15)
+# ARCHITECTURE_PLAN — VITA ERP v2 (Modular Monolith trên Frappe v16)
 
 1. **Hình dạng repo:** `backend/apps/vita_erp/` (Frappe app) + `frontend/` (Vue 3 + TS strict + Vite) + `formal/` + `deploy/` + `scripts/` + `tests/`. Thư mục tham chiếu (`base-account-to-vita/`, `viindoo-*/`, `vita_tender_moq.md`) chỉ đọc, **không vào git** (chứa `storageState.json`).
 2. **Lõi `vita_core`:** Module Registry (DocType `Vita Module Config` + cache) · Position RBAC (`Vita Position Role Matrix` + Data Scope) · Feature Flags · Approval-agnostic contracts/events · Observability (`/api/vita/health`, `/metrics`, `X-Request-ID`).

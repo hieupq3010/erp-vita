@@ -6,7 +6,7 @@
 
 Một hệ ERP thống nhất cho Novamed: bán lẻ, nhân sự, đấu thầu y tế, mua hàng, bán hàng, hợp đồng, kho và kế toán. Mỗi phân hệ bật hoặc tắt độc lập khi chạy, phân quyền theo vị trí công việc.
 
-[![Frappe](https://img.shields.io/badge/Frappe%2FERPNext-v15%2B-0089ff)](https://frappeframework.com)
+[![Frappe](https://img.shields.io/badge/Frappe%2FERPNext-v16--0089ff)](https://frappeframework.com)
 [![Python](https://img.shields.io/badge/python-3.11%2B-3776ab?logo=python&logoColor=white)](backend/pyproject.toml)
 [![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178c6?logo=typescript&logoColor=white)](frontend/tsconfig.json)
 [![Z3](https://img.shields.io/badge/Z3-29%2F29%20proved-8b5cf6)](formal/z3_verify.py)
@@ -22,7 +22,7 @@ Một hệ ERP thống nhất cho Novamed: bán lẻ, nhân sự, đấu thầu 
 
 ## Tổng quan
 
-VITA ERP v2 dựng lại sạch từ hai hệ cũ theo kiểu Modular Monolith trên Frappe v15:
+VITA ERP v2 dựng lại sạch từ hai hệ cũ theo kiểu Modular Monolith trên Frappe v16:
 
 - **`erp-hynozen`** (bán lẻ): bảng giá, chồng khuyến mại, bậc tích luỹ theo "Túi", hoa hồng.
 - **`erp-novamed`** (nhân sự, đấu thầu): chấm công theo geofence, phép năm, hạn mức hợp đồng thầu, FEFO theo hạn dùng, mua chung đạt MOQ.
@@ -103,7 +103,7 @@ Số liệu lấy từ lần chạy `scripts/verify_all.py` ngày 2026-12-09 sau
 | 2 | Chứng minh hình thức | Z3 (`formal/z3_verify.py`) | PASS, 29/29 mệnh đề lõi + 23/23 mệnh đề parity (`formal/z3_parity_verify.py`: đóng phụ thuộc/toggle, bảo toàn sổ quỹ, cô lập portal). TLA+ có file và job CI `tla`, chưa chạy TLC ở máy local (thiếu Java) |
 | 3 | Unit và property | pytest + Hypothesis, vitest + fast-check | PASS, 1428 test Python, 205 test vitest |
 | 4 | Mutation có chọn lọc | `scripts/mutate.py` trên `domain/` trọng yếu | PASS, 89.9%, ngưỡng 80% (lần chạy đầy đủ sau khi nối parity, exit 0) |
-| 5 | Tích hợp Frappe | FrappeTestCase, ma trận RBAC | PASS trên CI (job `frappe-integration`: 156 test FrappeTestCase trên MariaDB 10.6 + Redis + bench thật, kèm 2 test E2E live). Ở máy local không có bench/docker nên SKIPPED |
+| 5 | Tích hợp Frappe | FrappeTestCase, ma trận RBAC | PASS trên CI (job `frappe-integration`: 156 test FrappeTestCase trên MariaDB 11.8 + Redis + bench thật, kèm 2 test E2E live). Ở máy local không có bench/docker nên SKIPPED |
 | 6 | Build và E2E | vite build, Playwright (chế độ mock) | PASS, 68 test (mock) + 38 test parity (harness riêng) |
 | 7 | Canary và rollback | `deploy/canary/*.sh` | Đã chạy dry-run và kiểm cú pháp; chưa triển khai thật |
 
@@ -128,7 +128,7 @@ deploy/canary/    rollout.sh, rollback.sh
 
 ## Cài đặt local
 
-Yêu cầu: Python 3.11+, Node 20+. Máy local không cần bench: logic thuần và giao diện chạy được ở chế độ mock.
+Yêu cầu: Python 3.11+ (job Frappe CI dùng 3.14), Node 22+ (Frappe v16 dùng Node 24). Máy local không cần bench: logic thuần và giao diện chạy được ở chế độ mock.
 
 ```powershell
 python -m venv .venv
@@ -142,6 +142,8 @@ Chạy giao diện ở chế độ mock: `cd frontend; $env:VITE_MOCK="1"; npm r
 Biến môi trường mẫu nằm ở [`.env.example`](.env.example), không chứa secret. Cấu hình nghiệp vụ nằm trong DocType `Vita ERP Settings`, rơi về `site_config.json`, rồi về mặc định an toàn trong mã.
 
 ## Kiểm chứng
+
+Ghi chú trạng thái (2026-12-10): `verify_all --skip-mutation` local = VERDICT PARTIAL (failed=[]); mutation đầy đủ và Frappe integration chạy ở CI. Parity với hệ thống nguồn chưa đạt 100%, xem `reports/PARITY_NOVAMED_HYNOZEN_100.md`.
 
 ```powershell
 .venv\Scripts\python scripts\verify_all.py

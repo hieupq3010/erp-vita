@@ -1,0 +1,119 @@
+{
+	"doctype": "DocType",
+	"name": "Vita Subscription Plan",
+	"module": "Vita Core",
+	"modified": "2026-12-09 00:00:00.000000",
+	"autoname": "hash",
+	"engine": "InnoDB",
+	"track_changes": 1,
+	"issingle": 0,
+	"is_submittable": 0,
+	"fields": [
+		{
+			"fieldname": "customer",
+			"fieldtype": "Data",
+			"label": "Customer",
+			"reqd": 1,
+			"in_list_view": 1
+		},
+		{
+			"fieldname": "title",
+			"fieldtype": "Data",
+			"label": "Title",
+			"in_list_view": 1
+		},
+		{
+			"fieldname": "items_json",
+			"fieldtype": "Long Text",
+			"label": "Items Json"
+		},
+		{
+			"fieldname": "frequency",
+			"fieldtype": "Select",
+			"label": "Frequency",
+			"options": "WEEKLY\nBIWEEKLY\nMONTHLY\nEVERY_N_DAYS",
+			"default": "MONTHLY"
+		},
+		{
+			"fieldname": "every_n_days",
+			"fieldtype": "Int",
+			"label": "Every N Days",
+			"default": "7"
+		},
+		{
+			"fieldname": "start_date",
+			"fieldtype": "Date",
+			"label": "Start Date",
+			"reqd": 1
+		},
+		{
+			"fieldname": "end_date",
+			"fieldtype": "Date",
+			"label": "End Date"
+		},
+		{
+			"fieldname": "next_run",
+			"fieldtype": "Date",
+			"label": "Next Run",
+			"in_list_view": 1
+		},
+		{
+			"fieldname": "anchor_day",
+			"fieldtype": "Int",
+			"label": "Anchor Day"
+		},
+		{
+			"fieldname": "status",
+			"fieldtype": "Select",
+			"label": "Status",
+			"options": "ACTIVE\nPAUSED\nENDED",
+			"default": "ACTIVE",
+			"in_list_view": 1
+		},
+		{
+			"fieldname": "last_order",
+			"fieldtype": "Data",
+			"label": "Last Order"
+		},
+		{
+			"fieldname": "skip_next",
+			"fieldtype": "Check",
+			"label": "Skip Next"
+		},
+		{
+			"fieldname": "payment_mode",
+			"fieldtype": "Select",
+			"label": "Payment Mode",
+			"options": "COD\nDEBT\nPREPAID",
+			"default": "COD"
+		},
+		{
+			"fieldname": "department",
+			"fieldtype": "Link",
+			"label": "Phòng ban",
+			"options": "Department"
+		},
+		{
+			"fieldname": "branch",
+			"fieldtype": "Link",
+			"label": "Chi nhánh",
+			"options": "Branch"
+		}
+	],
+	"permissions": [
+		{
+			"role": "System Manager",
+			"read": 1,
+			"write": 1,
+			"create": 1,
+			"delete": 1
+		},
+		{
+			"role": "Employee",
+			"read": 1,
+			"print": 1,
+			"export": 1,
+			"report": 1
+		}
+	]
+}

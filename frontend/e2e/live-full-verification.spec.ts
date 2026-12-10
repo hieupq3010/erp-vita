@@ -171,6 +171,8 @@ async function routeParams(s: Sess): Promise<Record<string, string>> {
     '/vita/tender/:name': await first('Vita Tender'),
     '/vita/tender/call-offs/:name': await first('Vita Tender Call Off'),
     '/vita/tender/pools/:name': await first('Vita Purchase Pool'),
+    '/vita/tender/contracts/:name': await first('Vita Tender'),
+    '/vita/tender/moq-pooling/:batchId': await first('Vita Purchase Pool'),
     '/vita/hrm/profile/:id': await first('Employee'),
     '/vita/hrm/leave-requests/:name': await first('Vita Leave Request'),
     '/vita/chat/:kenh': channel.name,
@@ -178,6 +180,8 @@ async function routeParams(s: Sess): Promise<Record<string, string>> {
     '/vita/crm/leads/:name': await first('Vita Lead'),
     '/vita/crm/customers/:name': await first('Customer'),
     '/vita/inventory-ops/jobs/:name': jobName,
+    '/vita/inventory-ops/issue/:name': jobName,
+    '/vita/inventory-ops/receipt/:name': jobName,
     '/vita/projects/task/:name': await first('Vita Work Item'),
     '/vita/projects/:name': await first('Vita Project'),
     '/vita/tender/kanban/:name': await first('Vita Tender Package'),
@@ -200,7 +204,7 @@ test('1b. quản trị: crawl 100% route trong router, 0 trắng/placeholder/l�
     if (r.path.includes('(.*)')) { skipped.push(r.path); continue } // catch-all
     if (r.path.includes(':')) {
       const v = params[r.path]
-      if (v) targets.push(r.path.replace(/:[a-z]+/, encodeURIComponent(v)))
+      if (v) targets.push(r.path.replace(/:[A-Za-z]+/, encodeURIComponent(v)))
       else expect.soft(v, `thiếu dữ liệu thật cho route ${r.path}`).toBeTruthy()
     } else targets.push(r.path)
   }
@@ -324,11 +328,11 @@ test('2.1b HRM cấu hình chấm công (G091) + Web Push (G002/G011)', async ()
   await open(sales, '/vita/hrm/attendance-config')
   await expect(sales.page.locator('body')).not.toContainText('Thêm văn phòng')
 
-  // Web Push: chưa có khoá thì enabled=false, đăng ký/hủy chỉ trong phạm vi của chính mình
+  // Web Push: dev-live nạp khoá VAPID dev từ .local/vapid_dev.env (nếu có) → bật; nếu không có khoá thì tắt. Chỉ kiểm khoá công khai khớp trạng thái.
   const PUSH = 'vita_erp.vita_core.push_api.'
   const pc = await ok(sales, `${PUSH}push_config`, {})
-  expect(pc.enabled).toBe(false)
-  expect(pc.public_key).toBe('')
+  expect(typeof pc.enabled).toBe('boolean')
+  expect(pc.enabled ? String(pc.public_key).length > 0 : pc.public_key === '').toBe(true)
   const sub = { endpoint: `https://fcm.googleapis.com/fcm/send/${TAG}`, p256dh: 'BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCAabcdef', auth: 'tBHItJI5svbpez7KI4CCXg', user_agent: 'e2e' }
   await deny(sales, `${PUSH}push_subscribe`, { ...sub, endpoint: 'https://evil.example.com/x' }, [400, 417, 422])
   await deny(sales, `${PUSH}push_subscribe`, { ...sub, endpoint: 'http://fcm.googleapis.com/x' }, [400, 417, 422])
@@ -338,11 +342,16 @@ test('2.1b HRM cấu hình chấm công (G091) + Web Push (G002/G011)', async ()
   expect((await ok(sales, `${PUSH}push_config`, {})).subscribed).toBe(1)
   expect((await ok(sales, `${PUSH}push_unsubscribe`, { endpoint: sub.endpoint })).removed).toBe(1)
   expect((await ok(sales, `${PUSH}push_config`, {})).subscribed).toBe(0)
-  // màn Tài khoản: nút vô hiệu kèm lời giải thích khi chưa cấu hình khoá
+  // màn Tài khoản: chưa có khoá → nút vô hiệu kèm lời giải thích; có khoá VAPID dev → nút bật được
   await open(sales, '/vita/account')
-  await expect(sales.page.getByTestId('push-toggle')).toBeDisabled()
-  await expect(sales.page.getByTestId('push-toggle')).toContainText('Bật thông báo đẩy trên máy này')
-  await expect(sales.page.getByTestId('push-reason')).toContainText(/chưa cấu hình|không hỗ trợ/)
+  if (pc.enabled) {
+    await expect(sales.page.getByTestId('push-toggle')).toBeEnabled()
+    await expect(sales.page.getByTestId('push-toggle')).toContainText('Bật thông báo đẩy')
+  } else {
+    await expect(sales.page.getByTestId('push-toggle')).toBeDisabled()
+    await expect(sales.page.getByTestId('push-toggle')).toContainText('Bật thông báo đẩy trên máy này')
+    await expect(sales.page.getByTestId('push-reason')).toContainText(/chưa cấu hình|không hỗ trợ/)
+  }
   // service worker và manifest PWA được phục vụ
   const sw = await sales.ctx.request.get(`${BASE}/sw.js`)
   expect(sw.status()).toBe(200)
@@ -495,10 +504,24 @@ test('2.7 ThauKanban: tạo gói, kéo thả thẻ sang cột khác, F5 giữ tr
   expect(pk.status).toBe('Mời thầu')
   const p = smgr.page
   await open(smgr, '/vita/tender/kanban')
-  const card = p.locator('[draggable="true"]', { hasText: `${TAG} gói thầu kéo thả` })
+  const card = p.locator('[data-testid="kanban-card"].can-drag', { hasText: `${TAG} gói thầu kéo thả` })
   await expect(card).toBeVisible()
   await expect(p.locator('[data-column="thong_bao"]', { hasText: TAG })).toBeVisible()
-  await card.dragTo(p.locator('[data-column="chuan_bi"]'))
+  // lọc theo tên gói để bảng gọn: thả vào cột không bị cuộn tự động của SortableJS làm lệch
+  await p.getByLabel('Tìm kiếm').fill(`${TAG} gói thầu kéo thả`)
+  await p.getByRole('button', { name: 'Lọc' }).click()
+  await expect(card).toBeVisible()
+  // SortableJS cần chuỗi sự kiện chuột nhiều bước (dragTo một bước không đủ để kích hoạt dragover)
+  await card.scrollIntoViewIfNeeded()
+  const from = (await card.boundingBox())!
+  await p.mouse.move(from.x + from.width / 2, from.y + 20)
+  await p.mouse.down()
+  await p.mouse.move(from.x + from.width / 2 + 8, from.y + 28, { steps: 4 })
+  await p.locator('[data-column="chuan_bi"]').scrollIntoViewIfNeeded()
+  const to = (await p.locator('[data-column="chuan_bi"]').boundingBox())!
+  await p.mouse.move(to.x + to.width / 2, to.y + Math.min(to.height / 2, 160), { steps: 24 })
+  await p.mouse.move(to.x + to.width / 2 + 1, to.y + Math.min(to.height / 2, 160) + 1, { steps: 3 })
+  await p.mouse.up()
   await expect(p.locator('[data-column="chuan_bi"]', { hasText: TAG })).toBeVisible({ timeout: 8000 })
   // server đã ghi: đọc lại độc lập với UI rồi F5
   await expect.poll(async () => (await ok(smgr, 'tender_kanban.api.package.package_detail', { name: pk.name })).column, { timeout: 8000 }).toBe('chuan_bi')

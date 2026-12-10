@@ -11,6 +11,7 @@ from vita_erp.vita_core.contracts import (
     Ports,
     StockReservationPort,
     TenderLinkPort,
+    WorkHandoverPort,
     WorkItemPort,
 )
 
@@ -45,6 +46,12 @@ def _work_items() -> WorkItemPort:
     return work_item_port()
 
 
+def _work_handover() -> WorkHandoverPort:
+    from vita_erp.modules.projects.services.handover_service import work_handover_port
+
+    return work_handover_port()
+
+
 def build_ports(requested: dict[str, bool]) -> Ports:
     ports = Ports(requested)
     ports.register_approval(_approval)
@@ -52,4 +59,5 @@ def build_ports(requested: dict[str, bool]) -> Ports:
     ports.register_stock_reservation(_stock_reservation)
     ports.register_tender_link(_tender_link)
     ports.register_work_items(_work_items)
+    ports.register_work_handover(_work_handover)
     return ports

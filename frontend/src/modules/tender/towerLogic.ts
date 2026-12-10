@@ -1,18 +1,8 @@
 /** Logic hiển thị thuần cho các màn Thầu/MOQ. Server tính lại mọi con số; đây chỉ kiểm nhập và tô trạng thái. */
 import { parseDec } from '../../core/money'
 import type { StatusTone } from '../../core/status'
-import { monthsFromText, ratioFromPercent } from './fefo'
-import type { Light, LineInput, PoolLineRow } from './towerTypes'
+import type { LineInput } from './towerTypes'
 
-export const LIGHT_INFO: Readonly<Record<Light, { label: string; tone: StatusTone }>> = {
-  GREEN: { label: 'Còn dư thời gian', tone: 'success' },
-  YELLOW: { label: 'Sát hạn đặt hàng', tone: 'warning' },
-  RED: { label: 'Trễ đường biển', tone: 'danger' },
-  NONE: { label: 'Chưa đặt ngày cần', tone: 'neutral' },
-}
-
-export const MODE_LABEL: Readonly<Record<string, string>> = { SEA: 'Đường biển', AIR: 'Đường hàng không', LOCAL: 'Mua nội địa', '': '—' }
-export const STRATEGY_LABEL: Readonly<Record<string, string>> = { MTS_MIN_MAX: 'Tồn kho Min/Max', MTO_TENDER: 'Mua theo thầu' }
 export const PARTICIPANT_LABEL: Readonly<Record<string, string>> = {
   INTERNAL_DEMAND: 'Nội bộ - nhu cầu',
   INTERNAL_PROACTIVE: 'Nội bộ - chủ động',
@@ -85,10 +75,6 @@ export function emptyLine(): LineInput {
   return { participant: '', participant_type: 'INTERNAL_DEMAND', commitment_status: 'PROPOSED', item: '', qty: '', fob_value: '', weight_kg: '', volume_cbm: '' }
 }
 
-export function toInput(l: PoolLineRow): LineInput {
-  return { participant: l.participant, participant_type: l.participant_type, commitment_status: l.commitment_status, item: l.item, qty: l.qty, fob_value: l.fob_value, weight_kg: l.weight_kg, volume_cbm: l.volume_cbm }
-}
-
 /** Kiểm các dòng rổ trước khi lưu; trả thông báo tiếng Việt hoặc null. */
 export function validateLines(lines: readonly LineInput[]): string | null {
   for (const [i, l] of lines.entries()) {
@@ -104,13 +90,4 @@ export function validateLines(lines: readonly LineInput[]): string | null {
 export function cleanLines(lines: readonly LineInput[]): LineInput[] {
   const z = (v: string): string => (v.trim() === '' ? '0' : v.trim())
   return lines.map((l) => ({ ...l, participant: l.participant.trim(), qty: z(l.qty), fob_value: z(l.fob_value), weight_kg: z(l.weight_kg), volume_cbm: z(l.volume_cbm) }))
-}
-
-/** Yêu cầu hạn dùng gửi server; null kèm lỗi khi nhập sai. */
-export function requirementOf(minMonths: string, minRatioPct: string, full: boolean): { value: Record<string, unknown> | null; error: string | null } {
-  const m = monthsFromText(minMonths)
-  if (m === null) return { value: null, error: 'Số tháng hạn dùng phải là số không âm' }
-  const r = ratioFromPercent(minRatioPct)
-  if (r === null) return { value: null, error: 'Tỷ lệ hạn dùng phải trong khoảng 0 đến 100' }
-  return { value: { min_months: m, min_ratio: r, require_full_compliance: full }, error: null }
 }

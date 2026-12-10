@@ -20,6 +20,20 @@ DEFAULTS: dict[str, Any] = {
     "vita_approval_sla_hours": 48,
     "vita_allow_ceo_post_approval": False,
     "vita_crm_deal_grace_days": 30,
+    "vita_crm_lead_sla_hours": 4,  # lead mở chưa phản hồi: nhắc ở N giờ, chuyển người trực khác ở 2N giờ
+    "vita_crm_ownership_days": 90,  # thời hạn quyền sở hữu khách mỗi lần nhận/giao
+    # Bán lẻ/CTV (gap L): thuế TNCN khấu trừ cho CTV, mức chi tối thiểu, tự hủy đơn trả trước, voucher sinh nhật.
+    "vita_retail_pit_threshold": "5000000",
+    "vita_retail_pit_rate": "10",
+    "vita_retail_min_payout": "200000",
+    "vita_retail_auto_cancel_hours": 24,
+    "vita_retail_hold_min_orders": 5,
+    "vita_retail_hold_max_return_pct": "10",
+    "vita_retail_birthday_percent": "10",
+    "vita_retail_birthday_max_discount": "200000",
+    "vita_retail_birthday_lead_days": 7,
+    # Tích hợp ngoài (Zalo/Meta/PayOS/Vietinvoice): SANDBOX (an toàn) | PRODUCTION. Khoá secret chỉ ở env/frappe.conf.
+    "vita_integration_mode": "SANDBOX",
     # Web Push: rỗng = tắt. Khoá riêng chỉ đặt trong frappe.conf (site_config), không vào DB.
     "vita_push_vapid_public_key": "",
     "vita_push_vapid_private_key": "",

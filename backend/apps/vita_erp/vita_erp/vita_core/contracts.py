@@ -135,6 +135,28 @@ class NoWorkItems:
         return ""
 
 
+class WorkHandoverPort(Protocol):
+    """Bàn giao việc khi nghỉ phép (mod_hrm -> mod_projects): chuyển Việc mở có hạn trong kỳ nghỉ sang người nhận."""
+
+    def hand_over(self, from_user: str, to_user: str, start: str, end: str) -> list[str]:
+        """Trả tên các Việc đã chuyển (rỗng nếu không có)."""
+        ...
+
+    def give_back(self, items: Sequence[str], from_user: str, to_user: str) -> int:
+        """Trả lại cho `from_user` những Việc còn mở và vẫn đang ở `to_user`; trả số Việc đã trả."""
+        ...
+
+
+class NoWorkHandover:
+    """Fallback khi mod_projects tắt: không chuyển gì."""
+
+    def hand_over(self, from_user: str, to_user: str, start: str, end: str) -> list[str]:
+        return []
+
+    def give_back(self, items: Sequence[str], from_user: str, to_user: str) -> int:
+        return 0
+
+
 class Ports:
     """Tra cứu port theo trạng thái module hiệu lực; tắt -> trả null-object."""
 
@@ -145,6 +167,7 @@ class Ports:
         self._stock_impl: Callable[[], StockReservationPort] | None = None
         self._tender_link_impl: Callable[[], TenderLinkPort] | None = None
         self._work_item_impl: Callable[[], WorkItemPort] | None = None
+        self._handover_impl: Callable[[], WorkHandoverPort] | None = None
 
     def register_approval(self, factory: Callable[[], ApprovalPort]) -> None:
         self._approval_impl = factory
@@ -160,6 +183,15 @@ class Ports:
 
     def register_work_items(self, factory: Callable[[], WorkItemPort]) -> None:
         self._work_item_impl = factory
+
+    def register_work_handover(self, factory: Callable[[], WorkHandoverPort]) -> None:
+        self._handover_impl = factory
+
+    @property
+    def work_handover(self) -> WorkHandoverPort:
+        if self._on.get("mod_projects", False) and self._handover_impl is not None:
+            return self._handover_impl()
+        return NoWorkHandover()
 
     @property
     def tender_link(self) -> TenderLinkPort:

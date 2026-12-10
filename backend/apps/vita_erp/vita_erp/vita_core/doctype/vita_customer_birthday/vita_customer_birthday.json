@@ -1,0 +1,64 @@
+{
+	"doctype": "DocType",
+	"name": "Vita Customer Birthday",
+	"module": "Vita Core",
+	"modified": "2026-12-09 00:00:00.000000",
+	"autoname": "hash",
+	"engine": "InnoDB",
+	"track_changes": 1,
+	"issingle": 0,
+	"is_submittable": 0,
+	"fields": [
+		{
+			"fieldname": "customer",
+			"fieldtype": "Data",
+			"label": "Customer",
+			"reqd": 1,
+			"unique": 1
+		},
+		{
+			"fieldname": "birthday",
+			"fieldtype": "Date",
+			"label": "Birthday",
+			"reqd": 1
+		},
+		{
+			"fieldname": "last_issued_year",
+			"fieldtype": "Int",
+			"label": "Last Issued Year"
+		},
+		{
+			"fieldname": "last_voucher",
+			"fieldtype": "Data",
+			"label": "Last Voucher"
+		},
+		{
+			"fieldname": "department",
+			"fieldtype": "Link",
+			"label": "Phòng ban",
+			"options": "Department"
+		},
+		{
+			"fieldname": "branch",
+			"fieldtype": "Link",
+			"label": "Chi nhánh",
+			"options": "Branch"
+		}
+	],
+	"permissions": [
+		{
+			"role": "System Manager",
+			"read": 1,
+			"write": 1,
+			"create": 1,
+			"delete": 1
+		},
+		{
+			"role": "Employee",
+			"read": 1,
+			"print": 1,
+			"export": 1,
+			"report": 1
+		}
+	]
+}

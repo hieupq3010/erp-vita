@@ -1,4 +1,3 @@
-# ruff: noqa: E501
 """Màn Kho kiểu Base/novamed: việc kho, xuất/nhận theo phiếu, cảnh báo, tồn theo chủ hàng, soạn gộp,
 chuyến giao, bàn giao tiền, đồng bộ từ đơn bán. Phiếu lưu ở "Vita Inventory Op" (payload JSON);
 quyết định nghiệp vụ nằm ở `domain/`, ghi sổ kho đi qua `ports.stock_port()`."""
@@ -804,7 +803,7 @@ def purge_expired_pii() -> int:
     return n
 
 
-REMOTE_SYNC_TOKEN_HEADER = "X-Vita-Remote-Sync-Token"  # noqa: S105  # tên header
+REMOTE_SYNC_TOKEN_HEADER = "X-Vita-Remote-Sync-Token"  # tên header
 
 
 def _require_remote_sync_caller() -> None:

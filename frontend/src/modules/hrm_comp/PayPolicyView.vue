@@ -6,13 +6,15 @@ import ForbiddenView from '../../core/ForbiddenView.vue'
 import { formatVnd } from '../../core/money'
 import { session } from '../../core/session'
 import BaseDataTable, { type TableColumn } from '../../design-system/BaseDataTable.vue'
+import BaseIcon from '../../design-system/BaseIcon.vue'
 import BasePageHeader from '../../design-system/BasePageHeader.vue'
 import BaseSlideOverDrawer from '../../design-system/BaseSlideOverDrawer.vue'
 import BaseStatusPill from '../../design-system/BaseStatusPill.vue'
 import { toastError, toastOk } from '../../design-system/toast'
-import { acknowledgePolicy, fetchMyIncome, fetchMyPending, fetchPolicies, fetchPolicyVersion, fetchRules, fetchUnread } from './api'
+import { acknowledgePolicy, fetchMyIncome, fetchMyPolicies, fetchPolicyVersion, fetchRules, fetchUnread } from './api'
 import { POLICY_STATUS_LABEL, periodOf, shiftPeriod } from './logic'
-import type { IncomeSheet, PendingPolicy, PolicyRow, PolicyVersion, RuleRow, UnreadReport } from './types'
+import PolicyBody from './PolicyBody.vue'
+import type { IncomeSheet, MyPolicy, PolicyVersion, RuleRow, UnreadReport } from './types'
 
 type Tab = 'income' | 'rules' | 'policy'
 const tab = ref<Tab>('income')
@@ -20,8 +22,8 @@ const period = ref(periodOf(new Date()))
 const income = ref<IncomeSheet | null>(null)
 const incomeMsg = ref<string | null>(null)
 const rules = ref<RuleRow[]>([])
-const policies = ref<PolicyRow[]>([])
-const pending = ref<PendingPolicy[]>([])
+const policies = ref<MyPolicy[]>([])
+const pending = computed(() => policies.value.filter((p) => !p.acked))
 const loading = ref(false)
 const error = ref<string | null>(null)
 const forbidden = ref<string | null>(null)
@@ -42,13 +44,13 @@ const RULE_COLS: TableColumn[] = [
   { key: 'positions', label: 'Vị trí áp dụng' },
 ]
 const POLICY_COLS: TableColumn[] = [
-  { key: 'policy_code', label: 'Mã' },
-  { key: 'title', label: 'Tiêu đề' },
-  { key: 'current_version', label: 'Phiên bản hiệu lực', align: 'right' },
+  { key: 'title', label: 'Chính sách' },
+  { key: 'versionText', label: 'Phiên bản' },
+  { key: 'effective_from', label: 'Áp dụng từ' },
   { key: 'ack', label: 'Xác nhận' },
 ]
 const ruleRows = computed(() => rules.value.map((r) => ({ ...r, positions: r.positions.join(', ') || 'Mọi vị trí' })))
-const isPending = (p: PolicyRow): boolean => pending.value.some((x) => x.policy_code === p.policy_code)
+const policyRows = computed(() => policies.value.map((p) => ({ ...p, versionText: `v${p.version}`, effective_from: p.effective_from?.slice(0, 10) ?? p.published_at?.slice(0, 10) ?? '' })))
 
 async function guard(fn: () => Promise<void>, fallback: string): Promise<void> {
   loading.value = true
@@ -76,16 +78,15 @@ async function loadTab(): Promise<void> {
       }
     }, 'Không tải được thu nhập.')
   } else if (tab.value === 'rules') await guard(async () => void (rules.value = await fetchRules()), 'Không tải được quy tắc lương.')
-  else await guard(async () => void ([policies.value, pending.value] = await Promise.all([fetchPolicies(), fetchMyPending()])), 'Không tải được chính sách.')
+  else await guard(async () => void (policies.value = await fetchMyPolicies()), 'Không tải được chính sách.')
 }
 watch([tab, period], () => void loadTab(), { immediate: true })
 
-async function openPolicy(p: PolicyRow): Promise<void> {
-  if (p.current_version === null) return toastError('Chính sách này chưa có phiên bản hiệu lực.')
+async function openPolicy(p: MyPolicy): Promise<void> {
   unread.value = null
   busy.value = true
   try {
-    open.value = await fetchPolicyVersion(p.policy_code, p.current_version)
+    open.value = await fetchPolicyVersion(p.policy_code, p.version)
   } catch (e) {
     toastError(describeError(e, 'Không mở được chính sách.'))
   } finally {
@@ -99,7 +100,7 @@ async function ack(): Promise<void> {
   try {
     await acknowledgePolicy(v.policy_code, v.version)
     toastOk('Đã ghi nhận bạn đã đọc chính sách.')
-    pending.value = await fetchMyPending()
+    policies.value = await fetchMyPolicies()
   } catch (e) {
     toastError(describeError(e, 'Không ghi nhận được xác nhận.'))
   } finally {
@@ -157,21 +158,20 @@ const money = (v: string): string => formatVnd(v)
 
     <BaseDataTable v-else-if="tab === 'rules'" :columns="RULE_COLS" :rows="ruleRows" :row-key="(r: Record<string, unknown>) => String(r['code'])" :loading="loading" empty-title="Chưa có quy tắc lương" />
 
-    <BaseDataTable v-else :columns="POLICY_COLS" :rows="policies as unknown as Record<string, unknown>[]" :row-key="(r: Record<string, unknown>) => String(r['policy_code'])" :loading="loading" clickable empty-title="Chưa có chính sách nội bộ" @row-click="(r: Record<string, unknown>) => openPolicy(r as unknown as PolicyRow)">
-      <template #cell-current_version="{ row }">{{ row['current_version'] ?? '—' }}</template>
-      <template #cell-ack="{ row }"><BaseStatusPill :label="isPending(row as unknown as PolicyRow) ? 'Cần xác nhận' : 'Đã xác nhận'" :tone="isPending(row as unknown as PolicyRow) ? 'warning' : 'success'" /></template>
+    <BaseDataTable v-else :columns="POLICY_COLS" :rows="policyRows" :row-key="(r) => r.policy_code" :loading="loading" clickable empty-title="Chưa có chính sách nào dành cho bạn" empty-text="Chính sách áp dụng cho vị trí của bạn sẽ hiện ở đây sau khi được phát hành." @row-click="(r) => openPolicy(r as unknown as MyPolicy)">
+      <template #cell-ack="{ row }"><BaseStatusPill :label="row.acked ? `Đã đọc ${row.acked_at?.slice(0, 10) ?? ''}`.trim() : 'Cần xác nhận đã đọc'" :tone="row.acked ? 'success' : 'warning'" /></template>
     </BaseDataTable>
 
     <BaseSlideOverDrawer :open="open !== null" :title="open ? `${open.title} · v${open.version}` : ''" @close="open = null">
       <template v-if="open">
         <p><BaseStatusPill :label="POLICY_STATUS_LABEL[open.status]" tone="info" /> <span v-if="!open.intact" class="bnote error">Nội dung không khớp mã băm: báo IT kiểm tra.</span></p>
-        <p style="white-space: pre-wrap">{{ open.body }}</p>
+        <PolicyBody :html="open.body_html" />
         <p class="bpage-eyebrow">Áp dụng cho: {{ open.required_positions.join(', ') || 'mọi vị trí' }}</p>
         <div v-if="unread" class="bnote" role="status">Đã đọc {{ unread.read }}/{{ unread.required }} ({{ unread.percent_read }}%). Chưa đọc: {{ unread.unread.join(', ') || 'không ai' }}.</div>
       </template>
       <template #footer>
         <button v-if="canReport" type="button" class="bbtn" :disabled="busy" @click="showUnread">Báo cáo chưa đọc</button>
-        <button v-if="needsAckNow" type="button" class="bbtn primary" :disabled="busy" @click="ack">Tôi đã đọc và đồng ý</button>
+        <button v-if="needsAckNow" type="button" class="bbtn primary" :disabled="busy" data-testid="policy-ack" @click="ack"><BaseIcon name="check" :size="16" />Đã đọc</button>
       </template>
     </BaseSlideOverDrawer>
   </div>

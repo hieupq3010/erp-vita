@@ -1,6 +1,5 @@
 """Endpoint phân hệ Việc cá nhân (mod_projects): guard module -> dịch vụ (dịch vụ tự kiểm quyền)."""
 
-# ruff: noqa: E501
 from __future__ import annotations
 
 from typing import Any

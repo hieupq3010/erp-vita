@@ -26,7 +26,7 @@ def before_request(*_a: Any, **_kw: Any) -> None:
         frappe.local.vita_request_id = rid
         frappe.local.vita_request_started = time.perf_counter()
         set_request_id(rid)
-    except Exception:  # noqa: S110  # quan sát không được phá yêu cầu
+    except Exception:  # quan sát không được phá yêu cầu
         pass
 
 
@@ -35,11 +35,18 @@ def after_request(response: Any = None, request: Any = None, **_kw: Any) -> None
         rid = getattr(frappe.local, "vita_request_id", None) or sanitize_request_id(None)
         if response is not None:
             response.headers[HEADER] = rid
+            retry_after = getattr(frappe.local, "vita_retry_after", None)
+            if (
+                int(response.status_code) == 429
+                and isinstance(retry_after, int)
+                and retry_after > 0
+            ):
+                response.headers["Retry-After"] = str(retry_after)
             started = getattr(frappe.local, "vita_request_started", None)
             if started is not None:
                 latency_ms = (time.perf_counter() - started) * 1000.0
                 WINDOW.record(int(response.status_code), latency_ms, time.time())
-    except Exception:  # noqa: S110
+    except Exception:
         pass
     finally:
         set_request_id(None)

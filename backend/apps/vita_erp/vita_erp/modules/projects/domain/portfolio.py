@@ -1,4 +1,3 @@
-# ruff: noqa: E501
 """Danh mục dự án, cây WBS, Gantt và rủi ro: hàm thuần, Decimal, không I/O."""
 
 from __future__ import annotations

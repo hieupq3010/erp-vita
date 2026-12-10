@@ -24,10 +24,14 @@ from decimal import Decimal
 from typing import Any
 
 import frappe
-from frappe.tests.utils import FrappeTestCase
 
 from vita_erp.setup.custom_fields import ensure_custom_fields
 from vita_erp.vita_core import frappe_api, rbac, registry
+
+try:  # Frappe v16: FrappeTestCase đã deprecated, dùng IntegrationTestCase; v15 vẫn dùng FrappeTestCase
+    from frappe.tests import IntegrationTestCase as FrappeTestCase
+except ImportError:  # pragma: no cover - chỉ chạy trên Frappe v15
+    from frappe.tests.utils import FrappeTestCase
 
 MODULE_CONFIG_DT = "Vita Module Config"
 MATRIX_DT = "Vita Position Role Matrix"
@@ -387,6 +391,8 @@ def ensure_stock_settings() -> None:
         ("valuation_method", "FIFO"),
         ("stock_uom", "Nos"),
         ("item_naming_by", "Item Code"),
+        # ERPNext v16: Item.has_batch_no chỉ bật được khi công tắc này bật (v15 không có field này)
+        ("enable_serial_and_batch_no_for_item", 1),
     ):
         if meta.has_field(field) and not frappe.db.get_single_value("Stock Settings", field):
             frappe.db.set_single_value("Stock Settings", field, default)
@@ -565,7 +571,7 @@ def run_in_site_threads(
         finally:
             try:
                 frappe.destroy()
-            except Exception:  # noqa: S110
+            except Exception:
                 pass
 
     threads = [threading.Thread(target=runner, args=(i,), daemon=True) for i in range(count)]
@@ -581,12 +587,12 @@ def purge_actor(actor: Actor) -> None:
     for dt, name in (("Employee", actor.employee), ("User", actor.user)):
         try:
             frappe.delete_doc(dt, name, force=True, ignore_permissions=True)
-        except Exception:  # noqa: S110
+        except Exception:
             pass
     frappe.db.delete(MATRIX_DT, {"position": actor.designation})
     try:
         frappe.delete_doc("Designation", actor.designation, force=True, ignore_permissions=True)
-    except Exception:  # noqa: S110
+    except Exception:
         pass
     frappe_api._drop_matrix_cache()
     frappe.db.commit()

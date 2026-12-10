@@ -22,4 +22,6 @@ export const hrmRoutes: RouteRecordRaw[] = [
   r('/vita/hrm/attendance-config', 'mod_hrm', 'Cấu hình chấm công', () => import('../modules/hrm/AttendanceConfigView.vue'), 'manage_config'),
   r('/vita/hrm/contracts', 'mod_hrm', 'Hợp đồng lao động', () => import('../modules/hrm/ContractsView.vue')),
   r('/vita/hrm/pay', 'mod_hrm_comp', 'Lương & Chính sách', () => import('../modules/hrm_comp/PayPolicyView.vue')),
+  r('/vita/hrm/policy-admin', 'mod_hrm_comp', 'Soạn và theo dõi chính sách', () => import('../modules/hrm_comp/PolicyAdminView.vue'), 'create'),
+  r('/vita/hrm/pay-rules', 'mod_hrm_comp', 'Quy tắc lương thưởng', () => import('../modules/hrm_comp/RuleConfigView.vue'), 'view_cost_margin'),
 ]

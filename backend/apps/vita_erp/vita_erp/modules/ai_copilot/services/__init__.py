@@ -50,7 +50,7 @@ class AnthropicProvider:
                 "content-type": "application/json",
             },
         )
-        with urllib.request.urlopen(req, timeout=30) as r:  # noqa: S310
+        with urllib.request.urlopen(req, timeout=30) as r:
             data: dict[str, Any] = json.loads(r.read())
         text = "".join(b.get("text", "") for b in data.get("content", []))
         u = data.get("usage", {})
@@ -66,8 +66,9 @@ def _period() -> str:
 
 
 def _spent(period: str) -> Decimal:
-    rows = frappe.get_all(USAGE, filters={"period": period}, fields=["sum(cost) as total"])
-    return Decimal(str(rows[0].total or 0)) if rows else Decimal(0)
+    # v16 chặn hàm SQL dạng chuỗi trong fields: cộng bằng Decimal phía Python.
+    rows = frappe.get_all(USAGE, filters={"period": period}, fields=["cost"])
+    return sum((Decimal(str(r.get("cost") or 0)) for r in rows), Decimal(0))
 
 
 def build_gateway() -> AiGateway:

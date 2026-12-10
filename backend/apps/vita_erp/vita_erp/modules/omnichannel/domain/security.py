@@ -55,7 +55,10 @@ def verify_zalo_signature(
     if ts is None or ts == "":
         return False
     expected = zalo_expected_signature(app_id, raw_body, str(ts), oa_secret)  # pyright: ignore[reportUnknownArgumentType]
-    return hmac.compare_digest(expected.encode(), header.strip().encode())
+    got = header.strip()
+    if not got.startswith("mac="):  # tài liệu Zalo ghi giá trị là mac, bản thật có thể kèm tiền tố
+        got = "mac=" + got
+    return hmac.compare_digest(expected.encode(), got.encode())
 
 
 def meta_expected_signature(app_secret: str, raw_body: bytes | str) -> str:

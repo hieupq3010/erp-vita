@@ -1,4 +1,3 @@
-# ruff: noqa: E501
 """Endpoint không gian làm việc CRM: chi tiết, danh sách khách/liên hệ, thùng rác. Mỏng: guard -> service."""
 
 from __future__ import annotations

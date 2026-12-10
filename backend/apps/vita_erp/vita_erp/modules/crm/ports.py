@@ -1,4 +1,3 @@
-# ruff: noqa: E501
 """Port của mod_crm sang module khác (đơn hàng/công nợ/ticket/hợp đồng/báo giá) + null-object.
 
 mod_crm không import module khác. Composition root đăng ký factory thật bằng `register_*`; module đích

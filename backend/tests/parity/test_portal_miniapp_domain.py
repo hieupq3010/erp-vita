@@ -1,4 +1,3 @@
-# ruff: noqa: S105
 from __future__ import annotations
 
 import pytest

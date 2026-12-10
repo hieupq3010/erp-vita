@@ -1,4 +1,3 @@
-# ruff: noqa: S106, S107
 from __future__ import annotations
 
 import hashlib

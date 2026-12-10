@@ -16,6 +16,7 @@ import pickle
 import secrets
 import sys
 import threading
+import time
 import traceback
 import types
 from collections.abc import Callable
@@ -58,7 +59,12 @@ class _Local(threading.local):
         self.site = "vita-dev.local"
         self.conf = CONF
         self.role_cache: dict[str, list[str]] = {}
-        for key in ("vita_request_id", "vita_request_started"):
+        for key in (
+            "vita_request_id",
+            "vita_request_started",
+            "vita_retry_after",
+            "request_ip",
+        ):
             self.__dict__.pop(key, None)
 
 
@@ -110,7 +116,9 @@ frappe.__path__ = []  # type: ignore[attr-defined]  # coi là package để impo
 
 
 # ---------------------------------------------------------------- đăng ký phương thức whitelisted
-def whitelist(allow_guest: bool = False, xss_safe: bool = False, methods: list[str] | None = None) -> Callable[..., Any]:
+def whitelist(
+    allow_guest: bool = False, xss_safe: bool = False, methods: list[str] | None = None
+) -> Callable[..., Any]:
     if callable(allow_guest):  # @frappe.whitelist không ngoặc
         fn = allow_guest
         WHITELISTED.add(fn)
@@ -151,11 +159,15 @@ def call(fn: Any, *args: Any, **kwargs: Any) -> Any:
     return fn(*args, **_filter_kwargs(fn, kwargs))
 
 
-def get_hooks(hook: str | None = None, default: Any = None, app_name: str | None = None) -> Any:
-    import vita_erp.hooks as app_hooks  # noqa: PLC0415  (import muộn: cần sys.path đã có)
+def get_hooks(
+    hook: str | None = None, default: Any = None, app_name: str | None = None
+) -> Any:
+    import vita_erp.hooks as app_hooks
 
     if hook is None:
-        return _dict({k: v for k, v in vars(app_hooks).items() if not k.startswith("_")})
+        return _dict(
+            {k: v for k, v in vars(app_hooks).items() if not k.startswith("_")}
+        )
     val = getattr(app_hooks, hook, None)
     if val is None:
         return default if default is not None else []
@@ -165,13 +177,27 @@ def get_hooks(hook: str | None = None, default: Any = None, app_name: str | None
 
 
 # ---------------------------------------------------------------- thông điệp / lỗi
-def msgprint(msg: Any, title: str | None = None, raise_exception: Any = 0, indicator: str | None = None, **_kw: Any) -> None:
+def msgprint(
+    msg: Any,
+    title: str | None = None,
+    raise_exception: Any = 0,
+    indicator: str | None = None,
+    **_kw: Any,
+) -> None:
     LOCAL.message_log.append(
-        {"message": cstr(msg), "title": title or "Message", "indicator": indicator or ("red" if raise_exception else "blue"),
-         "raise_exception": 1 if raise_exception else 0}
+        {
+            "message": cstr(msg),
+            "title": title or "Message",
+            "indicator": indicator or ("red" if raise_exception else "blue"),
+            "raise_exception": 1 if raise_exception else 0,
+        }
     )
     if raise_exception:
-        exc_class = raise_exception if isinstance(raise_exception, type) else _exc.ValidationError
+        exc_class = (
+            raise_exception
+            if isinstance(raise_exception, type)
+            else _exc.ValidationError
+        )
         raise exc_class(cstr(msg))
 
 
@@ -187,9 +213,18 @@ def get_traceback(with_context: bool = False) -> str:
     return traceback.format_exc()
 
 
-def log_error(title: str | None = None, message: str | None = None, reference_doctype: str | None = None,
-              reference_name: str | None = None, **_kw: Any) -> None:
-    entry = {"title": title, "message": message or get_traceback(), "ref": [reference_doctype, reference_name]}
+def log_error(
+    title: str | None = None,
+    message: str | None = None,
+    reference_doctype: str | None = None,
+    reference_name: str | None = None,
+    **_kw: Any,
+) -> None:
+    entry = {
+        "title": title,
+        "message": message or get_traceback(),
+        "ref": [reference_doctype, reference_name],
+    }
     ERROR_LOG.append(entry)
     del ERROR_LOG[:-200]
     log.warning("log_error: %s", title)
@@ -199,15 +234,34 @@ def logger(*_a: Any, **_kw: Any) -> logging.Logger:
     return logging.getLogger("frappe")
 
 
-def enqueue(method: Any, queue: str = "default", timeout: Any = None, event: Any = None, is_async: bool = True,
-            job_name: Any = None, now: bool = False, enqueue_after_commit: bool = False, **kwargs: Any) -> None:
+def enqueue(
+    method: Any,
+    queue: str = "default",
+    timeout: Any = None,
+    event: Any = None,
+    is_async: bool = True,
+    job_name: Any = None,
+    now: bool = False,
+    enqueue_after_commit: bool = False,
+    **kwargs: Any,
+) -> None:
     """Chạy ngay trong tiến trình (không có worker); lỗi công việc nền chỉ ghi log."""
-    for k in ("at_front", "on_success", "on_failure", "job_id", "deduplicate", "retry", "at_time"):
+    for k in (
+        "at_front",
+        "on_success",
+        "on_failure",
+        "job_id",
+        "deduplicate",
+        "retry",
+        "at_time",
+    ):
         kwargs.pop(k, None)
 
     def run() -> None:
         try:
             call(method, **kwargs)
+            if enqueue_after_commit:  # worker thật commit riêng: giữ thay đổi của job (vd. xoá máy push hết hạn)
+                db().commit()
         except Exception:  # công việc nền lỗi không làm hỏng yêu cầu gọi
             log_error(title=f"enqueue {method} failed")
 
@@ -217,8 +271,21 @@ def enqueue(method: Any, queue: str = "default", timeout: Any = None, event: Any
         run()
 
 
-def sendmail(recipients: Any = None, subject: str | None = None, message: str | None = None, **kw: Any) -> None:
-    OUTBOX.append({"recipients": recipients, "subject": subject, "message": message, "at": now(), **kw})
+def sendmail(
+    recipients: Any = None,
+    subject: str | None = None,
+    message: str | None = None,
+    **kw: Any,
+) -> None:
+    OUTBOX.append(
+        {
+            "recipients": recipients,
+            "subject": subject,
+            "message": message,
+            "at": now(),
+            **kw,
+        }
+    )
     del OUTBOX[:-200]
     log.info("sendmail -> %s: %s", recipients, subject)
 
@@ -252,37 +319,77 @@ def set_user(user: str) -> None:
 
 # ---------------------------------------------------------------- bộ nhớ đệm (thay Redis)
 class _Cache:
+    """Thay Redis: giá trị pickle + hạn (TTL) tuỳ chọn; khoá hết hạn bị bỏ khi đọc/ghi."""
+
     def __init__(self) -> None:
         self._data: dict[str, bytes] = {}
+        self._expiry: dict[str, float] = {}
         self._lock = threading.Lock()
 
-    def get_value(self, key: str, generator: Callable[[], Any] | None = None, user: Any = None, expires: Any = False, **_kw: Any) -> Any:
+    def _alive(self, key: str) -> bool:
+        exp = self._expiry.get(key)
+        if exp is not None and exp <= time.monotonic():
+            self._data.pop(key, None)
+            self._expiry.pop(key, None)
+            return False
+        return key in self._data
+
+    def get_value(
+        self,
+        key: str,
+        generator: Callable[[], Any] | None = None,
+        user: Any = None,
+        expires: Any = False,
+        **_kw: Any,
+    ) -> Any:
         with self._lock:
-            raw = self._data.get(key)
+            raw = self._data.get(key) if self._alive(key) else None
         if raw is not None:
-            return pickle.loads(raw)  # noqa: S301  (dữ liệu do chính tiến trình ghi)
+            return pickle.loads(raw)
         if generator is not None:
             value = generator()
             self.set_value(key, value)
             return value
         return None
 
-    def set_value(self, key: str, val: Any, user: Any = None, expires_in_sec: Any = None, **_kw: Any) -> None:
+    def set_value(
+        self,
+        key: str,
+        val: Any,
+        user: Any = None,
+        expires_in_sec: Any = None,
+        **_kw: Any,
+    ) -> None:
         with self._lock:
             self._data[key] = pickle.dumps(val)
+            if expires_in_sec:
+                self._expiry[key] = time.monotonic() + float(expires_in_sec)
+            else:
+                self._expiry.pop(key, None)
+            if len(self._data) > 50_000:  # chặn phình bộ nhớ: dọn khoá hết hạn
+                for k in [k for k in list(self._data) if not self._alive(k)]:
+                    self._data.pop(k, None)
 
     def delete_value(self, keys: Any, **_kw: Any) -> None:
         with self._lock:
             for k in [keys] if isinstance(keys, str) else list(keys):
                 self._data.pop(k, None)
+                self._expiry.pop(k, None)
 
     def delete_keys(self, pattern: str) -> None:
         prefix = pattern.rstrip("*")
         with self._lock:
             for k in [k for k in self._data if k.startswith(prefix)]:
                 del self._data[k]
+                self._expiry.pop(k, None)
 
-    def hget(self, name: str, key: str, generator: Callable[[], Any] | None = None, **_kw: Any) -> Any:
+    def hget(
+        self,
+        name: str,
+        key: str,
+        generator: Callable[[], Any] | None = None,
+        **_kw: Any,
+    ) -> Any:
         mapping = self.get_value(name) or {}
         if key in mapping:
             return mapping[key]
@@ -325,19 +432,36 @@ def get_roles(user: str | None = None) -> list[str]:
         return cached
     if user == "Administrator":
         names = {r for r in db().get_all("Role", pluck="name")}
-        roles = sorted(names | {"Administrator", "System Manager", "Employee", "All", "Guest"})
+        roles = sorted(
+            names | {"Administrator", "System Manager", "Employee", "All", "Guest"}
+        )
     elif user == "Guest":
         roles = ["Guest", "All"]
     else:
-        held = db().get_all("Has Role", filters={"parent": user, "parenttype": "User"}, pluck="role")
+        held = db().get_all(
+            "Has Role", filters={"parent": user, "parenttype": "User"}, pluck="role"
+        )
         roles = sorted({"All", "Guest", *held})
     LOCAL.role_cache[user] = roles
     return roles
 
 
 _STUB_PERMS = [
-    {"role": "System Manager", "read": 1, "write": 1, "create": 1, "delete": 1, "submit": 1, "cancel": 1,
-     "print": 1, "export": 1, "report": 1, "share": 1, "email": 1, "select": 1},
+    {
+        "role": "System Manager",
+        "read": 1,
+        "write": 1,
+        "create": 1,
+        "delete": 1,
+        "submit": 1,
+        "cancel": 1,
+        "print": 1,
+        "export": 1,
+        "report": 1,
+        "share": 1,
+        "email": 1,
+        "select": 1,
+    },
     {"role": "All", "read": 1, "select": 1, "print": 1, "report": 1},
 ]
 
@@ -346,13 +470,24 @@ def _perm_rows(meta: _meta.Meta) -> list[dict[str, Any]]:
     return meta.permissions if meta.permissions or not meta.standard else _STUB_PERMS
 
 
-def has_permission(doctype: str, ptype: str = "read", doc: Any = None, user: str | None = None,
-                   throw: bool = False, parent_doctype: str | None = None, **_kw: Any) -> bool:
+def has_permission(
+    doctype: str,
+    ptype: str = "read",
+    doc: Any = None,
+    user: str | None = None,
+    throw: bool = False,
+    parent_doctype: str | None = None,
+    **_kw: Any,
+) -> bool:
     user = user or LOCAL.session.user
     ok = _has_permission(doctype, ptype, doc, user)
     if not ok and throw:
         LOCAL.response["http_status_code"] = 403
-        raise _exc.PermissionError(f"No permission for {doctype}" if doc is None else f"No permission for {doctype} {getattr(doc, 'name', '')}".strip())
+        raise _exc.PermissionError(
+            f"No permission for {doctype}"
+            if doc is None
+            else f"No permission for {doctype} {getattr(doc, 'name', '')}".strip()
+        )
     return ok
 
 
@@ -378,13 +513,29 @@ def _has_permission(doctype: str, ptype: str, doc: Any, user: str) -> bool:
 def _query_conditions(doctype: str, user: str) -> str:
     hooks = get_hooks("permission_query_conditions")
     paths = hooks.get(doctype, []) if isinstance(hooks, dict) else []
-    conds = [c for p in ([paths] if isinstance(paths, str) else list(paths)) if (c := call(p, user=user, doctype=doctype))]
+    conds = [
+        c
+        for p in ([paths] if isinstance(paths, str) else list(paths))
+        if (c := call(p, user=user, doctype=doctype))
+    ]
     return " and ".join(f"({c})" for c in conds)
 
 
 # ---------------------------------------------------------------- truy vấn
-_LIST_KEYS = ("filters", "fields", "or_filters", "order_by", "group_by", "limit_start", "limit_page_length", "pluck",
-              "distinct", "as_list", "extra_conditions", "for_update")
+_LIST_KEYS = (
+    "filters",
+    "fields",
+    "or_filters",
+    "order_by",
+    "group_by",
+    "limit_start",
+    "limit_page_length",
+    "pluck",
+    "distinct",
+    "as_list",
+    "extra_conditions",
+    "for_update",
+)
 
 
 def _query_args(kwargs: dict[str, Any]) -> dict[str, Any]:
@@ -419,7 +570,9 @@ def get_list(doctype: str, *args: Any, **kwargs: Any) -> list[Any]:
         if user != "Administrator":
             cond = _query_conditions(doctype, user)
             if cond:
-                kwargs["extra_conditions"] = " and ".join(filter(None, [kwargs.get("extra_conditions"), cond]))
+                kwargs["extra_conditions"] = " and ".join(
+                    filter(None, [kwargs.get("extra_conditions"), cond])
+                )
     kwargs.pop("user", None)
     return db().get_all(doctype, **_query_args(kwargs))
 
@@ -446,8 +599,12 @@ def _series_next(pattern: str) -> str:
             prefix += part
     d = db()
     d.begin()
-    d.conn.execute("create table if not exists `tabSeries` (name text primary key, current integer)")
-    row = d.conn.execute("select current from `tabSeries` where name = ?", [prefix]).fetchone()
+    d.conn.execute(
+        "create table if not exists `tabSeries` (name text primary key, current integer)"
+    )
+    row = d.conn.execute(
+        "select current from `tabSeries` where name = ?", [prefix]
+    ).fetchone()
     nxt = (row[0] if row else 0) + 1
     d.conn.execute(
         "insert into `tabSeries` (name, current) values (?, ?) on conflict(name) do update set current = excluded.current",
@@ -464,7 +621,9 @@ def set_new_name(doc: Document) -> None:
         field = rule.split(":", 1)[1]
         value = cstr(doc.get(field)).strip()
         if not value:
-            raise _exc.MandatoryError(f"{doc.doctype}: {field} is required to set the name")
+            raise _exc.MandatoryError(
+                f"{doc.doctype}: {field} is required to set the name"
+            )
         doc.name = value
     elif low.startswith("series:"):
         if not doc.name:
@@ -570,8 +729,14 @@ class Document:
                 self.__dict__[k] = v
         for f in meta.get_table_fields():
             child_rows = db().get_all(
-                f.options, filters={"parent": self.name, "parenttype": self.doctype, "parentfield": f.fieldname},
-                fields=["*"], order_by="idx asc, rowid asc",
+                f.options,
+                filters={
+                    "parent": self.name,
+                    "parenttype": self.doctype,
+                    "parentfield": f.fieldname,
+                },
+                fields=["*"],
+                order_by="idx asc, rowid asc",
             )
             kids = [Document({"doctype": f.options, **r}) for r in child_rows]
             for child in kids:
@@ -604,12 +769,21 @@ class Document:
 
     def append(self, key: str, value: Any = None) -> Document:
         field = self.meta.get_field(key)
-        child_dt = field.options if field is not None and field.fieldtype in ("Table", "Table MultiSelect") else None
+        child_dt = (
+            field.options
+            if field is not None and field.fieldtype in ("Table", "Table MultiSelect")
+            else None
+        )
         data = value._fields() if isinstance(value, Document) else dict(value or {})
         data["doctype"] = child_dt or data.get("doctype") or key
         child = Document(data)
         rows = self.__dict__.setdefault(key, [])
-        child.__dict__.update(idx=len(rows) + 1, parent=self.name, parenttype=self.doctype, parentfield=key)
+        child.__dict__.update(
+            idx=len(rows) + 1,
+            parent=self.name,
+            parenttype=self.doctype,
+            parentfield=key,
+        )
         rows.append(child)
         return child
 
@@ -617,7 +791,13 @@ class Document:
         value = self.__dict__.get(key)
         return default if value is None else value
 
-    def as_dict(self, no_nulls: bool = False, convert_dates_to_str: bool = False, no_default_fields: bool = False, **_kw: Any) -> _dict:
+    def as_dict(
+        self,
+        no_nulls: bool = False,
+        convert_dates_to_str: bool = False,
+        no_default_fields: bool = False,
+        **_kw: Any,
+    ) -> _dict:
         out = _dict()
         for k, v in self._fields().items():
             if isinstance(v, list) and v and all(isinstance(r, Document) for r in v):
@@ -638,7 +818,11 @@ class Document:
                         default = _util.nowdate()
                     elif default == "Now":
                         default = now()
-                    self.__dict__[f.fieldname] = coerce(f.fieldtype, default) if f.fieldtype in _NUMERIC else default
+                    self.__dict__[f.fieldname] = (
+                        coerce(f.fieldtype, default)
+                        if f.fieldtype in _NUMERIC
+                        else default
+                    )
                 elif f.fieldtype in _NUMERIC:
                     self.__dict__[f.fieldname] = 0
         if self.__dict__.get("docstatus") is None:
@@ -654,14 +838,26 @@ class Document:
         ]
         if missing:
             LOCAL.response["http_status_code"] = 417
-            raise _exc.MandatoryError(f"{self.doctype}: Value missing for: {', '.join(missing)}")
+            raise _exc.MandatoryError(
+                f"{self.doctype}: Value missing for: {', '.join(missing)}"
+            )
 
     def _check_unique(self) -> None:
         for f in self.meta.column_fields():
-            if f.get("unique") and f.fieldname != "name" and self.__dict__.get(f.fieldname) not in (None, ""):
-                rows = db().get_all(self.doctype, filters={f.fieldname: self.__dict__[f.fieldname]}, fields=["name"])
+            if (
+                f.get("unique")
+                and f.fieldname != "name"
+                and self.__dict__.get(f.fieldname) not in (None, "")
+            ):
+                rows = db().get_all(
+                    self.doctype,
+                    filters={f.fieldname: self.__dict__[f.fieldname]},
+                    fields=["name"],
+                )
                 if any(r["name"] != self.name for r in rows):
-                    raise _exc.DuplicateEntryError(self.doctype, self.name, f"{f.fieldname} must be unique")
+                    raise _exc.DuplicateEntryError(
+                        self.doctype, self.name, f"{f.fieldname} must be unique"
+                    )
 
     # -- hook / sự kiện
     def run_method(self, event: str, *args: Any, **kwargs: Any) -> None:
@@ -675,7 +871,11 @@ class Document:
         return has_permission(self.doctype, ptype, self, user)
 
     def _perm(self, ptype: str, ignore: Any) -> None:
-        if ignore or self.flags.ignore_permissions or (LOCAL.flags.get("vita_method") and self.doctype.startswith("Vita ")):
+        if (
+            ignore
+            or self.flags.ignore_permissions
+            or (LOCAL.flags.get("vita_method") and self.doctype.startswith("Vita "))
+        ):
             return
         self.check_permission(ptype)
 
@@ -699,7 +899,12 @@ class Document:
                 [self.name, self.doctype, f.fieldname],
             )
             for i, child in enumerate(rows, start=1):
-                child.__dict__.update(idx=i, parent=self.name, parenttype=self.doctype, parentfield=f.fieldname)
+                child.__dict__.update(
+                    idx=i,
+                    parent=self.name,
+                    parenttype=self.doctype,
+                    parentfield=f.fieldname,
+                )
                 child.apply_defaults()
                 if not child.name:
                     child.__dict__["name"] = generate_hash(length=10)
@@ -710,8 +915,15 @@ class Document:
                 d.insert_row(f.options, child._fields())
                 child._new = False
 
-    def insert(self, ignore_permissions: Any = None, ignore_links: Any = None, ignore_if_duplicate: bool = False,
-               ignore_mandatory: Any = None, set_name: str | None = None, set_child_names: bool = True) -> Document:
+    def insert(
+        self,
+        ignore_permissions: Any = None,
+        ignore_links: Any = None,
+        ignore_if_duplicate: bool = False,
+        ignore_mandatory: Any = None,
+        set_name: str | None = None,
+        set_child_names: bool = True,
+    ) -> Document:
         if ignore_mandatory:
             self.flags.ignore_mandatory = True
         self._perm("create", ignore_permissions)
@@ -728,7 +940,13 @@ class Document:
         self._check_unique()
         d = db()
         if self.meta.issingle:
-            d.set_single_value(self.doctype, {f.fieldname: self.__dict__.get(f.fieldname) for f in self.meta.column_fields()})
+            d.set_single_value(
+                self.doctype,
+                {
+                    f.fieldname: self.__dict__.get(f.fieldname)
+                    for f in self.meta.column_fields()
+                },
+            )
         else:
             try:
                 d.insert_row(self.doctype, self._fields())
@@ -744,7 +962,9 @@ class Document:
         self.run_method("on_change")
         return self
 
-    def save(self, ignore_permissions: Any = None, ignore_version: Any = None, **_kw: Any) -> Document:
+    def save(
+        self, ignore_permissions: Any = None, ignore_version: Any = None, **_kw: Any
+    ) -> Document:
         if self.is_new():
             return self.insert(ignore_permissions=ignore_permissions)
         self._perm("write", ignore_permissions)
@@ -759,7 +979,13 @@ class Document:
         self._check_unique()
         d = db()
         if self.meta.issingle:
-            d.set_single_value(self.doctype, {f.fieldname: self.__dict__.get(f.fieldname) for f in self.meta.column_fields()})
+            d.set_single_value(
+                self.doctype,
+                {
+                    f.fieldname: self.__dict__.get(f.fieldname)
+                    for f in self.meta.column_fields()
+                },
+            )
         else:
             d.update_row(self.doctype, self.name, self._fields())
             self._write_children()
@@ -787,9 +1013,18 @@ class Document:
         return self
 
     def delete(self, ignore_permissions: bool = False, force: bool = False) -> None:
-        delete_doc(self.doctype, self.name, ignore_permissions=ignore_permissions, force=force)
+        delete_doc(
+            self.doctype, self.name, ignore_permissions=ignore_permissions, force=force
+        )
 
-    def db_set(self, fieldname: Any, value: Any = None, update_modified: bool = True, notify: bool = False, commit: bool = False) -> None:
+    def db_set(
+        self,
+        fieldname: Any,
+        value: Any = None,
+        update_modified: bool = True,
+        notify: bool = False,
+        commit: bool = False,
+    ) -> None:
         values = dict(fieldname) if isinstance(fieldname, dict) else {fieldname: value}
         self.__dict__.update(values)
         db().set_value(self.doctype, self.name, values, update_modified=update_modified)
@@ -801,10 +1036,17 @@ class Document:
         self.__dict__.update(fresh.__dict__)
         return self
 
-    def add_comment(self, comment_type: str = "Comment", text: str | None = None, **_kw: Any) -> Document:
+    def add_comment(
+        self, comment_type: str = "Comment", text: str | None = None, **_kw: Any
+    ) -> Document:
         return Document(
-            {"doctype": "Comment", "comment_type": comment_type, "reference_doctype": self.doctype,
-             "reference_name": self.name, "content": text}
+            {
+                "doctype": "Comment",
+                "comment_type": comment_type,
+                "reference_doctype": self.doctype,
+                "reference_name": self.name,
+                "content": text,
+            }
         ).insert(ignore_permissions=True)
 
     def get_title(self) -> str:
@@ -833,9 +1075,18 @@ def new_doc(doctype: str, *_a: Any, **kwargs: Any) -> Document:
     return doc
 
 
-def delete_doc(doctype: str, name: str | None = None, force: Any = 0, ignore_doctypes: Any = None,
-               for_reload: bool = False, ignore_permissions: bool = False, flags: Any = None,
-               ignore_on_trash: bool = False, ignore_missing: bool = True, delete_permanently: bool = False) -> None:
+def delete_doc(
+    doctype: str,
+    name: str | None = None,
+    force: Any = 0,
+    ignore_doctypes: Any = None,
+    for_reload: bool = False,
+    ignore_permissions: bool = False,
+    flags: Any = None,
+    ignore_on_trash: bool = False,
+    ignore_missing: bool = True,
+    delete_permanently: bool = False,
+) -> None:
     d = db()
     if not d.exists(doctype, name):
         if ignore_missing:
@@ -866,7 +1117,11 @@ def parse_json(val: Any) -> Any:
 
 
 # ---------------------------------------------------------------- Custom Field (setup/custom_fields.py)
-def create_custom_fields(custom_fields: dict[Any, list[dict[str, Any]]], ignore_validate: bool = False, update: bool = True) -> None:
+def create_custom_fields(
+    custom_fields: dict[Any, list[dict[str, Any]]],
+    ignore_validate: bool = False,
+    update: bool = True,
+) -> None:
     for dts, fields in custom_fields.items():
         names = [dts] if isinstance(dts, str) else list(dts)
         for dt_name in names:
@@ -877,7 +1132,9 @@ def create_custom_fields(custom_fields: dict[Any, list[dict[str, Any]]], ignore_
 
 
 def make_get_request(url: str, **_kw: Any) -> Any:
-    raise ConnectionError("dev-live: không gọi mạng ngoài (enable_external_geocoding=False)")
+    raise ConnectionError(
+        "dev-live: không gọi mạng ngoài (enable_external_geocoding=False)"
+    )
 
 
 def get_csrf_token() -> str:
@@ -903,20 +1160,35 @@ def get_logged_user() -> str:
     return LOCAL.session.user
 
 
-def _client_get(doctype: str, name: str | None = None, filters: Any = None, **_kw: Any) -> Any:
+def _client_get(
+    doctype: str, name: str | None = None, filters: Any = None, **_kw: Any
+) -> Any:
     doc = Document(doctype, name if name else db().get_value(doctype, filters, "name"))
     doc.check_permission("read")
     return doc.as_dict()
 
 
-def _client_get_list(doctype: str, fields: Any = None, filters: Any = None, order_by: str | None = None,
-                     limit_start: int = 0, limit_page_length: int = 20, **_kw: Any) -> Any:
+def _client_get_list(
+    doctype: str,
+    fields: Any = None,
+    filters: Any = None,
+    order_by: str | None = None,
+    limit_start: int = 0,
+    limit_page_length: int = 20,
+    **_kw: Any,
+) -> Any:
     if isinstance(filters, str):
         filters = json.loads(filters)
     if isinstance(fields, str):
         fields = json.loads(fields)
-    return get_list(doctype, fields=fields, filters=filters, order_by=order_by, limit_start=limit_start,
-                    limit_page_length=limit_page_length)
+    return get_list(
+        doctype,
+        fields=fields,
+        filters=filters,
+        order_by=order_by,
+        limit_start=limit_start,
+        limit_page_length=limit_page_length,
+    )
 
 
 def _client_get_count(doctype: str, filters: Any = None, **_kw: Any) -> int:
@@ -945,44 +1217,96 @@ def install(database: Database) -> _FrappeModule:
     DB = database
     set_session_user_getter(lambda: LOCAL.session.user)
     exports: dict[str, Any] = {
-        "whitelist": whitelist, "get_attr": get_attr, "call": call, "get_hooks": get_hooks,
-        "msgprint": msgprint, "throw": throw, "errprint": errprint, "get_traceback": get_traceback,
-        "log_error": log_error, "logger": logger, "enqueue": enqueue, "sendmail": sendmail,
-        "get_request_header": get_request_header, "generate_hash": generate_hash,
-        "clear_cache": clear_cache, "set_user": set_user, "cache": cache, "get_meta": get_meta,
-        "get_roles": get_roles, "has_permission": has_permission, "get_all": get_all, "get_list": get_list,
-        "get_doc": get_doc, "get_cached_doc": get_cached_doc, "new_doc": new_doc, "delete_doc": delete_doc,
-        "as_json": as_json, "parse_json": parse_json, "_dict": _dict, "Document": Document,
+        "whitelist": whitelist,
+        "get_attr": get_attr,
+        "call": call,
+        "get_hooks": get_hooks,
+        "msgprint": msgprint,
+        "throw": throw,
+        "errprint": errprint,
+        "get_traceback": get_traceback,
+        "log_error": log_error,
+        "logger": logger,
+        "enqueue": enqueue,
+        "sendmail": sendmail,
+        "get_request_header": get_request_header,
+        "generate_hash": generate_hash,
+        "clear_cache": clear_cache,
+        "set_user": set_user,
+        "cache": cache,
+        "get_meta": get_meta,
+        "get_roles": get_roles,
+        "has_permission": has_permission,
+        "get_all": get_all,
+        "get_list": get_list,
+        "get_doc": get_doc,
+        "get_cached_doc": get_cached_doc,
+        "new_doc": new_doc,
+        "delete_doc": delete_doc,
+        "as_json": as_json,
+        "parse_json": parse_json,
+        "_dict": _dict,
+        "Document": Document,
         "get_cached_value": lambda dt, dn, f, **kw: database.get_value(dt, dn, f),
         "ping": ping,
     }
     for k, v in exports.items():
         setattr(frappe, k, v)
-    for name in ("ValidationError", "PermissionError", "AuthenticationError", "DoesNotExistError", "NameError",
-                 "DuplicateEntryError", "MandatoryError", "LinkValidationError", "UpdateAfterSubmitError",
-                 "DocstatusTransitionError", "Redirect"):
+    for name in (
+        "ValidationError",
+        "PermissionError",
+        "AuthenticationError",
+        "DoesNotExistError",
+        "NameError",
+        "DuplicateEntryError",
+        "MandatoryError",
+        "LinkValidationError",
+        "UpdateAfterSubmitError",
+        "DocstatusTransitionError",
+        "Redirect",
+    ):
         setattr(frappe, name, getattr(_exc, name))
     sys.modules["frappe"] = frappe
-    _make_module("frappe.exceptions", **{n: v for n, v in vars(_exc).items() if isinstance(v, type)})
+    _make_module(
+        "frappe.exceptions",
+        **{n: v for n, v in vars(_exc).items() if isinstance(v, type)},
+    )
     _make_module(
         "frappe.utils",
-        getdate=_util.getdate, get_datetime=_util.get_datetime, now_datetime=_util.now_datetime, now=_util.now,
-        nowdate=_util.nowdate, today=_util.today, add_days=_util.add_days, add_months=_util.add_months,
-        date_diff=_util.date_diff, get_first_day=_util.get_first_day, get_last_day=_util.get_last_day,
-        flt=_util.flt, cint=_util.cint, cstr=_util.cstr,
+        getdate=_util.getdate,
+        get_datetime=_util.get_datetime,
+        now_datetime=_util.now_datetime,
+        now=_util.now,
+        nowdate=_util.nowdate,
+        today=_util.today,
+        add_days=_util.add_days,
+        add_months=_util.add_months,
+        date_diff=_util.date_diff,
+        get_first_day=_util.get_first_day,
+        get_last_day=_util.get_last_day,
+        flt=_util.flt,
+        cint=_util.cint,
+        cstr=_util.cstr,
     )
     _make_module("frappe.model")
     _make_module("frappe.model.document", Document=Document)
     _make_module("frappe.custom")
     _make_module("frappe.custom.doctype")
     _make_module("frappe.custom.doctype.custom_field")
-    _make_module("frappe.custom.doctype.custom_field.custom_field", create_custom_fields=create_custom_fields)
+    _make_module(
+        "frappe.custom.doctype.custom_field.custom_field",
+        create_custom_fields=create_custom_fields,
+    )
     _make_module("frappe.sessions", get_csrf_token=get_csrf_token)
     _make_module("frappe.integrations")
     _make_module("frappe.integrations.utils", make_get_request=make_get_request)
     _make_module("frappe.auth", get_logged_user=get_logged_user)
-    _make_module("frappe.client", get=whitelist()(_client_get), get_list=whitelist()(_client_get_list),
-                 get_count=whitelist()(_client_get_count))
+    _make_module(
+        "frappe.client",
+        get=whitelist()(_client_get),
+        get_list=whitelist()(_client_get_list),
+        get_count=whitelist()(_client_get_count),
+    )
     _make_module("frappe.handler", ping=ping)
     return frappe
 
@@ -990,7 +1314,10 @@ def install(database: Database) -> _FrappeModule:
 def server_messages() -> str | None:
     if not LOCAL.message_log:
         return None
-    return json.dumps([json.dumps(m, ensure_ascii=False) for m in LOCAL.message_log], ensure_ascii=False)
+    return json.dumps(
+        [json.dumps(m, ensure_ascii=False) for m in LOCAL.message_log],
+        ensure_ascii=False,
+    )
 
 
 # giữ tham chiếu để linter không báo import thừa

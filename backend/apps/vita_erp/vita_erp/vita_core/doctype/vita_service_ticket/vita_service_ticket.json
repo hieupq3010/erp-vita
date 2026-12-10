@@ -1,0 +1,108 @@
+{
+	"doctype": "DocType",
+	"name": "Vita Service Ticket",
+	"module": "Vita Core",
+	"modified": "2026-12-09 00:00:00.000000",
+	"autoname": "hash",
+	"engine": "InnoDB",
+	"track_changes": 1,
+	"issingle": 0,
+	"is_submittable": 0,
+	"fields": [
+		{
+			"fieldname": "customer",
+			"fieldtype": "Data",
+			"label": "Customer",
+			"reqd": 1,
+			"in_list_view": 1
+		},
+		{
+			"fieldname": "subject",
+			"fieldtype": "Data",
+			"label": "Subject",
+			"reqd": 1,
+			"in_list_view": 1
+		},
+		{
+			"fieldname": "ticket_type",
+			"fieldtype": "Select",
+			"label": "Ticket Type",
+			"options": "INSTALL\nREPAIR\nMAINTENANCE\nTRAINING\nOTHER"
+		},
+		{
+			"fieldname": "priority",
+			"fieldtype": "Select",
+			"label": "Priority",
+			"options": "LOW\nNORMAL\nHIGH\nURGENT"
+		},
+		{
+			"fieldname": "status",
+			"fieldtype": "Select",
+			"label": "Status",
+			"options": "NEW\nASSIGNED\nIN_PROGRESS\nRESOLVED\nCLOSED\nCANCELLED"
+		},
+		{
+			"fieldname": "technician",
+			"fieldtype": "Data",
+			"label": "Technician"
+		},
+		{
+			"fieldname": "device",
+			"fieldtype": "Data",
+			"label": "Device"
+		},
+		{
+			"fieldname": "scheduled_on",
+			"fieldtype": "Date",
+			"label": "Scheduled On"
+		},
+		{
+			"fieldname": "description",
+			"fieldtype": "Text",
+			"label": "Description"
+		},
+		{
+			"fieldname": "resolution",
+			"fieldtype": "Small Text",
+			"label": "Resolution"
+		},
+		{
+			"fieldname": "resolved_on",
+			"fieldtype": "Date",
+			"label": "Resolved On"
+		},
+		{
+			"fieldname": "deal",
+			"fieldtype": "Data",
+			"label": "Deal"
+		},
+		{
+			"fieldname": "department",
+			"fieldtype": "Link",
+			"label": "Phòng ban",
+			"options": "Department"
+		},
+		{
+			"fieldname": "branch",
+			"fieldtype": "Link",
+			"label": "Chi nhánh",
+			"options": "Branch"
+		}
+	],
+	"permissions": [
+		{
+			"role": "System Manager",
+			"read": 1,
+			"write": 1,
+			"create": 1,
+			"delete": 1
+		},
+		{
+			"role": "Employee",
+			"read": 1,
+			"print": 1,
+			"export": 1,
+			"report": 1
+		}
+	]
+}

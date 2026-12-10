@@ -1,4 +1,3 @@
-# ruff: noqa: E501
 """Nhập lead hàng loạt: dry-run trước, commit chỉ tạo dòng hợp lệ qua `create_lead` (đã kiểm quyền)."""
 
 from __future__ import annotations

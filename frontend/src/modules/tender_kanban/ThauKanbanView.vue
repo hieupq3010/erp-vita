@@ -9,10 +9,11 @@ import { formatVnd } from '../../core/money'
 import { session } from '../../core/session'
 import { runAction } from '../../core/useAsync'
 import BaseField from '../../design-system/BaseField.vue'
-import BaseKanbanBoard, { type KanbanColumn } from '../../design-system/BaseKanbanBoard.vue'
+import BaseKanbanBoard, { type KanbanColumn, type KanbanMove } from '../../design-system/BaseKanbanBoard.vue'
 import BasePageHeader from '../../design-system/BasePageHeader.vue'
 import BaseSlideOverDrawer from '../../design-system/BaseSlideOverDrawer.vue'
-import { toastError, toastOk } from '../../design-system/toast'
+import { toastOk } from '../../design-system/toast'
+import { usePromiseGate } from '../../design-system/usePromiseGate'
 import { loadBoard, moveTender } from './api'
 import { SLA_LABEL, canDrag, canDropOn, defaultStatus, deadlineTone, needsResult, statusChoices } from './logic'
 import { createPackage } from './packageApi'
@@ -36,7 +37,7 @@ const board = ref<Board | null>(null)
 const loading = ref(true)
 const error = ref<string | null>(null)
 const forbidden = ref(false)
-const pending = ref<{ card: KCard; column: ColumnKey } | null>(null)
+const resultGate = usePromiseGate<{ kq: KetQua; status: string }>()
 const ketQua = ref<KetQua>('thang')
 const trangThai = ref('')
 const creating = ref(false)
@@ -50,8 +51,8 @@ const choices = computed(() => statusChoices(ketQua.value))
 const columns = computed<KanbanColumn[]>(() => (board.value?.columns ?? []).map((c) => ({ key: c.key, label: c.label })))
 const cards = computed<KCard[]>(() => (board.value?.columns ?? []).flatMap((c) => c.cards.map((card) => ({ ...card, col: c.key }))))
 
-async function load(): Promise<void> {
-  loading.value = true
+async function load(silent = false): Promise<void> {
+  if (!silent) loading.value = true
   error.value = null
   try {
     board.value = await loadBoard(query)
@@ -63,27 +64,27 @@ async function load(): Promise<void> {
   }
 }
 
-async function commit(card: KCard, column: ColumnKey, kq: KetQua | '', status: string): Promise<void> {
-  const ok = await runAction(() => moveTender(card.name, column, kq, status), (m) => toastError(m), 'Không chuyển được gói thầu.')
-  if (ok) toastOk(`Đã chuyển "${card.tender_name}"`)
-  await load()
-}
-
-function onMove(card: KCard, to: string): void {
-  const column = to as ColumnKey
+/** Kéo thả: optimistic ở BaseKanbanBoard; server từ chối (RBAC/guard giai đoạn) thì ném lỗi để thẻ hoàn tác + toast lý do. */
+async function onMove(m: KanbanMove<KCard>): Promise<boolean> {
+  const column = m.to as ColumnKey
+  let kq: KetQua | '' = ''
+  let status = ''
   if (needsResult(column)) {
     ketQua.value = 'thang'
     trangThai.value = defaultStatus('thang')
-    pending.value = { card, column }
-    return
+    const r = await resultGate.ask()
+    if (r === null) return false
+    kq = r.kq
+    status = r.status
   }
-  void commit(card, column, '', '')
+  await moveTender(m.card.name, column, kq, status)
+  toastOk(`Đã chuyển "${m.card.tender_name}"`)
+  await load(true)
+  return true
 }
 
 function confirmResult(): void {
-  const p = pending.value
-  pending.value = null
-  if (p) void commit(p.card, p.column, ketQua.value, trangThai.value)
+  resultGate.answer({ kq: ketQua.value, status: trangThai.value })
 }
 
 function openCreate(): void {
@@ -123,21 +124,21 @@ onMounted(() => void load())
       <template #actions><button v-if="canCreate" type="button" class="bbtn primary" @click="openCreate">Tạo gói thầu</button></template>
     </BasePageHeader>
 
-    <form class="bfilter" @submit.prevent="load">
+    <form class="bfilter" @submit.prevent="load()">
       <div class="bchips" role="group" aria-label="Bộ lọc nhanh">
         <button v-for="k in KINDS" :key="k.key" type="button" class="bchip" :aria-pressed="query.kind === k.key" @click="((query.kind = k.key), load())">{{ k.label }}</button>
       </div>
       <input v-model="query.search" type="search" placeholder="Tìm gói thầu" aria-label="Tìm kiếm" />
       <input v-model="query.hospital" type="text" placeholder="Bệnh viện" aria-label="Bệnh viện" />
       <input v-model="query.owner" type="text" placeholder="Phụ trách" aria-label="Phụ trách" />
-      <select v-model="query.sla" aria-label="SLA hạn đóng thầu" @change="load">
+      <select v-model="query.sla" aria-label="SLA hạn đóng thầu" @change="load()">
         <option value="">Mọi hạn đóng thầu</option>
         <option v-for="(label, k) in SLA_LABEL" :key="k" :value="k as SlaBucket">{{ label }}</option>
       </select>
       <button type="submit" class="bbtn">Lọc</button>
     </form>
 
-    <p v-if="error" class="bnote error" role="alert">{{ error }} <button type="button" class="bbtn" @click="load">Thử lại</button></p>
+    <p v-if="error" class="bnote error" role="alert">{{ error }} <button type="button" class="bbtn" @click="load()">Thử lại</button></p>
     <p v-if="loading" class="bnote" aria-busy="true">Đang tải…</p>
     <BaseKanbanBoard
       v-else-if="board"
@@ -149,7 +150,7 @@ onMounted(() => void load())
       :can-drop="(c: KCard, to: string) => canDropOn(c, to as ColumnKey, canWrite)"
       label="Gói thầu theo giai đoạn"
       empty-text="Không có gói thầu"
-      @move="onMove"
+      :on-move="onMove"
       @open="(c: KCard) => router.push(`/vita/tender/kanban/${c.name}`)"
     >
       <template #card="{ card }">
@@ -163,7 +164,7 @@ onMounted(() => void load())
       </template>
     </BaseKanbanBoard>
 
-    <BaseSlideOverDrawer :open="pending !== null" title="Kết quả gói thầu" @close="pending = null">
+    <BaseSlideOverDrawer :open="resultGate.isOpen.value" title="Kết quả gói thầu" @close="resultGate.answer(null)">
       <form class="bform" @submit.prevent="confirmResult">
         <fieldset class="full">
           <legend class="meta">Kết quả</legend>
@@ -175,7 +176,7 @@ onMounted(() => void load())
         </BaseField>
       </form>
       <template #footer>
-        <button type="button" class="bbtn" @click="pending = null">Hủy</button>
+        <button type="button" class="bbtn" @click="resultGate.answer(null)">Hủy</button>
         <button type="button" class="bbtn primary" @click="confirmResult">Xác nhận</button>
       </template>
     </BaseSlideOverDrawer>

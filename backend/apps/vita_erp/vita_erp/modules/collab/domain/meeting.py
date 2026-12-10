@@ -1,4 +1,3 @@
-# ruff: noqa: E501
 """Cuộc họp: agenda, vai trò, biên bản, action items -> kế hoạch sinh việc idempotent."""
 
 from __future__ import annotations

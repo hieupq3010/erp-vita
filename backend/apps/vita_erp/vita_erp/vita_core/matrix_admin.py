@@ -172,3 +172,29 @@ def matrix_from_cache(data: Any) -> dict[str, tuple[rbac.Grant, ...]] | None:
     except (ValueError, TypeError, IndexError):
         return None
     return out
+
+
+@dataclass(frozen=True)
+class PositionRow:
+    position: str
+    module: str
+    action: str
+    scopes_text: str
+
+
+def plan_comment_backfill(rows: Sequence[PositionRow]) -> tuple[PositionRow, ...]:
+    """Vá khi thêm action `comment`: vị trí có `write` ở một module thì có `comment` cùng phạm vi.
+
+    Chỉ THÊM dòng còn thiếu (không sửa dòng `comment` đã có, không cấp cho vị trí chỉ có `read`):
+    quyền `read` một mình không đủ để ghi ghi chú. Kết quả sắp xếp ổn định, idempotent.
+    """
+    have = {(r.position, r.module) for r in rows if r.action == "comment"}
+    out: dict[tuple[str, str], PositionRow] = {}
+    for r in sorted(rows, key=lambda x: (x.position, x.module, x.action)):
+        key = (r.position, r.module)
+        if r.action != "write" or key in have:
+            continue
+        scopes = ",".join(normalize_scopes_text(r.scopes_text))
+        if scopes:
+            out[key] = PositionRow(r.position, r.module, "comment", scopes)
+    return tuple(out.values())

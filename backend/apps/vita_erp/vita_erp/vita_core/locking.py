@@ -19,7 +19,7 @@ def lock_rows_sql(doctype: str, where_column: str) -> str:
     """
     if not _DOCTYPE.fullmatch(doctype) or not _IDENT.fullmatch(where_column):
         raise ValueError("invalid doctype or column for lock query")
-    return f"select name from `tab{doctype}` where `{where_column}` = %s order by name for update"  # noqa: S608
+    return f"select name from `tab{doctype}` where `{where_column}` = %s order by name for update"
 
 
 LOCK_BATCHES_OF_ITEM = lock_rows_sql("Batch", "item")

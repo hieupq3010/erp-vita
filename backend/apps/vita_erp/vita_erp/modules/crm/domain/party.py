@@ -1,4 +1,3 @@
-# ruff: noqa: E501
 """Chuẩn hoá tên/SĐT/MST và đối chiếu trùng khách (thuần, không I/O)."""
 
 from __future__ import annotations

@@ -20,12 +20,12 @@ const isActive = (r: string): boolean => route.path === r || route.path.startsWi
     </div>
     <div v-for="g in groups" :key="g.title" class="bside-group">
       <button type="button" class="bside-title" :aria-expanded="collapsed[g.title] !== true" @click="collapsed[g.title] = collapsed[g.title] !== true">
-        {{ g.title }}<BaseIcon name="down" />
+        {{ g.title }}<BaseIcon name="down" :size="16" />
       </button>
       <ul v-show="collapsed[g.title] !== true" class="bside-links">
         <li v-for="i in g.items" :key="i.route">
-          <router-link :to="i.route" class="bside-link" :class="{ active: isActive(i.route) }" :aria-current="isActive(i.route) ? 'page' : undefined" @click="emit('navigate')">
-            <BaseIcon :name="i.icon" />{{ i.label }}
+          <router-link :to="i.route" class="bside-link nav-item" :class="{ active: isActive(i.route) }" :aria-current="isActive(i.route) ? 'page' : undefined" @click="emit('navigate')">
+            <BaseIcon :name="i.icon" :size="18" />{{ i.label }}
           </router-link>
         </li>
       </ul>

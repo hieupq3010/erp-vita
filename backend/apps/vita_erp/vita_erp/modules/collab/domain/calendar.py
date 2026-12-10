@@ -80,6 +80,38 @@ def find_conflicts(new: Event, existing: Sequence[Event]) -> tuple[Conflict, ...
     return tuple(res)
 
 
+BUSY_STATUS = "BUSY"
+CONFLICT_STATUS = "CONFLICT"
+
+
+def conflict_view(c: Conflict, other: Event, viewer: str) -> dict[str, object]:
+    """Xung đột trả cho client. Sự kiện RIÊNG TƯ mà `viewer` không phải chủ/người được mời: KHÔNG
+    lộ id/tiêu đề/phòng/người dự của sự kiện đó, chỉ giờ + BUSY (`event_id` = None).
+    `kind`/`resource` là phòng/người do chính người gọi hỏi, không phải dữ liệu của sự kiện đó."""
+    base: dict[str, object] = {
+        "kind": c.kind,
+        "resource": c.resource,
+        "start": other.start.isoformat(),
+        "end": other.end.isoformat(),
+    }
+    if can_see_details(other, viewer):
+        return {
+            **base,
+            "other_id": other.id,
+            "event_id": other.id,
+            "status": CONFLICT_STATUS,
+            "is_private": other.visibility is Visibility.PRIVATE,
+        }
+    return {**base, "other_id": None, "event_id": None, "status": BUSY_STATUS, "is_private": True}
+
+
+def conflict_views(
+    found: Sequence[Conflict], existing: Sequence[Event], viewer: str
+) -> list[dict[str, object]]:
+    by_id = {e.id: e for e in existing}
+    return [conflict_view(c, by_id[c.other_id], viewer) for c in found if c.other_id in by_id]
+
+
 def room_over_capacity(attendee_count: int, capacity: int) -> bool:
     """Quá sức chứa chỉ cảnh báo, không chặn."""
     return capacity > 0 and attendee_count > capacity

@@ -1,4 +1,3 @@
-# ruff: noqa: E501
 """Dịch vụ danh mục dự án: tổng quan, chi tiết (WBS/Gantt/mốc/rủi ro), rủi ro, tạo dự án theo mẫu."""
 
 from __future__ import annotations

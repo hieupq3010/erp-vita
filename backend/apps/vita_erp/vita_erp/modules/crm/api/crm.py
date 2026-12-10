@@ -29,8 +29,8 @@ def list_leads(kind: str = "dang_mo", search: str = "") -> list[dict[str, Any]]:
 @frappe.whitelist(methods=["POST"])
 @module_guard(M)
 @map_errors
-def create_lead(fields: Any) -> dict[str, Any]:
-    return svc.create_lead(_json(fields, {}))
+def create_lead(fields: Any, auto_assign: Any = 0) -> dict[str, Any]:
+    return svc.create_lead(_json(fields, {}), bool(int(auto_assign)))
 
 
 @frappe.whitelist(methods=["POST"])

@@ -1,4 +1,3 @@
-# ruff: noqa: E501
 """Tiến độ % tự tính (số nguyên 0..100, không float).
 
 Mỗi mục (checklist hoặc việc con) có trọng số bằng nhau; trung bình lấy phần nguyên. Việc Completed = 100.

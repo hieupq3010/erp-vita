@@ -25,11 +25,11 @@ TEST_LOG="${TEST_LOG:-$BENCH_DIR/vita-run-tests.log}"
 [ -d "$APP_SRC" ] || { echo "Không thấy $APP_SRC" >&2; exit 2; }
 
 setup() {
-  # 1. Bench + frappe v15 (bỏ qua build asset ở bước init cho nhanh; vita_erp build riêng khi cần E2E)
+  # 1. Bench + frappe v16 (bỏ qua build asset ở bước init cho nhanh; vita_erp build riêng khi cần E2E)
   if [ ! -d "$BENCH_DIR/apps/frappe" ]; then
     mkdir -p "$(dirname "$BENCH_DIR")"
     (cd "$(dirname "$BENCH_DIR")" && bench init --skip-redis-config-generation --skip-assets \
-      --frappe-branch version-15 "$(basename "$BENCH_DIR")")
+      --frappe-branch version-16 "$(basename "$BENCH_DIR")")
   fi
   cd "$BENCH_DIR"
   bench set-config -g db_host "$DB_HOST"
@@ -37,8 +37,8 @@ setup() {
   bench set-config -g redis_queue "redis://$REDIS_HOST:6379/1"
   bench set-config -g redis_socketio "redis://$REDIS_HOST:6379/2"
 
-  # 2. ERPNext v15
-  [ -d apps/erpnext ] || bench get-app --branch version-15 erpnext
+  # 2. ERPNext v16
+  [ -d apps/erpnext ] || bench get-app --branch version-16 erpnext
 
   # 3. vita_erp từ thư mục con monorepo: symlink + pip -e + apps.txt (bench get-app không nhận thư mục con).
   if [ -e apps/vita_erp ] && [ ! -L apps/vita_erp ]; then

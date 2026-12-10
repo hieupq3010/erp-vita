@@ -1,5 +1,4 @@
 # pyright: basic
-# ruff: noqa: E501
 """API Shell: tìm kiếm chung theo quyền, đã-xem, ghim ứng dụng, menu theo vị trí, tài khoản, khối trang chủ.
 
 Mọi quyết định quyền ở server: tìm kiếm lọc từng bản ghi bằng ma trận Vị trí (scope), không tin FE.
@@ -9,16 +8,19 @@ Mọi quyết định quyền ở server: tìm kiếm lọc từng bản ghi b�
 from __future__ import annotations
 
 import json
-from datetime import date, timedelta
+import logging
+from datetime import date
+from decimal import Decimal
 from typing import Any, cast
 
 import frappe  # type: ignore[import-not-found]
 
-from . import frappe_api, rbac, shell_logic
+from . import approver_queue, frappe_api, home_catalog, rbac, shell_logic
 from .doctype_map import DOCTYPE_MODULE
 from .errors import InvalidArgumentError, PermissionDeniedError
 from .shell_logic import SearchSource
 
+_LOG = logging.getLogger(__name__)
 PREF = "Vita User Pref"
 SEEN = "Vita Seen Record"
 MENU = "Vita Menu Config"
@@ -53,6 +55,7 @@ def _record(row: dict[str, Any]) -> rbac.Record:
         owner=cast("str", row.get("owner")),
         department=row.get("department"),
         branch=row.get("branch"),
+        pending_approvers=approver_queue.parse_pending(row.get("pending_approvers")),
     )
 
 
@@ -275,6 +278,21 @@ def save_menu_config(position: str, items: Any, mobile_pins: Any = None) -> dict
     return {"position": position, "items": clean, "mobile_pins": pins}
 
 
+@frappe.whitelist(methods=["POST"])
+@frappe_api.map_errors
+def reset_menu_config(position: str = "") -> dict[str, Any]:
+    """Đặt lại menu về mặc định: một vị trí (`position`) hoặc TẤT CẢ (để trống). Chỉ System Manager, có audit."""
+    frappe_api.require_admin()
+    flt: dict[str, Any] = {"position": position} if position else {}
+    names = [
+        r["name"] for r in frappe.get_all(MENU, filters=flt, fields=["name"], limit_page_length=500)
+    ]
+    for n in names:
+        frappe.delete_doc(MENU, n, ignore_permissions=True, force=True)
+    frappe_api.write_audit(MENU, position or "*", "reset", {"count": len(names)})
+    return {"position": position, "reset": len(names)}
+
+
 # ---------------------------------------------------------------- tài khoản
 @frappe.whitelist()
 @frappe_api.map_errors
@@ -284,7 +302,9 @@ def account_profile() -> dict[str, Any]:
     u = frappe.db.get_value("User", user, ["full_name", "mobile_no", "email"], as_dict=True) or {}
     emp = frappe_api.active_employee(user, ["employee_name", "designation", "department"])
     _n, bio = _pref_get(user, "bio")
+    _a, avatar = _pref_get(user, "avatar")
     return {
+        "avatar": _s(avatar),
         "user": user,
         "full_name": _s(u.get("full_name")) or user,
         "email": _s(u.get("email")) or user,
@@ -306,6 +326,26 @@ def update_profile(fields: Any) -> dict[str, Any]:
         frappe.db.set_value("User", user, "mobile_no", clean["mobile_no"])
     if "bio" in clean:
         _pref_set(user, "bio", clean["bio"])
+    return account_profile()
+
+
+@frappe.whitelist(methods=["POST"])
+@frappe_api.map_errors
+def upload_avatar(content: str) -> dict[str, Any]:
+    """Đổi ảnh đại diện của CHÍNH MÌNH (base64, PNG/JPEG/WebP, <= 256 KB; kiểm bằng byte đầu, không tin phần mở rộng)."""
+    _guard_login()
+    data_url = shell_logic.clean_avatar(content)
+    _pref_set(frappe.session.user, "avatar", data_url)
+    frappe_api.write_audit("User", frappe.session.user, "avatar_set", {"bytes": len(data_url)})
+    return account_profile()
+
+
+@frappe.whitelist(methods=["POST"])
+@frappe_api.map_errors
+def remove_avatar() -> dict[str, Any]:
+    _guard_login()
+    _pref_set(frappe.session.user, "avatar", "")
+    frappe_api.write_audit("User", frappe.session.user, "avatar_remove", {})
     return account_profile()
 
 
@@ -342,66 +382,61 @@ def logout_other_devices() -> dict[str, Any]:
 
 
 # ---------------------------------------------------------------- khối trang chủ theo vị trí
+_BLOCK_ROWS_MAX = 300
+
+
+def _block_rows(spec: home_catalog.BlockSpec) -> list[dict[str, Any]]:
+    return cast(
+        "list[dict[str, Any]]",
+        frappe.get_all(spec.doctype, fields=list(spec.fields), order_by="modified desc",
+                       limit_page_length=_BLOCK_ROWS_MAX),
+    )  # fmt: skip
+
+
 @frappe.whitelist()
 @frappe_api.map_errors
 def home_blocks() -> dict[str, Any]:
-    """Thẻ nghiệp vụ trang chủ: chỉ module bật + người dùng có quyền đọc; số liệu lọc theo scope bản ghi."""
+    """27 khối "Hôm nay" + tối đa 3 nút chính theo persona (suy từ quyền thật).
+
+    Một khối chỉ có mặt khi module bật và vai có quyền `action` của khối; từng bản ghi còn qua
+    Data Scope (APPROVER_QUEUE dùng `pending_approvers`). Thiếu bảng/trường không làm hỏng khối khác.
+    """
     _guard_login()
     effective = frappe_api.registry.effective_state(frappe_api.requested_modules())
     today = date.today()
-    soon = today + timedelta(days=30)
-    me = frappe.session.user
+    ctx = home_catalog.Ctx(today=today, me=frappe.session.user, now_iso=frappe.utils.now()[:19])
+    personas = home_catalog.infer_personas(frappe_api.can)
     blocks: list[dict[str, Any]] = []
-
-    def visible(rows: list[dict[str, Any]], allow: Any) -> list[dict[str, Any]]:
-        return [r for r in rows if allow(_record(r))]
-
-    allow = frappe_api.action_predicate("mod_crm", "read")
-    if effective.get("mod_crm") and allow(None):
-        rows = frappe.get_all("Vita Deal", filters={"status": "Open"},
-                              fields=["name", "title", "amount", "probability", "stage", "owner", "department", "branch", "is_deleted"],
-                              order_by="probability desc", limit_page_length=200)  # fmt: skip
-        rows = visible([r for r in rows if not r.get("is_deleted")], allow)
-        hot = [r for r in rows if int(r.get("probability") or 0) >= 60][:5]
-        blocks.append({"id": "deals_hot", "title": "Deal sắp chốt", "module": "mod_crm", "count": len(hot),
-                       "route": "/vita/crm", "items": [{"label": _s(r["title"]), "sub": _s(r["stage"]),
-                       "route": f"/vita/crm/deals/{r['name']}"} for r in hot]})  # fmt: skip
-        leads = frappe.get_all("Vita Lead", filters={"status": "Open"}, fields=["name", "lead_name", "owner", "department", "branch", "is_deleted"],
-                               limit_page_length=200)  # fmt: skip
-        leads = visible([r for r in leads if not r.get("is_deleted")], allow)
-        blocks.append({"id": "leads_open", "title": "Lead đang mở", "module": "mod_crm", "count": len(leads),
-                       "route": "/vita/crm/leads", "items": [{"label": _s(r["lead_name"]), "sub": "",
-                       "route": f"/vita/crm/leads/{r['name']}"} for r in leads[:5]]})  # fmt: skip
-    allow = frappe_api.action_predicate("mod_projects", "read")
-    if effective.get("mod_projects") and allow(None):
-        rows = frappe.get_all("Vita Work Item", filters={"assignee": me},
-                              fields=["name", "title", "status", "due_date", "owner", "department", "branch"],
-                              order_by="due_date asc", limit_page_length=200)  # fmt: skip
-        open_rows = visible(
-            [r for r in rows if _s(r["status"]) not in ("Done", "Hoàn thành", "Cancelled")], allow
-        )
-        late = [
-            r
-            for r in open_rows
-            if r.get("due_date") and str(r["due_date"])[:10] < today.isoformat()
-        ]
-        blocks.append({"id": "work_mine", "title": "Việc của tôi", "module": "mod_projects", "count": len(open_rows),
-                       "alert": len(late), "route": "/vita/projects", "items": [{"label": _s(r["title"]),
-                       "sub": _s(r.get("due_date"))[:10], "route": "/vita/projects"} for r in open_rows[:5]]})  # fmt: skip
-    allow = frappe_api.action_predicate("mod_contracts", "read")
-    if effective.get("mod_contracts") and allow(None):
-        rows = frappe.get_all("Vita Contract", filters={"status": "Active"},
-                              fields=["name", "title", "end_date", "owner", "department", "branch"],
-                              order_by="end_date asc", limit_page_length=200)  # fmt: skip
-        exp = [
-            r
-            for r in visible(rows, allow)
-            if r.get("end_date") and str(r["end_date"])[:10] <= soon.isoformat()
-        ]
-        blocks.append({"id": "contracts_expiring", "title": "Hợp đồng sắp hết hạn", "module": "mod_contracts",
-                       "count": len(exp), "route": "/vita/contracts", "items": [{"label": _s(r["title"]),
-                       "sub": _s(r["end_date"])[:10], "route": f"/vita/contracts/{r['name']}"} for r in exp[:5]]})  # fmt: skip
-    return {"blocks": blocks, "generated": today.isoformat()}
+    for spec in sorted(home_catalog.BLOCKS, key=lambda b: home_catalog.block_rank(b, personas)):
+        if not effective.get(spec.module):
+            continue
+        allow = frappe_api.action_predicate(spec.module, spec.action)
+        if not allow(None):
+            continue
+        try:
+            rows = _block_rows(spec)
+        except Exception:  # DocType ngoài (Batch) có thể chưa cài: không làm hỏng cả trang chủ
+            _LOG.warning(
+                "home_blocks: bỏ qua khối %s (không đọc được %s)",
+                spec.id,
+                spec.doctype,
+                exc_info=True,
+            )
+            continue
+        if spec.scoped:
+            rows = [r for r in rows if allow(_record(r))]
+        hit, alerts = home_catalog.evaluate(spec, rows, ctx)
+        block: dict[str, Any] = {"id": spec.id, "title": spec.title, "module": spec.module, "icon": spec.icon,
+                                 "count": len(hit), "alert": alerts, "route": spec.route,
+                                 "items": [home_catalog.item_of(spec, r) for r in hit[: home_catalog.ITEMS_SHOWN]]}  # fmt: skip
+        if spec.count_amount:
+            block["amount"] = str(
+                sum((home_catalog.dec(r.get(spec.count_amount)) for r in hit), Decimal(0))
+            )
+        blocks.append(block)
+    actions = home_catalog.pick_actions(personas, frappe_api.can)
+    return {"blocks": blocks, "personas": list(personas), "generated": today.isoformat(),
+            "actions": [{"id": a.id, "label": a.label, "route": a.route, "icon": a.icon} for a in actions]}  # fmt: skip
 
 
 NOTE_TYPE = "Comment"
@@ -422,10 +457,19 @@ def list_notes(ref_doctype: str, ref_name: str) -> dict[str, Any]:
     return {"items": [_note_row(r) for r in rows]}
 
 
+def _check_comment(ref_doctype: str, ref_name: str) -> None:
+    """Ghi/sửa/xoá ghi chú cần action `comment` (không phải `read`) trên đúng chứng từ cha, trong Data Scope
+    của người gọi (record đọc từ DB). Chỉ có `read` -> 403."""
+    frappe_api.check(
+        DOCTYPE_MODULE[ref_doctype], "comment", frappe_api.record_of(ref_doctype, ref_name)
+    )
+
+
 @frappe.whitelist(methods=["POST"])
 @frappe_api.map_errors
 def post_note(ref_doctype: str, ref_name: str, content: str) -> dict[str, Any]:
     _check_ref(ref_doctype, ref_name)
+    _check_comment(ref_doctype, ref_name)
     text = shell_logic.clean_note(content)
     doc = frappe.get_doc({"doctype": "Comment", "comment_type": NOTE_TYPE, "reference_doctype": ref_doctype,
                           "reference_name": ref_name, "content": text}).insert(ignore_permissions=True)  # fmt: skip
@@ -449,6 +493,7 @@ def _own_note(name: str) -> Any:
     if doc.owner != frappe.session.user:
         raise PermissionDeniedError("Chỉ sửa/xoá ghi chú của chính mình")
     _check_ref(doc.reference_doctype, doc.reference_name)
+    _check_comment(doc.reference_doctype, doc.reference_name)
     return doc
 
 

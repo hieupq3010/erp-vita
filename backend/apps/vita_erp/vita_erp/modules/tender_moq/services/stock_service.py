@@ -9,6 +9,7 @@ import frappe  # type: ignore[import-not-found]
 
 from vita_erp.vita_core import rbac
 from vita_erp.vita_core.attribution import clean_reserved_for
+from vita_erp.vita_core.db_retry import retry_on_lock_conflict
 from vita_erp.vita_core.errors import ReservationConflictError
 from vita_erp.vita_core.frappe_api import check
 from vita_erp.vita_core.invariants import assert_invariant
@@ -16,6 +17,7 @@ from vita_erp.vita_core.locking import (
     BATCH_MOVEMENTS_OF_ITEM,
     LOCK_BATCHES_OF_ITEM,
     LOCK_READ_RESERVED_OF_ITEM,
+    LOCK_RESERVATIONS_OF_DOC_WITH_STATUS,
     READ_RESERVED_OF_ITEM,
     batch_movements_params,
 )
@@ -54,7 +56,7 @@ def _batch_rows(item: str, *, lock: bool = True) -> list[dict[str, Any]]:
             from {BATCH_MOVEMENTS_OF_ITEM} join `tabBatch` b on b.name = mv.batch_no
             where b.expiry_date is not null
             group by mv.batch_no, mv.warehouse
-            having sum(mv.qty) > 0""",  # noqa: S608
+            having sum(mv.qty) > 0""",
         batch_movements_params(item),
         as_dict=True,
     )
@@ -85,6 +87,7 @@ def _on_hand(item: str) -> dict[str, Decimal]:
     return {lot_id(r["batch"], r["warehouse"]): to_dec(r["on_hand"]) for r in _batch_rows(item)}
 
 
+@retry_on_lock_conflict
 def reserve_stock(
     item: str,
     qty: Any,
@@ -156,3 +159,25 @@ def reserve_stock(
         ],
         "rejected": {k: list(v) for k, v in alloc.rejected.items()},
     }
+
+
+def release_for(reserved_for: str, reason: str) -> int:
+    """Nhả giữ chỗ của một đơn (RESERVED -> RELEASED, khoá dòng theo `name`). Gọi lại = không làm gì."""
+    rows: list[Any] = frappe.db.sql(
+        LOCK_RESERVATIONS_OF_DOC_WITH_STATUS, (reserved_for,), as_dict=True
+    )
+    n = 0
+    for r in rows:
+        if (r.status or "RESERVED") != "RESERVED":
+            continue
+        frappe.db.set_value(
+            RESERVATION,
+            r.name,
+            {
+                "status": "RELEASED",
+                "released_at": frappe.utils.now_datetime(),
+                "release_reason": reason,
+            },
+        )
+        n += 1
+    return n

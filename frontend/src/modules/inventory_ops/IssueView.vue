@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import ForbiddenView from '../../core/ForbiddenView.vue'
 import { formatDate } from '../../core/format'
 import { newRequestId } from '../../core/requestId'
@@ -29,6 +30,19 @@ const sim = ref<IssueSim | null>(null)
 const busy = ref(false)
 const requestId = ref(newRequestId())
 const message = ref<string | null>(null)
+const route = useRoute()
+
+// Liên kết sâu /vita/inventory-ops/issue/:name: mở thẳng phiếu cần giao; không còn trong hàng đợi thì nói rõ.
+watch(
+  () => [queue.data.value, route.params.name] as const,
+  ([rows, name]) => {
+    if (typeof name !== 'string' || name === '' || rows === null || rows === undefined || selected.value?.name === name) return
+    const hit = rows.find((r) => r.name === name)
+    if (hit !== undefined) pick(hit)
+    else message.value = `Phiếu ${name} không còn trong danh sách cần giao (đã xuất hoặc bạn không có quyền với kho này).`
+  },
+  { immediate: true },
+)
 
 function pick(r: IssueQueueRow): void {
   selected.value = r
@@ -83,6 +97,7 @@ async function confirm(): Promise<void> {
   <div v-else class="bpage" data-testid="issue-view">
     <BasePageHeader eyebrow="Kho" title="Xuất hàng" subtitle="Chọn phiếu cần giao, quét lô, xem lại rồi xác nhận" />
     <p v-if="queue.error.value" class="bnote error" role="alert">{{ queue.error.value }}</p>
+    <p v-if="message && !selected" class="bnote warn" role="status" data-testid="issue-deeplink-note">{{ message }}</p>
     <div class="filters">
       <label class="bfield">
         <span class="blabel">Kho</span>

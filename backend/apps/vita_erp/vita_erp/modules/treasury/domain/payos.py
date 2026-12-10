@@ -1,4 +1,3 @@
-# ruff: noqa: E501
 """Cổng PayOS: ký/verify HMAC-SHA256, idempotency webhook, Adapter + Mock, redact log.
 
 Không gọi mạng thật ở đây: `PayOSAdapter` là Protocol; bản thật (HTTP) nằm ở services, secret chỉ
@@ -23,6 +22,7 @@ from .errors import SignatureError
 IGNORED = "IGNORED"
 RECORD = "RECORD"
 DUPLICATE = "DUPLICATE"
+MISMATCH = "MISMATCH"  # webhook hợp lệ nhưng số tiền khác lệnh thanh toán: không ghi sổ
 MAX_ORDER_CODE = 10**13
 DESCRIPTION_MAX = 25
 _SECRET_KEYS = re.compile(
@@ -139,8 +139,11 @@ def process_webhook(
     checksum_key: str,
     known_order_codes: frozenset[int],
     seen_txns: frozenset[str],
+    link_amounts: Mapping[int, Decimal] | None = None,
 ) -> WebhookResult:
-    """Verify chữ ký TRƯỚC mọi thứ. Chỉ `code == "00"` + orderCode có thật mới ghi; lặp -> DUPLICATE."""
+    """Verify chữ ký TRƯỚC mọi thứ. Chỉ `code == "00"` + orderCode có thật mới ghi; lặp -> DUPLICATE.
+
+    `link_amounts` (orderCode -> số tiền của lệnh): nếu có, số tiền webhook khác lệnh -> MISMATCH."""
     verify_webhook_signature(body, checksum_key)
     data: dict[str, Any] = body["data"]
     raw_code = data.get("orderCode")
@@ -153,6 +156,8 @@ def process_webhook(
     amount = Decimal(str(data.get("amount", 0)))
     if amount <= 0:
         return WebhookResult(IGNORED)
+    if link_amounts is not None and link_amounts.get(order_code) != amount:
+        return WebhookResult(MISMATCH, txn, order_code, amount)
     return WebhookResult(RECORD, txn, order_code, amount)
 
 

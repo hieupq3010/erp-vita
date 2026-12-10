@@ -1,32 +1,39 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
-import { can, visibleNav } from '../access'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { can } from '../access'
+import { visibleApps } from '../apps'
 import { callMethod, listDocs } from '../api'
 import { describeError } from '../apiError'
 import { methodPath } from '../docConfig'
 import { fold, formatDate } from '../format'
-import { getPins, homeBlocks, setPins, type HomeBlock } from '../shellApi'
-import BaseSlideOverDrawer from '../../design-system/BaseSlideOverDrawer.vue'
-import { toastError, toastOk } from '../../design-system/toast'
 import { buildKpiCards, KPI_DEFS } from '../kpi'
 import { formatVnd } from '../money'
-import { NAV } from '../nav'
+import { notices, openNotice } from '../notifications'
 import { session } from '../session'
+import { accountProfile, getPins, homeBlocks, setPins, type AccountProfile, type HomeAction, type HomeBlock } from '../shellApi'
 import StatusBadge from '../components/StatusBadge.vue'
-
-type Row = Record<string, unknown>
-
-const QUEUE_SHOWN = 5
-const queue = ref<Row[]>([])
-const counts = ref<Record<string, number | null>>({})
-const queueError = ref<string | null>(null)
-const loadingQueue = ref(false)
+import BaseIcon from '../../design-system/BaseIcon.vue'
+import BaseSlideOverDrawer from '../../design-system/BaseSlideOverDrawer.vue'
+import { requestPalette } from '../../design-system/shellState'
+import { toastError, toastOk } from '../../design-system/toast'
+import HomeAside from './HomeAside.vue'
+import HomeToday from './HomeToday.vue'
+import type { HomeBlockItem, QueueRow } from './homeTypes'
 
 const bootstrap = computed(() => session.data)
 const canQueue = computed(() => bootstrap.value !== null && can(bootstrap.value, 'mod_approvals', 'read'))
+const canApprove = computed(() => bootstrap.value !== null && can(bootstrap.value, 'mod_approvals', 'approve'))
 const cards = computed(() => (bootstrap.value ? buildKpiCards(KPI_DEFS, bootstrap.value, counts.value) : []))
-const apps = computed(() => (bootstrap.value ? visibleNav(NAV, bootstrap.value).filter((i) => i.id !== 'home') : []))
+const apps = computed(() => visibleApps(bootstrap.value).filter((a) => a.id !== 'home'))
 const canary = computed(() => bootstrap.value?.canary ?? null)
+
+const queue = ref<QueueRow[]>([])
+const counts = ref<Record<string, number | null>>({})
+const queueError = ref<string | null>(null)
+const loadingQueue = ref(false)
+const blocks = ref<HomeBlock[]>([])
+const actions = ref<HomeAction[]>([])
+const profile = ref<AccountProfile | null>(null)
 
 async function load(): Promise<void> {
   const b = bootstrap.value
@@ -38,7 +45,7 @@ async function load(): Promise<void> {
   if (canQueue.value) {
     loadingQueue.value = true
     jobs.push(
-      callMethod<{ items: Row[] }>(methodPath('mod_approvals', 'endpoints.my_queue'))
+      callMethod<{ items: QueueRow[] }>(methodPath('mod_approvals', 'endpoints.my_queue'))
         .then((r) => {
           queue.value = r.items
           next['approvals'] = r.items.length
@@ -54,7 +61,7 @@ async function load(): Promise<void> {
     const def = KPI_DEFS.find((x) => x.id === d.id)
     if (!def?.doctype) continue
     jobs.push(
-      listDocs<Row>(def.doctype, def.filters ?? {})
+      listDocs<Record<string, unknown>>(def.doctype, def.filters ?? {})
         .then((r) => void (next[d.id] = r.length))
         .catch(() => void (next[d.id] = null)),
     )
@@ -62,63 +69,65 @@ async function load(): Promise<void> {
   await Promise.all(jobs)
   counts.value = next
 }
-
-// ---- khối nghiệp vụ theo vị trí (server lọc theo module bật + scope)
-const blocks = ref<HomeBlock[]>([])
 async function loadBlocks(): Promise<void> {
   try {
-    blocks.value = (await homeBlocks()).blocks
+    const r = await homeBlocks()
+    blocks.value = r.blocks
+    actions.value = r.actions
   } catch {
     blocks.value = []
+    actions.value = []
   }
 }
-
-// ---- duyệt an toàn: bấm 2 lần để duyệt; từ chối qua bảng trượt có lý do
-const armed = ref<string | null>(null)
-const rejecting = ref<string | null>(null)
-const rejectReason = ref('')
-const acting = ref(false)
-let armTimer: ReturnType<typeof setTimeout> | undefined
-
-async function actOn(name: string, approve: boolean, reason = ''): Promise<void> {
-  acting.value = true
+async function loadProfile(): Promise<void> {
   try {
-    await callMethod(methodPath('mod_approvals', approve ? 'endpoints.approve' : 'endpoints.reject'), approve ? { name } : { name, reason })
-    toastOk(approve ? 'Đã duyệt phiếu' : 'Đã từ chối phiếu')
-    await load()
-  } catch (e) {
-    toastError(describeError(e, 'Không xử lý được phiếu.'))
-  } finally {
-    acting.value = false
+    profile.value = await accountProfile()
+  } catch {
+    profile.value = null
   }
 }
-function approveTwice(name: string): void {
-  if (armed.value === name) {
-    clearTimeout(armTimer)
-    armed.value = null
-    void actOn(name, true)
-    return
-  }
-  armed.value = name
-  clearTimeout(armTimer)
-  armTimer = setTimeout(() => (armed.value = null), 4000)
-}
-async function confirmReject(): Promise<void> {
-  const n = rejecting.value
-  if (n === null || rejectReason.value.trim().length < 3) return
-  rejecting.value = null
-  await actOn(n, false, rejectReason.value.trim())
-}
-const canApprove = computed(() => bootstrap.value !== null && can(bootstrap.value, 'mod_approvals', 'approve'))
 
-// ---- trình khởi chạy: tìm ứng dụng + ghim
+// ---- lời chào
+const displayName = computed(() => {
+  const full = profile.value?.full_name?.trim() || bootstrap.value?.user || ''
+  return full
+})
+const givenName = computed(() => {
+  const parts = displayName.value.split(/\s+/).filter((p) => p !== '')
+  const last = parts[parts.length - 1] ?? ''
+  const word = last.includes('@') ? (last.split('@')[0] ?? last) : last
+  return word.charAt(0).toLocaleUpperCase('vi-VN') + word.slice(1)
+})
+const greeting = computed(() => {
+  const h = new Date().getHours()
+  return h < 11 ? 'Chào buổi sáng' : h < 14 ? 'Chào buổi trưa' : h < 18 ? 'Chào buổi chiều' : 'Chào buổi tối'
+})
+const todayText = computed(() => new Intl.DateTimeFormat('vi-VN', { weekday: 'long', day: 'numeric', month: 'numeric', year: 'numeric' }).format(new Date()))
+
+// ---- lưới ứng dụng: thẻ KPI gộp vào ô ứng dụng (cùng id), ghim, lọc nhanh
+const ATTENTION = new Set(['approvals', 'purchase', 'sales', 'hrm'])
+const kpiOf = (id: string) => cards.value.find((c) => c.id === id)
+const badgeOf = (id: string): number => (ATTENTION.has(id) ? (counts.value[id] ?? 0) : 0)
+
 const appSearch = ref('')
+const category = ref('all')
 const pinned = ref<string[]>([])
+const categories = computed(() => [...new Set(apps.value.map((a) => a.category))])
 const shownApps = computed(() => {
   const n = fold(appSearch.value.trim())
-  return apps.value.filter((a) => n === '' || fold(a.label).includes(n))
+  const list = apps.value.filter((a) => {
+    if (category.value === 'pinned' && !pinned.value.includes(a.id)) return false
+    if (category.value !== 'all' && category.value !== 'pinned' && a.category !== category.value) return false
+    return n === '' || fold(a.label).includes(n) || fold(a.desc).includes(n)
+  })
+  return [...list].sort((a, b) => Number(pinned.value.includes(b.id)) - Number(pinned.value.includes(a.id)))
 })
-const pinnedApps = computed(() => pinned.value.map((id) => apps.value.find((a) => a.id === id)).filter((a): a is NonNullable<typeof a> => a !== undefined))
+watch(
+  () => [category.value, pinned.value.length] as const,
+  ([c, n]) => {
+    if (c === 'pinned' && n === 0) category.value = 'all'
+  },
+)
 async function togglePin(id: string): Promise<void> {
   const next = pinned.value.includes(id) ? pinned.value.filter((p) => p !== id) : [...pinned.value, id]
   try {
@@ -135,99 +144,231 @@ async function loadPins(): Promise<void> {
   }
 }
 
+// ---- xử lý nhanh bằng bảng trượt: phiếu cần duyệt hoặc việc hôm nay
+const selected = ref<{ kind: 'approval'; row: QueueRow } | { kind: 'task'; item: HomeBlockItem } | null>(null)
+const reason = ref('')
+const armed = ref(false)
+const acting = ref(false)
+let armTimer: ReturnType<typeof setTimeout> | undefined
+onBeforeUnmount(() => clearTimeout(armTimer))
+
+function openApproval(row: QueueRow): void {
+  selected.value = { kind: 'approval', row }
+  reason.value = ''
+  armed.value = false
+}
+function openTask(item: HomeBlockItem): void {
+  selected.value = { kind: 'task', item }
+}
+function closeDrawer(): void {
+  selected.value = null
+  armed.value = false
+  clearTimeout(armTimer)
+}
+async function actOn(name: string, approve: boolean): Promise<void> {
+  acting.value = true
+  try {
+    await callMethod(methodPath('mod_approvals', approve ? 'endpoints.approve' : 'endpoints.reject'), approve ? { name } : { name, reason: reason.value.trim() })
+    toastOk(approve ? 'Đã duyệt phiếu' : 'Đã từ chối phiếu')
+    closeDrawer()
+    await load()
+  } catch (e) {
+    toastError(describeError(e, 'Không xử lý được phiếu.'))
+  } finally {
+    acting.value = false
+  }
+}
+function approveTwice(name: string): void {
+  if (armed.value) {
+    clearTimeout(armTimer)
+    armed.value = false
+    void actOn(name, true)
+    return
+  }
+  armed.value = true
+  clearTimeout(armTimer)
+  armTimer = setTimeout(() => (armed.value = false), 4000)
+}
+const sel = computed(() => selected.value)
+
 watch(
   bootstrap,
   () => {
     void load()
     void loadBlocks()
     void loadPins()
+    void loadProfile()
   },
   { immediate: true },
 )
 </script>
 
 <template>
-  <section aria-labelledby="home-title" data-testid="home">
-    <div class="page-head"><h1 id="home-title">Tổng quan</h1></div>
+  <section class="hm" aria-labelledby="home-title" data-testid="home">
+    <div class="hm-main">
+      <header class="hm-head">
+        <div class="hm-hello">
+          <h1 id="home-title">{{ greeting }}<template v-if="givenName">, {{ givenName }}</template></h1>
+          <p>{{ todayText }}</p>
+        </div>
+        <button type="button" class="hm-search" data-testid="home-search" @click="requestPalette">
+          <BaseIcon name="search" :size="18" />
+          <span>Tìm ứng dụng, chứng từ, nhân sự…</span>
+          <kbd>Ctrl K</kbd>
+        </button>
+      </header>
 
-    <p v-if="canary && canary.percent < 100" class="notice" role="note" data-testid="canary-note">
-      Hệ thống đang triển khai thử nghiệm ở mức {{ canary.percent }}%. {{ canary.in_canary ? 'Tài khoản của bạn nằm trong nhóm thử nghiệm.' : 'Tài khoản của bạn chưa nằm trong nhóm thử nghiệm.' }}
-    </p>
+      <p v-if="canary && canary.percent < 100" class="notice" role="note" data-testid="canary-note">
+        Hệ thống đang triển khai thử nghiệm ở mức {{ canary.percent }}%. {{ canary.in_canary ? 'Tài khoản của bạn nằm trong nhóm thử nghiệm.' : 'Tài khoản của bạn chưa nằm trong nhóm thử nghiệm.' }}
+      </p>
 
-    <section v-if="canQueue" class="panel home-block" aria-labelledby="queue-title" data-testid="home-queue">
-      <h2 id="queue-title">Chờ tôi duyệt</h2>
-      <p v-if="queueError" class="state error" role="alert">{{ queueError }}</p>
-      <p v-else-if="loadingQueue" class="hint">Đang tải…</p>
-      <p v-else-if="queue.length === 0" class="hint" data-testid="home-queue-empty">Không có phiếu nào đang chờ bạn duyệt.</p>
-      <ul v-else class="queue-list">
-        <li v-for="r in queue.slice(0, QUEUE_SHOWN)" :key="String(r['name'])" data-testid="home-queue-row">
-          <router-link :to="`/vita/approvals/${encodeURIComponent(String(r['name']))}`">{{ r['name'] }}</router-link>
-          <span>{{ r['ref_name'] }}</span>
-          <span class="num">{{ formatVnd(r['amount'] === undefined ? null : String(r['amount'])) }}</span>
-          <StatusBadge :status="String(r['status'])" />
-          <span class="hint">Hạn SLA {{ formatDate(r['sla_deadline'], true) }}</span>
-          <span v-if="canApprove" class="bchips">
-            <button type="button" class="bbtn primary" :disabled="acting" :data-testid="`approve-${r['name']}`" @click="approveTwice(String(r['name']))">{{ armed === String(r['name']) ? 'Bấm lần nữa để duyệt' : 'Duyệt' }}</button>
-            <button type="button" class="bbtn" :disabled="acting" @click="((rejecting = String(r['name'])), (rejectReason = ''))">Từ chối</button>
-          </span>
-        </li>
-      </ul>
-      <router-link v-if="queue.length > QUEUE_SHOWN" to="/vita/approvals" class="hint">Xem tất cả {{ queue.length }} phiếu</router-link>
-    </section>
+      <HomeToday :blocks="blocks" :actions="actions" />
 
-    <section v-if="blocks.length > 0" class="home-block" aria-labelledby="blocks-title" data-testid="home-blocks">
-      <h2 id="blocks-title">Việc cần chú ý</h2>
-      <ul class="kpi-grid">
-        <li v-for="b in blocks" :key="b.id">
-          <div class="kpi-card">
-            <router-link :to="b.route"><strong class="kpi-value">{{ b.count }}</strong> <span>{{ b.title }}</span></router-link>
-            <span v-if="b.alert" class="hint" style="color: var(--color-semantic-danger-text)">{{ b.alert }} quá hạn</span>
-            <ul style="list-style: none; margin: 0; padding: 0">
-              <li v-for="it in b.items" :key="it.route + it.label"><router-link :to="it.route">{{ it.label }}</router-link> <span class="hint">{{ it.sub }}</span></li>
-            </ul>
-          </div>
-        </li>
-      </ul>
-    </section>
+      <section class="hm-apps" aria-labelledby="apps-title">
+        <div class="hm-apps-head">
+          <h2 id="apps-title">Ứng dụng</h2>
+          <label class="hm-filter">
+            <span class="visually-hidden">Lọc ứng dụng</span>
+            <BaseIcon name="filter" :size="16" />
+            <input v-model="appSearch" type="search" placeholder="Lọc ứng dụng…" autocomplete="off" />
+          </label>
+        </div>
+        <div v-if="apps.length > 1" class="hm-chips" role="group" aria-label="Lọc theo nhóm">
+          <button type="button" class="hm-chip" :aria-pressed="category === 'all'" @click="category = 'all'">Tất cả</button>
+          <button v-if="pinned.length > 0" type="button" class="hm-chip" :aria-pressed="category === 'pinned'" @click="category = 'pinned'"><BaseIcon name="star" :size="16" />Đã ghim</button>
+          <button v-for="c in categories" :key="c" type="button" class="hm-chip" :aria-pressed="category === c" @click="category = c">{{ c }}</button>
+        </div>
 
-    <section class="home-block" aria-labelledby="kpi-title">
-      <h2 id="kpi-title">Chỉ số theo module</h2>
-      <p v-if="cards.length === 0" class="hint" data-testid="kpi-empty">Chưa có module nghiệp vụ nào được bật cho vị trí của bạn.</p>
-      <ul v-else class="kpi-grid" data-testid="kpi-grid">
-        <li v-for="c in cards" :key="c.id">
-          <router-link :to="c.route" class="kpi-card" :data-kpi="c.id">
-            <strong class="kpi-value">{{ c.value }}</strong>
-            <span>{{ c.label }}</span>
-          </router-link>
-        </li>
-      </ul>
-    </section>
-
-    <section class="home-block" aria-labelledby="apps-title">
-      <h2 id="apps-title">Ứng dụng</h2>
-      <label class="bfield"><span class="visually-hidden">Tìm ứng dụng</span><input v-model="appSearch" type="search" placeholder="Tìm ứng dụng…" autocomplete="off" /></label>
-      <template v-if="pinnedApps.length > 0 && appSearch === ''">
-        <h3 class="blabel">Dùng nhiều</h3>
-        <ul class="app-grid" data-testid="app-pinned">
-          <li v-for="a in pinnedApps" :key="a.id"><router-link :to="a.route" class="app-tile">{{ a.label }}</router-link></li>
+        <p v-if="cards.length === 0" class="hint hm-empty" data-testid="kpi-empty">Chưa có module nghiệp vụ nào được bật cho vị trí của bạn.</p>
+        <ul class="hm-grid" data-testid="home-apps">
+          <li v-for="a in shownApps" :key="a.id" class="hm-cell">
+            <router-link :to="a.entry" class="hm-tile" :data-app="a.id" :data-kpi="kpiOf(a.id)?.id">
+              <span class="hm-ico" :style="{ '--ico': `var(${a.color})` }">
+                <BaseIcon :name="a.icon" :size="20" />
+                <span v-if="badgeOf(a.id) > 0" class="hm-badge" :aria-label="`${badgeOf(a.id)} việc đang chờ`">{{ badgeOf(a.id) > 99 ? '99+' : badgeOf(a.id) }}</span>
+              </span>
+              <span class="hm-txt"><strong>{{ a.label }}</strong><small>{{ a.desc }}</small></span>
+              <span v-if="kpiOf(a.id)" class="hm-stat"><b>{{ kpiOf(a.id)?.value }}</b> {{ kpiOf(a.id)?.label }}</span>
+            </router-link>
+            <button type="button" class="hm-pin" :class="{ on: pinned.includes(a.id) }" :aria-pressed="pinned.includes(a.id)" :aria-label="`${pinned.includes(a.id) ? 'Bỏ ghim' : 'Ghim'} ${a.label}`" @click="togglePin(a.id)">
+              <BaseIcon name="star" :size="16" />
+            </button>
+          </li>
         </ul>
-      </template>
-      <ul class="app-grid" data-testid="app-switcher">
-        <li v-for="a in shownApps" :key="a.id">
-          <router-link :to="a.route" class="app-tile" :data-app="a.id">{{ a.label }}<span v-if="a.id === 'approvals' && counts['approvals']" class="btop-badge" style="position: static; margin-left: var(--space-6)">{{ counts['approvals'] }}</span></router-link>
-          <button type="button" class="bchip" :aria-pressed="pinned.includes(a.id)" :aria-label="`${pinned.includes(a.id) ? 'Bỏ ghim' : 'Ghim'} ${a.label}`" @click="togglePin(a.id)">{{ pinned.includes(a.id) ? 'Đã ghim' : 'Ghim' }}</button>
-        </li>
-      </ul>
-      <p v-if="shownApps.length === 0" class="hint">Không có ứng dụng khớp “{{ appSearch }}”.</p>
-    </section>
+        <p v-if="shownApps.length === 0 && apps.length > 0" class="hint hm-empty">Không có ứng dụng khớp bộ lọc.</p>
+      </section>
+    </div>
 
-    <BaseSlideOverDrawer :open="rejecting !== null" title="Từ chối phiếu" @close="rejecting = null">
-      <p>Phiếu <strong>{{ rejecting }}</strong> sẽ bị từ chối. Lý do là bắt buộc và được ghi vào nhật ký.</p>
-      <div class="bfield full"><label for="rj-reason">Lý do từ chối</label><textarea id="rj-reason" v-model="rejectReason" rows="3" /></div>
-      <template #footer>
-        <button type="button" class="bbtn" @click="rejecting = null">Hủy</button>
-        <button type="button" class="bbtn danger" :disabled="rejectReason.trim().length < 3 || acting" @click="confirmReject">Từ chối phiếu</button>
+    <HomeAside
+      :user="bootstrap?.user ?? ''"
+      :profile="profile"
+      :positions="bootstrap?.position ?? []"
+      :permissions="bootstrap?.permissions ?? {}"
+      :can-queue="canQueue"
+      :queue="queue"
+      :queue-error="queueError"
+      :loading-queue="loadingQueue"
+      :blocks="blocks.filter((b) => b.count > 0).slice(0, 6)"
+      :notices="notices.items"
+      @open-approval="openApproval"
+      @open-task="openTask"
+      @open-notice="(n) => openNotice(n.id)"
+    />
+
+    <BaseSlideOverDrawer :open="sel !== null" :title="sel?.kind === 'approval' ? 'Phiếu chờ duyệt' : 'Việc hôm nay'" @close="closeDrawer">
+      <template v-if="sel?.kind === 'approval'">
+        <dl class="hm-dl" data-testid="home-drawer">
+          <dt>Phiếu</dt><dd>{{ sel.row.name }}</dd>
+          <dt>Chứng từ</dt><dd>{{ sel.row.ref_doctype }} {{ sel.row.ref_name }}</dd>
+          <dt>Số tiền</dt><dd class="num">{{ formatVnd(sel.row.amount === undefined || sel.row.amount === null ? null : String(sel.row.amount)) }}</dd>
+          <dt>Trạng thái</dt><dd><StatusBadge :status="String(sel.row.status ?? '')" /></dd>
+          <dt>Hạn SLA</dt><dd>{{ formatDate(sel.row.sla_deadline, true) }}</dd>
+        </dl>
+        <router-link :to="`/vita/approvals/${encodeURIComponent(String(sel.row.name))}`" class="bbtn ghost" data-testid="home-drawer-open" @click="closeDrawer"><BaseIcon name="view" :size="16" />Mở chi tiết phiếu</router-link>
+        <div v-if="canApprove" class="bfield full hm-reason"><label for="hm-reason">Lý do (bắt buộc khi từ chối)</label><textarea id="hm-reason" v-model="reason" rows="3" /></div>
+        <p v-else class="hint">Vị trí của bạn không có quyền duyệt; chỉ xem được phiếu.</p>
+      </template>
+      <template v-else-if="sel?.kind === 'task'">
+        <dl class="hm-dl" data-testid="home-drawer">
+          <dt>Việc</dt><dd>{{ sel.item.label }}</dd>
+          <dt>Chi tiết</dt><dd>{{ sel.item.sub }}</dd>
+        </dl>
+        <router-link :to="sel.item.route" class="bbtn primary" data-testid="home-drawer-open" @click="closeDrawer"><BaseIcon name="view" :size="16" />Mở để xử lý</router-link>
+      </template>
+      <template v-if="sel?.kind === 'approval' && canApprove" #footer>
+        <button type="button" class="bbtn danger" :disabled="reason.trim().length < 3 || acting" data-testid="home-drawer-reject" @click="actOn(String(sel.row.name), false)"><BaseIcon name="reject" :size="16" />Từ chối</button>
+        <button type="button" class="bbtn primary" :disabled="acting" :data-testid="`approve-${sel.row.name}`" @click="approveTwice(String(sel.row.name))"><BaseIcon name="approve" :size="16" />{{ armed ? 'Bấm lần nữa để duyệt' : 'Duyệt' }}</button>
       </template>
     </BaseSlideOverDrawer>
   </section>
 </template>
+
+<style scoped>
+.hm { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: var(--space-24); align-items: start; max-width: 1360px; margin: 0 auto; }
+.hm-main { min-width: 0; display: flex; flex-direction: column; gap: var(--space-20); }
+.hm-head { display: flex; flex-direction: column; gap: var(--space-12); }
+.hm-hello h1 { margin: 0; font-size: var(--font-size-24); line-height: 1.25; font-weight: var(--font-weight-medium); color: var(--color-text-strong); }
+.hm-hello p { margin: var(--space-2) 0 0; font-size: var(--font-size-13); color: var(--color-text-muted); text-transform: capitalize; }
+.hm-search { display: flex; align-items: center; gap: var(--space-10); width: 100%; max-width: 560px; height: 44px; padding: 0 var(--space-15); border: 1px solid var(--color-border-strong); border-radius: 10px; background: var(--v-bg-page); color: var(--color-text-muted); font: inherit; font-size: var(--font-size-14); text-align: left; cursor: pointer; transition: border-color var(--duration-fast) ease, box-shadow var(--duration-fast) ease; }
+.hm-search:hover { border-color: var(--color-brand-primary); box-shadow: var(--shadow-level1-card); }
+.hm-search:focus-visible { outline: 2px solid var(--v-focus); outline-offset: 2px; }
+.hm-search span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hm-search kbd { font: inherit; font-size: var(--font-size-11); color: var(--color-text-subtle); border: 1px solid var(--color-border-strong); border-radius: 4px; padding: 1px var(--space-6); }
+
+.hm-apps { display: flex; flex-direction: column; gap: var(--space-12); }
+.hm-apps-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-12); flex-wrap: wrap; }
+.hm-apps-head h2 { margin: 0; font-size: var(--font-size-16); font-weight: var(--font-weight-medium); color: var(--color-text-strong); }
+.hm-filter { position: relative; display: flex; align-items: center; }
+.hm-filter svg { position: absolute; left: var(--space-10); color: var(--color-text-muted); pointer-events: none; }
+.hm-filter input { height: 34px; width: 220px; max-width: 100%; padding: 0 var(--space-10) 0 var(--space-32); border: 1px solid transparent; border-radius: var(--radius-search); background: var(--color-surface-field); font: inherit; font-size: var(--font-size-13); }
+.hm-filter input:focus { outline: none; border-color: var(--color-brand-primary); background: var(--v-bg-page); }
+.hm-chips { display: flex; flex-wrap: wrap; gap: var(--space-6); }
+.hm-chip { display: inline-flex; align-items: center; gap: var(--space-4); height: 30px; padding: 0 var(--space-12); border: 1px solid var(--color-border-medium); border-radius: var(--radius-tag); background: var(--v-bg-page); color: var(--color-text-secondary); font: inherit; font-size: var(--font-size-13); cursor: pointer; transition: background var(--duration-fast) ease, color var(--duration-fast) ease, border-color var(--duration-fast) ease; }
+.hm-chip:hover { background: var(--color-surface-hover); }
+.hm-chip[aria-pressed='true'] { background: var(--color-text-strong); border-color: var(--color-text-strong); color: var(--color-text-inverse); }
+.hm-chip:focus-visible { outline: 2px solid var(--v-focus); outline-offset: 2px; }
+.hm-empty { padding: var(--space-8) 0; }
+
+.hm-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(236px, 1fr)); gap: var(--space-12); }
+.hm-cell { position: relative; min-width: 0; }
+.hm-tile { display: grid; grid-template-columns: 40px minmax(0, 1fr); column-gap: var(--space-12); row-gap: var(--space-8); align-items: center; height: 100%; padding: var(--space-15) var(--space-16); border: 1px solid var(--v-line); border-radius: 12px; background: var(--v-bg-page); color: var(--color-text-secondary); text-decoration: none; transition: transform var(--duration-fast) ease, box-shadow var(--duration-fast) ease, border-color var(--duration-fast) ease; }
+.hm-tile:hover { transform: translateY(-2px); border-color: var(--color-border-medium); box-shadow: var(--shadow-level2-popover); }
+.hm-tile:active { transform: translateY(0); }
+.hm-tile:focus-visible { outline: 2px solid var(--v-focus); outline-offset: 2px; }
+.hm-ico { position: relative; grid-row: 1; width: 40px; height: 40px; border-radius: 12px; display: flex; align-items: center; justify-content: center; color: var(--color-text-inverse); background: var(--ico, var(--color-brand-primary)); }
+.hm-badge { position: absolute; top: -6px; right: -6px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--color-semantic-danger); color: var(--color-text-inverse); border: 2px solid var(--v-bg-page); font-size: var(--font-size-10); font-weight: var(--font-weight-bold); line-height: 14px; text-align: center; box-sizing: content-box; }
+.hm-txt { display: flex; flex-direction: column; min-width: 0; padding-right: var(--space-24); }
+.hm-txt strong { font-size: var(--font-size-14); font-weight: var(--font-weight-medium); color: var(--color-text-strong); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hm-txt small { font-size: var(--font-size-12); color: var(--color-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hm-stat { grid-column: 1 / -1; padding-top: var(--space-8); border-top: 1px solid var(--color-border-subtle); font-size: var(--font-size-12); color: var(--color-text-tertiary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hm-stat b { margin-right: var(--space-2); font-size: var(--font-size-14); font-weight: var(--font-weight-medium); color: var(--color-text-strong); font-variant-numeric: tabular-nums; }
+.hm-pin { position: absolute; top: var(--space-8); right: var(--space-8); display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border: 0; border-radius: var(--radius-button); background: none; color: var(--color-text-faint); cursor: pointer; opacity: 0; transition: opacity var(--duration-fast) ease, background var(--duration-fast) ease, color var(--duration-fast) ease; }
+.hm-cell:hover .hm-pin, .hm-pin:focus-visible, .hm-pin.on { opacity: 1; }
+.hm-pin:hover { background: var(--color-surface-hover); color: var(--color-text-tertiary); }
+.hm-pin.on { color: var(--color-semantic-key); }
+.hm-pin.on svg { fill: currentColor; }
+.hm-pin:focus-visible { outline: 2px solid var(--v-focus); outline-offset: 1px; }
+@media (hover: none) { .hm-pin { opacity: 1; width: 36px; height: 36px; top: var(--space-4); right: var(--space-4); } }
+
+.hm-dl { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: var(--space-8) var(--space-12); margin: 0 0 var(--space-16); font-size: var(--font-size-14); }
+.hm-dl dt { color: var(--color-text-muted); }
+.hm-dl dd { margin: 0; color: var(--color-text-strong); overflow-wrap: anywhere; }
+.hm-dl .num { font-variant-numeric: tabular-nums; }
+.hm-reason { margin-top: var(--space-16); }
+
+@media (max-width: 1100px) {
+  .hm { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 480px) {
+  .hm-grid { grid-template-columns: minmax(0, 1fr); gap: var(--space-8); }
+  .hm-filter, .hm-filter input { width: 100%; }
+  .hm-apps-head { align-items: stretch; }
+  .hm-apps-head h2 { flex: 1 1 100%; }
+  .hm-hello h1 { font-size: var(--font-size-20); }
+  .hm-chip { height: 36px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hm-tile, .hm-pin, .hm-search, .hm-chip { transition: none; }
+  .hm-tile:hover { transform: none; }
+}
+</style>

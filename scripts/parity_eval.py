@@ -37,11 +37,13 @@ RUFF_TARGETS = [
 JUNIT = REPORTS / "parity_pytest_junit.xml"
 
 
-def _run(cmd: list[str], cwd: Path, env: dict[str, str] | None = None) -> tuple[int, str, float]:
+def _run(
+    cmd: list[str], cwd: Path, env: dict[str, str] | None = None
+) -> tuple[int, str, float]:
     import os
 
     t = time.time()
-    p = subprocess.run(  # noqa: S603
+    p = subprocess.run(
         cmd, cwd=cwd, capture_output=True, text=True, errors="replace", check=False,
         env={**os.environ, **(env or {})},
     )  # fmt: skip
@@ -57,7 +59,9 @@ def step_ruff() -> dict[str, Any]:
         [PY, "-m", "ruff", "check", "--output-format=concise", *RUFF_TARGETS], BACKEND
     )
     m = re.search(r"Found (\d+) errors?", out)
-    return _step("ruff (parity paths)", code, secs, violations=int(m.group(1)) if m else 0)
+    return _step(
+        "ruff (parity paths)", code, secs, violations=int(m.group(1)) if m else 0
+    )
 
 
 def step_pyright() -> dict[str, Any]:
@@ -80,7 +84,12 @@ def step_importlinter() -> dict[str, Any]:
     )
     if not found:
         return _step(
-            "import-linter parity", 127, 0.0, kept=None, broken=None, note="lint-imports missing"
+            "import-linter parity",
+            127,
+            0.0,
+            kept=None,
+            broken=None,
+            note="lint-imports missing",
         )
     base = [found]
     code, out, secs = _run(

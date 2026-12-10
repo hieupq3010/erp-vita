@@ -1,4 +1,3 @@
-# ruff: noqa: E501
 """Dịch vụ không gian làm việc CRM: chi tiết Lead/Deal, danh sách khách/liên hệ, thùng rác (xoá mềm).
 
 Quyền kiểm ở server (`check`); bản ghi đã xoá mềm bị loại khỏi mọi danh sách thường.
@@ -13,11 +12,18 @@ import frappe  # type: ignore[import-not-found]
 
 from vita_erp.vita_core import rbac, registry
 from vita_erp.vita_core.errors import InvalidArgumentError, NotFoundError
-from vita_erp.vita_core.frappe_api import action_predicate, check, requested_modules, write_audit
+from vita_erp.vita_core.frappe_api import (
+    action_predicate,
+    apply_data_scope,
+    check,
+    requested_modules,
+    write_audit,
+)
 
 from ..domain import deal as dl
 from ..domain import lead as ld
 from ..domain import trash as tr
+from . import customer_scope as cs
 
 MODULE = "mod_crm"
 LEAD = "Vita Lead"
@@ -67,6 +73,9 @@ def get_lead(name: str) -> dict[str, Any]:
         for k in ("name", "lead_name", "company_name", "mobile_no", "email_id", "city",
                   "source", "tax_id", "status", "lead_owner", "owner", "modified")
     }  # fmt: skip
+    data["tags"] = _s(getattr(doc, "tags", ""))
+    data["last_contact_on"] = _s(getattr(doc, "last_contact_on", ""))[:10]
+    data["escalation_level"] = _s(getattr(doc, "escalation_level", 0) or 0)
     data["score"] = _s(getattr(doc, "score", 0) or 0)
     data["band"] = ld.score_band(int(getattr(doc, "score", 0) or 0))
     data["open"] = "1" if ld.is_open(doc.status) else "0"
@@ -182,6 +191,8 @@ def get_deal(name: str) -> dict[str, Any]:
 
 # ---------------------------------------------------------------- Khách / liên hệ
 def list_customers(search: str = "", limit: int = 200) -> list[dict[str, Any]]:
+    """Khách trong Data Scope của người gọi (5 scope, xem `customer_scope`). Quét tối đa 5000 dòng rồi lọc
+    scope, sau đó mới cắt theo `limit` để trang không bị hụt vì dòng bị loại."""
     check(MODULE, "read")
     needle = search.strip()[:100]
     kw: dict[str, Any] = {
@@ -192,9 +203,10 @@ def list_customers(search: str = "", limit: int = 200) -> list[dict[str, Any]]:
             "tax_id",
             "mobile_no",
             "customer_group",
+            "owner",
         ],
         "order_by": "modified desc",
-        "limit_page_length": min(int(limit), 500),
+        "limit_page_length": cs.SCAN_MAX,
     }
     if needle:
         kw["or_filters"] = [
@@ -202,30 +214,60 @@ def list_customers(search: str = "", limit: int = 200) -> list[dict[str, Any]]:
             ["tax_id", "like", _like(needle)],
         ]
     rows = frappe.get_all("Customer", **kw)
-    deals = frappe.get_all(
-        DEAL, fields=["customer", "status", "is_deleted"], limit_page_length=5000
+    keep = cs.visible_customer_names(rows)
+    rows = [r for r in rows if r["name"] in keep][: min(int(limit), 500)]
+    deals = apply_data_scope(
+        MODULE,
+        "read",
+        frappe.get_all(
+            DEAL,
+            fields=["customer", "status", "is_deleted", "owner", "department", "branch"],
+            limit_page_length=cs.SCAN_MAX,
+        ),
     )
     open_deals: dict[str, int] = {}
     for d in deals:
         if tr.is_live(d) and d["status"] == "Open":
             open_deals[d["customer"]] = open_deals.get(d["customer"], 0) + 1
-    return [{**r, "open_deals": open_deals.get(r["name"], 0)} for r in rows]
+    return [
+        {
+            **{k: v for k, v in dict(r).items() if k != "owner"},
+            "open_deals": open_deals.get(r["name"], 0),
+        }
+        for r in rows
+    ]
 
 
 def list_contacts(search: str = "", customer: str = "", limit: int = 200) -> list[dict[str, Any]]:
+    """Liên hệ trong Data Scope của người gọi (owner/phòng/chi nhánh của từng liên hệ)."""
     check(MODULE, "read")
     filters: dict[str, Any] = {"customer": customer} if customer else {}
     kw: dict[str, Any] = {
-        "fields": ["name", "customer", "first_name", "phone", "email"],
+        "fields": [
+            "name",
+            "customer",
+            "first_name",
+            "phone",
+            "email",
+            "owner",
+            "department",
+            "branch",
+        ],
         "filters": filters,
         "order_by": "modified desc",
-        "limit_page_length": min(int(limit), 500),
+        "limit_page_length": cs.SCAN_MAX,
     }
     needle = search.strip()[:100]
     if needle:
         kw["or_filters"] = [["first_name", "like", _like(needle)], ["phone", "like", _like(needle)],
                             ["email", "like", _like(needle)]]  # fmt: skip
-    return frappe.get_all(CONTACT, **kw)  # type: ignore[no-any-return]
+    rows = apply_data_scope(
+        MODULE, "read", frappe.get_all(CONTACT, **kw), infer_org_from_owner=True
+    )
+    return [
+        {k: v for k, v in dict(r).items() if k not in ("owner", "department", "branch")}
+        for r in rows[: min(int(limit), 500)]
+    ]
 
 
 def _visible_tenders(customer: str, limit: int) -> list[dict[str, Any]]:
@@ -264,8 +306,9 @@ def _visible_tenders(customer: str, limit: int) -> list[dict[str, Any]]:
 
 
 def customer_tabs(customer: str) -> dict[str, Any]:
-    """Tab Deal / Gói thầu / Liên hệ của hồ sơ khách."""
+    """Tab Deal / Gói thầu / Liên hệ của hồ sơ khách (khách phải nằm trong Data Scope)."""
     check(MODULE, "read")
+    cs.require_customer_visible(customer)
     deals = [r for r in list_deals(limit=500) if r["customer"] == customer]
     contacts = list_contacts(customer=customer)
     return {"deals": deals, "contacts": contacts, "tenders": _visible_tenders(customer, 50)}

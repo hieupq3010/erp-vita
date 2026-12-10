@@ -21,4 +21,9 @@ export const collabRoutes: RouteRecordRaw[] = [
     component: () => import('./CalendarView.vue'),
     meta: { module: 'mod_collab', requires: 'read', title: 'Lịch dùng chung' },
   },
+  {
+    path: '/vita/knowledge',
+    component: () => import('./KnowledgeView.vue'),
+    meta: { module: 'mod_collab', requires: 'read', title: 'Tri thức nội bộ' },
+  },
 ]

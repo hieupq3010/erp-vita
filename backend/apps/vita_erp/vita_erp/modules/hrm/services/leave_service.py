@@ -2,18 +2,26 @@
 
 from __future__ import annotations
 
+import json
 from datetime import date
 from decimal import Decimal
 from typing import Any
 
 import frappe  # type: ignore[import-not-found]
 
-from vita_erp.vita_core import rbac
+from vita_erp.vita_core import rbac, registry
 from vita_erp.vita_core.errors import PermissionDeniedError
-from vita_erp.vita_core.frappe_api import check, get_setting
+from vita_erp.vita_core.frappe_api import (
+    can_user,
+    check,
+    get_setting,
+    requested_modules,
+    write_audit,
+)
 from vita_erp.vita_core.invariants import assert_invariant
 from vita_erp.vita_core.ports_registry import get_ports
 
+from ..domain.handover import clean_handover, due_for_return, parse_items
 from ..domain.leave import ChainConfig, leave_days, resolve_chain
 from ..domain.leave_balance import (
     LeaveSettings,
@@ -166,10 +174,17 @@ def request_leave(
     from_half: Any = 0,
     to_half: Any = 0,
     draft: str = "",
+    handover_to: str = "",
+    handover_note: str = "",
 ) -> dict[str, Any]:
-    """Gửi đơn. Có `draft` thì gửi chính đơn nháp đó (cùng mã) thay vì tạo đơn mới."""
+    """Gửi đơn. Có `draft` thì gửi chính đơn nháp đó (cùng mã) thay vì tạo đơn mới.
+
+    `handover_to`: người nhận bàn giao việc trong kỳ nghỉ (chỉ thực hiện khi đơn được DUYỆT)."""
     emp = current_employee()
     check(MODULE, "create", own_record(emp))
+    ho_to, ho_note = clean_handover(handover_to, handover_note, frappe.session.user)
+    if ho_to and not can_user(ho_to, "mod_projects", "write"):
+        raise ValueError("handover target cannot take work items")
     fd, td = parse_date(from_date), parse_date(to_date)
     year = leave_year(fd, td)
     overlap = frappe.get_all(
@@ -203,6 +218,8 @@ def request_leave(
         "to_half": int(plan["to_half"]),
         "days": float(plan["days"]),
         "status": "Pending Approval",
+        "handover_to": ho_to,
+        "handover_note": ho_note,
         "department": emp.department,
         "branch": emp.branch,
     }
@@ -233,7 +250,47 @@ def _finalize(req: Any, row: Any, action: str) -> str:
         _apply(row, to_dec(req.days), action)
     status = "Approved" if action == "approve" else "Rejected"
     req.db_set("status", status)
+    if action == "approve":
+        _run_handover(req)
     return status
+
+
+def _run_handover(req: Any) -> None:
+    """Đơn được duyệt + có người nhận -> chuyển Việc mở có hạn trong kỳ nghỉ (qua port, module tắt thì bỏ qua)."""
+    to = str(getattr(req, "handover_to", "") or "")
+    if not to:
+        return
+    moved = get_ports().work_handover.hand_over(
+        str(req.owner), to, str(req.from_date)[:10], str(req.to_date)[:10]
+    )
+    req.db_set("handover_json", json.dumps(moved))
+    write_audit(REQUEST_DT, req.name, "handover", {"to": to, "items": len(moved)})
+
+
+def return_handover_daily() -> int:
+    """Scheduler hằng ngày: trả Việc đã bàn giao khi kỳ nghỉ kết thúc. Module tắt thì bỏ qua."""
+    if not registry.effective_state(requested_modules()).get(MODULE, False):
+        return 0
+    today = frappe.utils.getdate()
+    rows = frappe.get_all(
+        REQUEST_DT, filters={"status": "Approved"}, fields=["name"], limit_page_length=2000
+    )
+    n = 0
+    for r in rows:
+        req = frappe.get_doc(REQUEST_DT, r["name"], for_update=True)
+        items = parse_items(getattr(req, "handover_json", ""))
+        if not due_for_return(
+            str(req.status),
+            frappe.utils.getdate(req.to_date),
+            bool(getattr(req, "handover_returned", 0)),
+            items,
+            today,
+        ):
+            continue
+        n += get_ports().work_handover.give_back(items, str(req.owner), str(req.handover_to))
+        req.db_set("handover_returned", 1)
+        write_audit(REQUEST_DT, req.name, "handover_return", {"items": len(items)})
+    return n
 
 
 def finalize_from_approval(name: str, approved: bool) -> str:

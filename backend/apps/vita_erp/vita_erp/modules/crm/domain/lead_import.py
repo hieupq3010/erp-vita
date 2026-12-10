@@ -1,4 +1,3 @@
-# ruff: noqa: E501
 """Nhập lead từ nguồn cũ (Bitrix24, Odoo, CSV tự do): ánh xạ cột, kiểm hợp lệ, phát hiện trùng.
 
 Hàm thuần, không I/O. Dry-run luôn là bước đầu: kết quả chỉ liệt kê, không ghi gì.

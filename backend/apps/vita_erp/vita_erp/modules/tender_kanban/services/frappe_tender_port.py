@@ -1,4 +1,3 @@
-# ruff: noqa: E501
 """Triển khai TenderPort bằng ORM Frappe trên DocType "Vita Tender Package" (gói thầu)."""
 
 from __future__ import annotations

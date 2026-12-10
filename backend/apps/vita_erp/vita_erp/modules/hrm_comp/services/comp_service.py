@@ -1,9 +1,9 @@
-# ruff: noqa: E501
 """Dịch vụ lương thưởng: rule cấu hình (có hiệu lực theo ngày), chạy lương idempotent, chốt kỳ."""
 
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from datetime import date
 from decimal import Decimal
 from typing import Any
@@ -58,6 +58,69 @@ def list_rules(on: str | None = None) -> list[dict[str, Any]]:
          "metric": r.metric, "positions": sorted(r.positions), "manual": r.manual}
         for r in _rules_on(when, None)
     ]  # fmt: skip
+
+
+def rule_versions() -> list[dict[str, Any]]:
+    """Mọi phiên bản quy tắc (mã + ngày hiệu lực) kèm định nghĩa đầy đủ: nguồn của màn Soạn quy tắc."""
+    check(c.M, "read")
+    _require_comp_staff("create")
+    today = date.today()
+    rows = frappe.get_all(c.RULE, fields=["rule_key", "code", "effective_from", "definition"])
+    out: list[dict[str, Any]] = []
+    for r in sorted(rows, key=lambda x: (str(x.code), str(x.effective_from)), reverse=False):
+        d = json.loads(r.definition)
+        rule = comp.rule_from_dict(d)
+        out.append({
+            "rule_key": r.rule_key, "code": r.code, "kind": rule.kind.value,
+            "effective_from": rule.effective_from.isoformat(), "metric": rule.metric,
+            "positions": sorted(rule.positions), "manual": rule.manual, "definition": d,
+            "metrics": sorted(comp.rule_metrics(rule)),
+            "in_effect": rule.effective_from <= today,
+        })  # fmt: skip
+    return out
+
+
+def simulate_employee(
+    period: str, position: str | None, base_salary: Any, metrics: Any,
+    manual_lines: Any = None, pit: Any = 0, draft_rule: Any = None,
+) -> dict[str, Any]:  # fmt: skip
+    """Mô phỏng thu nhập 1 nhân viên giả định (không ghi DB, không cần hồ sơ nhân viên).
+
+    Chỉ người có `view_cost_margin` (công thức thu nhập là dữ liệu nhạy cảm). `draft_rule` là rule
+    đang soạn: thay bản cùng mã trong tập rule hiệu lực để xem trước tác động trước khi lưu."""
+    check(c.M, "view_cost_margin")
+    year, month = c.parse_period(period)
+    on = date(year, month, 1)
+    pos = (position or "").strip() or None
+    rules = _rules_on(on, pos)
+    draft = (
+        comp.rule_from_dict(json.loads(draft_rule) if isinstance(draft_rule, str) else draft_rule)
+        if draft_rule
+        else None
+    )
+    if draft is not None and draft.effective_from > on:
+        draft = replace(
+            draft, effective_from=on
+        )  # xem trước như thể đã có hiệu lực trong kỳ mô phỏng
+    if draft is not None and pos is not None and draft.positions and pos not in draft.positions:
+        draft = None  # rule nháp không áp dụng cho vị trí này: chỉ mô phỏng các rule còn lại
+    rules = comp.with_draft_rule(rules, draft)
+    sheet, traces = comp.simulate_income(
+        "SIMULATION", D(str(base_salary or 0)), rules, _metrics(metrics),
+        manual_lines=_metrics(manual_lines), pit=D(str(pit or 0)),
+    )  # fmt: skip
+    return {
+        "period": period, "position": pos or "", "base_salary": str(sheet.base_salary),
+        "gross": str(sheet.gross), "pit": str(sheet.pit), "net": str(sheet.net), "held": str(sheet.held),
+        "lines": [{"code": ln.code, "paid": str(ln.paid), "held": str(ln.held), "manual": ln.manual} for ln in sheet.lines],
+        "trace": [
+            {"code": t.code, "gates_ok": t.gates_ok, "failed_gates": list(t.failed_gates),
+             "multiplier": str(t.multiplier), "disposition": t.disposition.value}
+            for t in traces
+        ],
+        "metrics_used": sorted({m for r in rules for m in comp.rule_metrics(r)}),
+        "draft_applied": draft is not None,
+    }  # fmt: skip
 
 
 def _metrics(raw: Any) -> dict[str, Decimal]:

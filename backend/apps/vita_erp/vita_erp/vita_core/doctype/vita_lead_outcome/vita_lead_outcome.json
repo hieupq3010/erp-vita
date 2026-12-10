@@ -1,0 +1,77 @@
+{
+	"doctype": "DocType",
+	"name": "Vita Lead Outcome",
+	"module": "Vita Core",
+	"modified": "2026-12-09 00:00:00.000000",
+	"autoname": "hash",
+	"engine": "InnoDB",
+	"track_changes": 1,
+	"issingle": 0,
+	"is_submittable": 0,
+	"fields": [
+		{
+			"fieldname": "lead",
+			"fieldtype": "Data",
+			"label": "Lead",
+			"reqd": 1,
+			"in_list_view": 1
+		},
+		{
+			"fieldname": "channel",
+			"fieldtype": "Select",
+			"label": "Channel",
+			"options": "CALL\nZALO\nEMAIL\nVISIT\nOTHER",
+			"reqd": 1
+		},
+		{
+			"fieldname": "result",
+			"fieldtype": "Select",
+			"label": "Result",
+			"options": "NO_ANSWER\nCALL_BACK\nINTERESTED\nNOT_INTERESTED\nQUOTED\nWRONG_NUMBER",
+			"reqd": 1
+		},
+		{
+			"fieldname": "note",
+			"fieldtype": "Small Text",
+			"label": "Note"
+		},
+		{
+			"fieldname": "next_action_date",
+			"fieldtype": "Date",
+			"label": "Next Action Date"
+		},
+		{
+			"fieldname": "logged_by",
+			"fieldtype": "Data",
+			"label": "Logged By"
+		},
+		{
+			"fieldname": "department",
+			"fieldtype": "Link",
+			"label": "Phòng ban",
+			"options": "Department"
+		},
+		{
+			"fieldname": "branch",
+			"fieldtype": "Link",
+			"label": "Chi nhánh",
+			"options": "Branch"
+		}
+	],
+	"permissions": [
+		{
+			"role": "System Manager",
+			"read": 1,
+			"write": 1,
+			"create": 1,
+			"delete": 1
+		},
+		{
+			"role": "Employee",
+			"read": 1,
+			"print": 1,
+			"export": 1,
+			"report": 1
+		}
+	]
+}

@@ -7,7 +7,7 @@ import json
 from typing import Any
 
 from .seed import REPORT, api
-from .seed_modules import ACC, CEO, HR, KEEPER, SALES, SMGR, TENDER, TODAY, M, _iso  # noqa: F401
+from .seed_modules import ACC, CEO, HR, KEEPER, SALES, SMGR, TENDER, TODAY, M, _iso
 from .shim import frappe
 
 P = M + "projects.api.projects."
@@ -420,7 +420,9 @@ def seed_hrm_attendance_config() -> None:
         }
         for r in rows
     ]
-    if not any(g["module"] == "mod_hrm" and g["action"] == "manage_config" for g in grants):
+    if not any(
+        g["module"] == "mod_hrm" and g["action"] == "manage_config" for g in grants
+    ):
         grants.append(
             {"module": "mod_hrm", "action": "manage_config", "scopes": ["COMPANY_ALL"]}
         )

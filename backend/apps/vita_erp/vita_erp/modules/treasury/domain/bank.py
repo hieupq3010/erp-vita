@@ -1,4 +1,3 @@
-# ruff: noqa: E501
 """Webhook ngân hàng chuẩn riêng (X-Hynozen-Signature) + mã thanh toán + khớp công nợ."""
 
 from __future__ import annotations

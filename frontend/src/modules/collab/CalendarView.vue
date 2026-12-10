@@ -7,13 +7,13 @@ import { session } from '../../core/session'
 import BasePageHeader from '../../design-system/BasePageHeader.vue'
 import BaseSlideOverDrawer from '../../design-system/BaseSlideOverDrawer.vue'
 import { toastError, toastOk } from '../../design-system/toast'
-import { checkConflicts, createEvent, freeBusy, listEvents, myReminders } from './api'
+import { checkConflicts, createEvent, freeBusy, getEvent, listEvents, myReminders, rsvp } from './api'
 import {
   addDays, busyBars, eventsOnDay, filterEvents, isoDate, KIND_LABEL, monthGrid, parseDay, periodLabel, placeDay, rangeFor, shiftAnchor, weekDays,
   type CalendarMode, type KindFilter,
 } from './calendarGrid'
 import { conflictText, eventTitle, timeRange } from './logic'
-import type { CalendarEvent, Conflict, EventReminder } from './types'
+import type { CalendarEvent, Conflict, EventDetail, EventReminder, RsvpAnswer } from './types'
 
 const MODES: readonly { id: CalendarMode; label: string }[] = [{ id: 'month', label: 'Tháng' }, { id: 'week', label: 'Tuần' }, { id: 'day', label: 'Ngày' }]
 const KINDS = Object.keys(KIND_LABEL) as KindFilter[]
@@ -78,6 +78,38 @@ const openDay = (d: Date): void => {
   mode.value = 'day'
 }
 const chip = (e: CalendarEvent): string => `${e.start.slice(11, 16)} ${eventTitle(e)}`
+
+// ---- Chi tiết sự kiện + trả lời lời mời (RSVP)
+const RSVP_CHOICES: readonly { id: RsvpAnswer; label: string }[] = [
+  { id: 'YES', label: 'Tham dự' },
+  { id: 'MAYBE', label: 'Có thể' },
+  { id: 'NO', label: 'Không tham dự' },
+]
+const RSVP_LABEL: Readonly<Record<string, string>> = { YES: 'Tham dự', MAYBE: 'Có thể', NO: 'Không tham dự', '': 'Chưa trả lời' }
+const detail = ref<EventDetail | null>(null)
+const detailBusy = ref(false)
+async function openEvent(e: CalendarEvent): Promise<void> {
+  if (e.busy_only) return
+  try {
+    detail.value = await getEvent(e.id)
+  } catch (err) {
+    toastError(describeError(err, 'Không mở được sự kiện.'))
+  }
+}
+async function answer(a: RsvpAnswer): Promise<void> {
+  const d = detail.value
+  if (d === null || detailBusy.value) return
+  detailBusy.value = true
+  try {
+    await rsvp(d.name, a)
+    toastOk(`Đã trả lời: ${RSVP_LABEL[a]}.`)
+    detail.value = await getEvent(d.name)
+  } catch (err) {
+    toastError(describeError(err, 'Không gửi được trả lời.'))
+  } finally {
+    detailBusy.value = false
+  }
+}
 
 // ---- Tạo sự kiện
 const open = ref(false)
@@ -183,7 +215,9 @@ async function save(force: boolean): Promise<void> {
           <div v-for="d in row" :key="isoDate(d)" class="cal-cell" :class="{ out: d.getMonth() !== anchor.getMonth(), today: isoDate(d) === todayIso }">
             <button type="button" class="cal-num" :aria-label="`Xem ngày ${isoDate(d)}`" @click="openDay(d)">{{ d.getDate() }}</button>
             <ul>
-              <li v-for="e in eventsOnDay(shown, isoDate(d)).slice(0, 3)" :key="e.id" :class="`k-${(e.kind ?? 'MEETING').toLowerCase()}`" :title="`${timeRange(e)} ${eventTitle(e)}`">{{ chip(e) }}</li>
+              <li v-for="e in eventsOnDay(shown, isoDate(d)).slice(0, 3)" :key="e.id" :class="`k-${(e.kind ?? 'MEETING').toLowerCase()}`">
+                <button type="button" class="ev-open" :title="`${timeRange(e)} ${eventTitle(e)}`" :disabled="e.busy_only" :data-testid="`ev-${e.id}`" @click="openEvent(e)">{{ chip(e) }}</button>
+              </li>
               <li v-if="eventsOnDay(shown, isoDate(d)).length > 3" class="more">+{{ eventsOnDay(shown, isoDate(d)).length - 3 }} nữa</li>
             </ul>
           </div>
@@ -205,8 +239,10 @@ async function save(force: boolean): Promise<void> {
                 v-for="p in placeDay(shown, isoDate(d))" :key="p.event.id" class="cal-ev" :class="`k-${(p.event.kind ?? 'MEETING').toLowerCase()}`"
                 :style="{ top: `${(p.top * HOUR_PX) / 60}px`, height: `${(p.height * HOUR_PX) / 60}px`, left: `${(p.col * 100) / p.cols}%`, width: `${100 / p.cols}%` }"
               >
-                <strong>{{ eventTitle(p.event) }}</strong>
-                <span>{{ timeRange(p.event) }}<template v-if="p.event.room"> · {{ p.event.room }}</template></span>
+                <button type="button" class="ev-open col" :disabled="p.event.busy_only" :data-testid="`ev-${p.event.id}`" @click="openEvent(p.event)">
+                  <strong>{{ eventTitle(p.event) }}</strong>
+                  <span>{{ timeRange(p.event) }}<template v-if="p.event.room"> · {{ p.event.room }}</template></span>
+                </button>
               </article>
             </div>
           </div>
@@ -216,12 +252,35 @@ async function save(force: boolean): Promise<void> {
           <section v-for="a in agenda" :key="a.date">
             <h3>{{ a.date }}</h3>
             <p v-if="a.rows.length === 0" class="sub">Không có sự kiện.</p>
-            <ul><li v-for="e in a.rows" :key="e.id"><span class="t">{{ timeRange(e) }}</span> {{ eventTitle(e) }}<span v-if="e.room" class="sub"> · {{ e.room }}</span></li></ul>
+            <ul><li v-for="e in a.rows" :key="e.id"><button type="button" class="ev-open" :disabled="e.busy_only" @click="openEvent(e)"><span class="t">{{ timeRange(e) }}</span> {{ eventTitle(e) }}<span v-if="e.room" class="sub"> · {{ e.room }}</span></button></li></ul>
           </section>
         </div>
       </div>
       <p v-if="shown.length === 0" class="bnote">Không có sự kiện nào trong khoảng này với bộ lọc hiện tại.</p>
     </template>
+
+    <BaseSlideOverDrawer :open="detail !== null" :title="detail?.title ?? 'Sự kiện'" @close="detail = null">
+      <div v-if="detail" data-testid="event-detail">
+        <dl class="ev-dl">
+          <dt>Thời gian</dt><dd>{{ detail.start.slice(0, 16) }} – {{ detail.end.slice(11, 16) }}</dd>
+          <dt>Người tổ chức</dt><dd>{{ detail.organizer }}</dd>
+          <dt v-if="detail.room">Phòng</dt><dd v-if="detail.room">{{ detail.room }}</dd>
+        </dl>
+        <section v-if="detail.can_rsvp" class="rsvp" aria-label="Trả lời lời mời">
+          <h3>Bạn có tham dự không?</h3>
+          <div class="rsvp-row" role="group" aria-label="Trả lời lời mời">
+            <button v-for="c in RSVP_CHOICES" :key="c.id" type="button" class="bbtn" :class="{ primary: detail.my_answer === c.id }" :aria-pressed="detail.my_answer === c.id" :disabled="detailBusy" :data-testid="`rsvp-${c.id}`" @click="answer(c.id)">{{ c.label }}</button>
+          </div>
+        </section>
+        <section v-if="detail.attendees.length > 0" aria-label="Người được mời">
+          <h3>Người được mời</h3>
+          <ul class="ev-att">
+            <li v-for="a in detail.attendees" :key="a.user"><span>{{ a.user }}</span><span class="sub" :data-testid="`att-${a.user}`">{{ RSVP_LABEL[a.answer] }}</span></li>
+          </ul>
+        </section>
+      </div>
+      <template #footer><button type="button" class="bbtn" @click="detail = null">Đóng</button></template>
+    </BaseSlideOverDrawer>
 
     <BaseSlideOverDrawer :open="open" title="Tạo sự kiện" @close="open = false">
       <div class="bform">
@@ -301,6 +360,16 @@ async function save(force: boolean): Promise<void> {
 .cal-ev { position: absolute; padding: var(--space-2) var(--space-4); border-radius: var(--radius-card); font-size: var(--font-size-12); overflow: hidden; display: flex; flex-direction: column; box-sizing: border-box; border-right: 1px solid var(--color-surface-page); }
 .cal-ev span { color: var(--color-text-subtle); }
 .cal-agenda { display: none; }
+.ev-open { border: 0; background: none; font: inherit; color: inherit; text-align: left; padding: 0; margin: 0; width: 100%; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ev-open:disabled { cursor: default; }
+.ev-open.col { display: flex; flex-direction: column; height: 100%; white-space: normal; }
+.ev-dl { display: grid; grid-template-columns: max-content 1fr; gap: var(--space-4) var(--space-12); margin: 0 0 var(--space-12); }
+.ev-dl dt { color: var(--color-text-subtle); font-size: var(--font-size-13); }
+.ev-dl dd { margin: 0; }
+.rsvp h3, section h3 { font-size: var(--font-size-13); margin: var(--space-12) 0 var(--space-6); }
+.rsvp-row { display: flex; gap: var(--space-8); flex-wrap: wrap; }
+.ev-att { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-4); }
+.ev-att li { display: flex; justify-content: space-between; gap: var(--space-8); }
 .rem p { margin: 0; display: flex; gap: var(--space-8); align-items: center; flex-wrap: wrap; }
 .fb { margin-top: var(--space-12); }
 .fb h3 { margin: 0 0 var(--space-6); font-size: var(--font-size-13); }

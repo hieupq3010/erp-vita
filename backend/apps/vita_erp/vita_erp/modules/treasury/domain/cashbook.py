@@ -23,6 +23,8 @@ BANK_CREDIT = "BANK_CREDIT"
 PAYMENT = "PAYMENT"
 TRANSFER_IN = "TRANSFER_IN"
 TRANSFER_OUT = "TRANSFER_OUT"
+STATEMENT_IN = "STATEMENT_IN"  # nhập từ sao kê (hủy được, khác BANK_CREDIT của webhook)
+STATEMENT_OUT = "STATEMENT_OUT"
 
 
 @dataclass(frozen=True)

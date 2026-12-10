@@ -1,4 +1,3 @@
-# ruff: noqa: E501
 """Kanban gói thầu: 6 cột / 10 status, guard kéo thả, lọc BV/SLA/phụ trách, nhãn hạn (thuần)."""
 
 from __future__ import annotations

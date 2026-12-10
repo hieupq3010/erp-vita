@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import ForbiddenView from '../../core/ForbiddenView.vue'
 import { newRequestId } from '../../core/requestId'
 import { runAction, useAsync } from '../../core/useAsync'
@@ -31,6 +32,7 @@ const sim = ref<InboundSim | null>(null)
 const busy = ref(false)
 const requestId = ref(newRequestId())
 const dupNote = ref<string | null>(null)
+const route = useRoute()
 
 function remaining(r: InboundRow, i: number): string {
   const l = r.lines[i]
@@ -81,6 +83,18 @@ async function confirm(): Promise<void> {
   }
 }
 const noErrors = (s: InboundSim | null): boolean => s !== null && Object.keys(s.errors).length === 0
+
+// Liên kết sâu /vita/inventory-ops/receipt/:name (mã phiếu hoặc mã đơn mua).
+watch(
+  () => [load.data.value, route.params.name] as const,
+  ([list, name]) => {
+    if (typeof name !== 'string' || name === '' || list === null || list === undefined || current.value?.name === name) return
+    const hit = list.find((r) => r.name === name || r.po === name)
+    if (hit !== undefined) open(hit)
+    else dupNote.value = `Phiếu ${name} không còn chờ nhận.`
+  },
+  { immediate: true },
+)
 </script>
 
 <template>
@@ -88,6 +102,7 @@ const noErrors = (s: InboundSim | null): boolean => s !== null && Object.keys(s.
   <div v-else class="bpage" data-testid="receipt-view">
     <BasePageHeader eyebrow="Kho" title="Nhận hàng theo đơn mua" subtitle="Đối chiếu số lượng, lô, hạn dùng và serial trước khi nhập kho" />
     <p v-if="load.error.value" class="bnote error" role="alert">{{ load.error.value }}</p>
+    <p v-if="dupNote && !current" class="bnote warn" role="status">{{ dupNote }}</p>
     <p v-if="load.loading.value" class="bnote" aria-busy="true">Đang tải…</p>
     <div v-else class="split">
       <section aria-label="Phiếu chờ nhận">

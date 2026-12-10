@@ -1,4 +1,3 @@
-# ruff: noqa: E501
 """Nhập hàng loạt phiếu thu/chi: 2 bước (xem trước -> nhập dòng hợp lệ), chống trùng bằng hash dòng."""
 
 from __future__ import annotations

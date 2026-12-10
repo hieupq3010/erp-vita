@@ -1,4 +1,3 @@
-# ruff: noqa: E501
 """Hồ sơ nhân viên: xem, admin sửa (quyền `edit_profile`), chuyển và bổ nhiệm vị trí."""
 
 from __future__ import annotations

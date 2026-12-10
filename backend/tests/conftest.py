@@ -8,7 +8,14 @@ from collections.abc import Iterator
 import pytest
 from unit import fake_frappe as ff
 
-_FRAPPE_BOUND = (".services.", ".api.", "vita_core.frappe_api", "vita_core.request_context")
+_FRAPPE_BOUND = (
+    ".services.",
+    ".api.",
+    "vita_core.frappe_api",
+    "vita_core.request_context",
+    "vita_core.integration_api",
+    "vita_core.integration_runtime",
+)
 
 
 def _purge() -> None:

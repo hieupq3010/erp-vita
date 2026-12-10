@@ -508,3 +508,71 @@ def rule_from_dict(d: Mapping[str, Any]) -> Rule:
     )
     validate_rule(r)
     return r
+
+
+# ---- Hỗ trợ màn Cấu hình quy tắc & Mô phỏng ----
+
+
+def rule_metrics(r: Rule) -> frozenset[str]:
+    """Mọi chỉ tiêu (metric) mà rule đọc: để màn Mô phỏng dựng đúng các ô nhập."""
+    names: set[str] = {r.metric, r.mix_total_metric, r.multiplier_metric, r.disposition_metric}
+    names.update(g.metric for g in (*r.gates, *r.floor_gates))
+    names.update(m for m, _ in r.mix)
+    return frozenset(n for n in names if n)
+
+
+def with_draft_rule(rules: Sequence[Rule], draft: Rule | None) -> list[Rule]:
+    """Rule nháp thay bản cùng mã (hoặc thêm mới) để xem trước tác động."""
+    if draft is None:
+        return list(rules)
+    validate_rule(draft)
+    kept = [r for r in rules if r.code != draft.code]
+    return sorted([*kept, draft], key=lambda x: x.code)
+
+
+@dataclass(frozen=True)
+class RuleTrace:
+    """Vì sao rule ra số này (cho màn Mô phỏng)."""
+
+    code: str
+    gates_ok: bool
+    failed_gates: tuple[str, ...]
+    multiplier: Decimal
+    disposition: Disposition
+    paid: Decimal
+    held: Decimal
+
+
+def trace_rule(r: Rule, metrics: Mapping[str, Decimal]) -> RuleTrace:
+    failed = tuple(f"{g.metric} {g.op} {g.value}" for g in r.gates if not g.holds(metrics))
+    res = evaluate_rule(r, metrics)
+    return RuleTrace(
+        r.code,
+        not failed,
+        failed,
+        _multiplier(r, metrics),
+        _disposition(r, metrics),
+        res.paid,
+        res.held,
+    )
+
+
+def simulate_income(
+    employee: str,
+    base_salary: Decimal,
+    rules: Sequence[Rule],
+    metrics: Mapping[str, Decimal],
+    *,
+    manual_lines: Mapping[str, Decimal] | None = None,
+    pit: Decimal = ZERO,
+) -> tuple[IncomeSheet, tuple[RuleTrace, ...]]:
+    """Như `compute_income` kèm vết từng rule (không I/O). Tổng dòng == gross - lương cứng."""
+    sheet = compute_income(
+        employee, base_salary, rules, metrics, manual_lines=manual_lines, pit=pit
+    )
+    traces = tuple(trace_rule(r, metrics) for r in rules if not r.manual)
+    assert_invariant(
+        sum((ln.paid for ln in sheet.lines), ZERO) == sheet.gross - sheet.base_salary,
+        "comp.simulate_components",
+    )
+    return sheet, traces

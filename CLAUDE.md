@@ -54,3 +54,11 @@ Người dùng: phụ trách IT Novamed, xưng "anh", em xưng "em", trả lời
 19. Web Push: DocType `Vita Push Subscription`, API `push_config/push_subscribe/push_unsubscribe`; khoá VAPID riêng chỉ đọc từ `frappe.conf`, tắt khi thiếu khoá/`pywebpush`. Chấm công: màn `/vita/hrm/attendance-config` (`mod_hrm.manage_config`), chế độ ngoài văn phòng ALLOW/FLAG/BLOCK.
 20. Kiểm live: `cd frontend && BASE=http://127.0.0.1:<vite> npx playwright test -c playwright.live.config.ts` (API: `scripts/dev_live_server.py --port <p>`; Vite với `VITE_API_TARGET`). Khởi chạy 1 chạm: `scripts/start_vita_local.ps1 [-ApiPort -WebPort -Reset]`.
 
+
+## Quyết định bổ sung (2026-12-10, đợt 5: Base.vn hóa, vá bảo mật, adapter ngoài)
+21. Kanban chỉ dùng `design-system/BaseKanbanBoard.vue` (SortableJS): optimistic, `onMove` trả Promise, lỗi server thì hoàn tác + toast. Icon chỉ qua `design-system/iconRegistry.ts` (lucide-vue-next, stroke 1.75).
+22. RBAC có 15 action (thêm `comment`; `post_note`/ghi chú đòi `comment` + scope bản ghi cha). Webchat guest: token bucket + payload ≤ 64 KB + origin/widget token, quá hạn mức trả 429 + `Retry-After`. `issue_miniapp_token` chỉ nhận token/oauth_code, xác thực qua Port `ZaloMiniAppAuthAdapter`, không bao giờ nhận `zalo_id` từ client.
+23. Tích hợp ngoài (Zalo, Meta, PayOS, Vietinvoice, SePay/Casso) là adapter HTTP thật ở `vita_core/integration_*` + `composition_integrations.py`; bí mật chỉ từ env/`frappe.conf`; module giữ mặc định TẮT/SANDBOX; nút "Kiểm tra kết nối" ở `/vita/admin/integrations` trả "chưa cấu hình" khi thiếu khoá (không giả OK). Test bằng `responses`, không gọi mạng thật.
+24. Web Push: khoá VAPID riêng chỉ từ conf/env (`scripts/generate_vapid_keys.py --write-dev` ghi `.local/vapid_dev.env`, đã gitignore); SW ở `/assets/vita_erp/vita/sw.js`. Chưa kiểm qua FCM/Mozilla thật.
+25. CTV/Partner, voucher, thẻ quà tặng, gói định kỳ nằm trong `mod_retail`; phiếu kỹ thuật NVM trong `mod_crm`; bàn giao việc khi nghỉ phép qua `WorkHandoverPort` (hrm→projects). Parity với erp.novamed.vn/erp.hynozen.vn chưa đạt 100%: xem `reports/PARITY_NOVAMED_HYNOZEN_100.md`.
+26. Cờ môi trường dev-live: một server cũ chiếm cổng và Vite proxy nhầm sang API cũ gây lỗi "Method not found" giả; luôn kiểm đúng một listener cho mỗi cổng và `VITE_API_TARGET`.

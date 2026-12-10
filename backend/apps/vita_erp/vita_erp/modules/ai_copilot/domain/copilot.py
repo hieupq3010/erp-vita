@@ -1,4 +1,3 @@
-# ruff: noqa: E501
 """Copilot gợi ý theo ngữ cảnh: chỉ dùng dữ liệu được cấp, KHÔNG tự nhắn khách, parse JSON an toàn."""
 
 from __future__ import annotations

@@ -2,10 +2,12 @@ import type { DocConfig } from '../../core/docConfig'
 import { formatCell } from '../../core/format'
 
 const LINKS = [
-  { to: '/vita/tender', label: 'Gói thầu', perm: 'read' },
+  { to: '/vita/tender/dashboard', label: 'Tháp điều khiển', perm: 'read' },
+  { to: '/vita/tender/contracts', label: 'Hợp đồng thầu', perm: 'read' },
   { to: '/vita/tender/call-offs', label: 'Đơn gọi hàng', perm: 'read' },
+  { to: '/vita/tender/replenishment', label: 'Bổ sung hàng', perm: 'read' },
+  { to: '/vita/tender/moq-pooling', label: 'Gom hàng MOQ', perm: 'read' },
   { to: '/vita/tender/fefo', label: 'Giữ hàng FEFO', perm: 'read' },
-  { to: '/vita/tender/pools', label: 'Rổ mua chung', perm: 'read' },
 ]
 const linksExcept = (to: string): typeof LINKS => LINKS.filter((l) => l.to !== to)
 
@@ -48,7 +50,7 @@ export const tenderConfig: DocConfig = {
     const max = (eff * (100 + Number(doc['tolerance_percent'] ?? 0))) / 100
     return [`Số lượng hiệu lực ${formatCell(eff, 'number')}; tối đa được gọi ${formatCell(max, 'number')} (đã gồm dung sai). Vượt mức này đơn gọi hàng bị từ chối.`]
   },
-  extraLinks: linksExcept('/vita/tender'),
+  extraLinks: LINKS,
 }
 
 /** Đơn gọi hàng theo gói thầu; vượt hạn mức trả ERR_TENDER_QUOTA_EXCEEDED (409). */
@@ -112,7 +114,7 @@ export const callOffConfig: DocConfig = {
   extraLinks: linksExcept('/vita/tender/call-offs'),
 }
 
-/** Rổ mua chung (Vita Purchase Pool): danh sách. Chi tiết dùng PoolBasketView. */
+/** Rổ mua chung (Vita Purchase Pool): danh sách. Chi tiết chuyển sang màn Gom hàng MOQ. */
 export const poolConfig: DocConfig = {
   module: 'mod_tender_moq',
   slug: 'tender-pools',
@@ -137,5 +139,5 @@ export const poolConfig: DocConfig = {
   actions: [],
   linkedApproval: false,
   derive: (row) => ({ status: row['locked'] === 1 || row['locked'] === true || row['locked'] === '1' ? 'LOCKED' : 'OPEN_POOL' }),
-  extraLinks: linksExcept('/vita/tender/pools'),
+  extraLinks: LINKS,
 }

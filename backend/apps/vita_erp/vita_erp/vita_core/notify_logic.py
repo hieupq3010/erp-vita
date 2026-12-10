@@ -8,7 +8,8 @@ from .errors import InvalidArgumentError
 
 MAX_TITLE = 140
 MAX_BODY = 500
-ROUTE_RE = re.compile(r"^/vita/[a-z0-9][a-z0-9/_-]{0,120}$")
+# Chỉ route SPA nội bộ (/vita/...); mã chứng từ có chữ hoa và có thể kèm ?open=<mã>.
+ROUTE_RE = re.compile(r"^/vita/[A-Za-z0-9][A-Za-z0-9/_.%-]{0,160}(\?[A-Za-z0-9_=&.%-]{1,120})?$")
 
 
 def clean(kind: str, title: str, body: str, route: str) -> tuple[str, str, str, str]:

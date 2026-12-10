@@ -3,7 +3,6 @@
 Mỏng: `module_guard` -> `map_errors` -> dịch vụ (dịch vụ tự `check` quyền). Ghi dùng POST.
 """
 
-# ruff: noqa: E501
 from __future__ import annotations
 
 from typing import Any
