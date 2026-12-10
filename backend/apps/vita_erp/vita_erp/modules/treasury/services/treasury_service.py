@@ -37,6 +37,12 @@ def _secret(env: str) -> str:
     return os.environ.get(env) or str(frappe.conf.get(env.lower()) or "")
 
 
+def _money(v: Any) -> Decimal:
+    """Số tiền từ DB (MariaDB/Frappe v16 trả float '1300000.0') về Decimal nguyên khi tròn VND."""
+    d = Decimal(str(v or 0))
+    return d.quantize(Decimal(1)) if d == d.to_integral_value() else d
+
+
 def _load_book(code: str, *, for_update: bool = False) -> cb.Book:
     if not frappe.db.exists(BOOK, code):
         raise NotFoundError("cashbook")
@@ -49,11 +55,11 @@ def _load_book(code: str, *, for_update: bool = False) -> cb.Book:
         ENTRY, filters={"book": code},
         fields=["name", "direction", "amount", "kind", "ref", "voided"], order_by="creation asc",
     )  # fmt: skip
-    book = cb.open_book(code, D(str(doc.opening_balance)), allow_negative=bool(doc.allow_negative))
+    book = cb.open_book(code, _money(doc.opening_balance), allow_negative=bool(doc.allow_negative))
     # Tiền vào trước, tiền ra sau: số dư cuối không phụ thuộc thứ tự ghi (các dòng import cùng một
     # thời điểm không có thứ tự tin cậy), và không bao giờ bị chặn oan bởi số dư âm giữa chừng.
     for r in sorted((x for x in rows if not x.voided), key=lambda x: x.direction != "IN"):
-        book = cb.post(book, cb.Entry(r.name, r.direction, D(str(r.amount)), r.kind, r.ref or ""))
+        book = cb.post(book, cb.Entry(r.name, r.direction, _money(r.amount), r.kind, r.ref or ""))
     return book
 
 
@@ -158,7 +164,7 @@ def payos_webhook(body: dict[str, Any]) -> dict[str, Any]:
     """
     key = load_config("payos").get("VITA_PAYOS_CHECKSUM_KEY")
     links = {
-        int(r.order_code): D(str(r.amount))
+        int(r.order_code): _money(r.amount)
         for r in frappe.get_all(LINK, fields=["order_code", "amount"])
         if r.order_code
     }

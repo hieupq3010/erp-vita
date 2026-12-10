@@ -9,6 +9,7 @@ from typing import Any
 import frappe  # type: ignore[import-not-found]
 
 from vita_erp.vita_core.attribution import clean_reserved_for
+from vita_erp.vita_core.db_retry import retry_on_lock_conflict
 from vita_erp.vita_core.errors import ReservationConflictError
 from vita_erp.vita_core.fefo import Lot, Reservation, reserve_fefo
 from vita_erp.vita_core.invariants import assert_invariant
@@ -91,6 +92,7 @@ def simulate(item: str, warehouse: str, qty: Decimal) -> Reservation:
     return reserve_fefo(_lots(item, warehouse, lock=False), qty)
 
 
+@retry_on_lock_conflict
 def reserve(item: str, warehouse: str, qty: Decimal, reserved_for: str) -> Reservation:
     """Giữ chỗ FEFO cho một chứng từ. Idempotent theo (reserved_for, item, warehouse): đã có dòng
     RESERVED cho bộ ba này thì KHÔNG giữ thêm (bấm đúp/gọi lại không giữ đôi); trả đúng phần đã giữ

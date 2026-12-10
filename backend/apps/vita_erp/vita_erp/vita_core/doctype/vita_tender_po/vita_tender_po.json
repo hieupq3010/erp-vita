@@ -7,7 +7,7 @@
 	"track_changes": 1,
 	"issingle": 0,
 	"istable": 0,
-	"autoname": "series:PO-TND-.#####",
+	"autoname": "format:PO-TND-{#####}",
 	"fields": [
 		{
 			"fieldname": "supplier",

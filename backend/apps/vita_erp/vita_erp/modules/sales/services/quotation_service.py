@@ -10,6 +10,7 @@ from typing import Any
 import frappe  # type: ignore[import-not-found]
 
 from vita_erp.modules.sales.domain import quotation as q
+from vita_erp.vita_core.db_retry import retry_on_lock_conflict
 from vita_erp.vita_core.errors import VitaError
 from vita_erp.vita_core.frappe_api import get_setting
 from vita_erp.vita_core.ports_registry import get_ports
@@ -171,10 +172,17 @@ def _default_warehouse() -> str:
     """Kho mặc định cho dòng thiếu `warehouse`: Vita ERP Settings, rồi Stock Settings."""
     wh = get_setting("vita_default_warehouse")
     if not wh:
-        wh = frappe.db.get_single_value("Stock Settings", "default_warehouse")
+        # v16 bỏ `default_warehouse` khỏi Stock Settings: chỉ đọc khi trường còn tồn tại.
+        try:
+            has = frappe.get_meta("Stock Settings").has_field("default_warehouse")
+        except Exception:  # meta thiếu thì coi như không có trường
+            has = False
+        if has:
+            wh = frappe.db.get_single_value("Stock Settings", "default_warehouse")
     return str(wh or "")
 
 
+@retry_on_lock_conflict
 def confirm_quotation(name: str) -> dict[str, Any]:
     """Approved -> Confirmed và giữ chỗ tồn từng dòng trong MỘT giao dịch.
 

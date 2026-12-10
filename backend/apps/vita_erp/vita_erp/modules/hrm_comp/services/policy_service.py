@@ -192,11 +192,20 @@ def acknowledge(policy_code: str, version: int) -> dict[str, Any]:
     _acks, created = pol.acknowledge(existing, v, emp, positions, datetime.now())
     if created:
         position = sorted(positions & v.required_positions)[0]
-        frappe.get_doc({
-            "doctype": c.POLICY_ACK, "ack_key": _ack_name(policy_code, version, emp),
-            "policy_code": policy_code, "version": version, "employee": emp, "position": position,
-            "content_hash": v.content_hash, "acked_at": datetime.now(),
-        }).insert()  # fmt: skip
+        frappe.get_doc(
+            {
+                "doctype": c.POLICY_ACK,
+                "ack_key": _ack_name(policy_code, version, emp),
+                "policy_code": policy_code,
+                "version": version,
+                "employee": emp,
+                "position": position,
+                "content_hash": v.content_hash,
+                "acked_at": datetime.now(),
+            }
+        ).insert(
+            ignore_permissions=True
+        )  # fmt: skip - NV chỉ đọc; service đã suy ra emp/vị trí từ phiên
     return {"policy_code": policy_code, "version": version, "created": created}
 
 

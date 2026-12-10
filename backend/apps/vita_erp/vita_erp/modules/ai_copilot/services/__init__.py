@@ -66,8 +66,9 @@ def _period() -> str:
 
 
 def _spent(period: str) -> Decimal:
-    rows = frappe.get_all(USAGE, filters={"period": period}, fields=["sum(cost) as total"])
-    return Decimal(str(rows[0].total or 0)) if rows else Decimal(0)
+    # v16 chặn hàm SQL dạng chuỗi trong fields: cộng bằng Decimal phía Python.
+    rows = frappe.get_all(USAGE, filters={"period": period}, fields=["cost"])
+    return sum((Decimal(str(r.get("cost") or 0)) for r in rows), Decimal(0))
 
 
 def build_gateway() -> AiGateway:

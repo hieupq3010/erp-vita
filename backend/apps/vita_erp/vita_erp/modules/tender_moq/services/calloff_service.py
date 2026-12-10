@@ -9,6 +9,7 @@ from typing import Any
 
 import frappe  # type: ignore[import-not-found]
 
+from vita_erp.vita_core.db_retry import retry_on_lock_conflict
 from vita_erp.vita_core.errors import InvalidArgumentError, NotFoundError
 from vita_erp.vita_core.frappe_api import check, write_audit
 from vita_erp.vita_core.invariants import assert_invariant
@@ -161,6 +162,7 @@ def detail(call_off: str) -> dict[str, Any]:
 
 
 # ------------------------------------------------------------------ xác nhận giữ chỗ FEFO + đẩy phần thiếu
+@retry_on_lock_conflict
 def confirm_allocation(call_off: str, simulate: Any = 0) -> dict[str, Any]:
     """Giữ chỗ FEFO từng dòng; phần thiếu sinh nhu cầu mua. `simulate=1`: chỉ tính, không ghi DB."""
     co0 = _get(call_off)

@@ -61,7 +61,8 @@ def _persist(m: ad.InboundMessage) -> bool:
     if frappe.db.exists(MSG, {"external_id": m.message_id, "channel": m.channel}):
         return False
     conv_id = f"{m.channel}:{m.account_id}:{m.external_user_id}"
-    if frappe.db.exists(CONV, conv_id):
+    is_new = not frappe.db.exists(CONV, conv_id)
+    if not is_new:
         conv = frappe.get_doc(CONV, conv_id)
         conv.unread = int(conv.unread or 0) + 1
         if conv.status in ("WAITING_CUSTOMER", "DONE"):
@@ -81,7 +82,11 @@ def _persist(m: ad.InboundMessage) -> bool:
     phone = normalize_phone(m.phone)
     if phone:
         conv.phone = phone
-    conv.save(ignore_permissions=True)
+    # v16: doc có `name` đặt sẵn mà gọi save() sẽ coi là bản ghi đã có -> DoesNotExistError.
+    if is_new:
+        conv.insert(ignore_permissions=True)
+    else:
+        conv.save(ignore_permissions=True)
     frappe.get_doc(
         {
             "doctype": MSG,

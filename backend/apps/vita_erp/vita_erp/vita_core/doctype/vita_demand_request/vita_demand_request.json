@@ -7,7 +7,7 @@
 	"track_changes": 1,
 	"issingle": 0,
 	"istable": 0,
-	"autoname": "series:DMD-.#####",
+	"autoname": "format:DMD-{#####}",
 	"fields": [
 		{
 			"fieldname": "item",

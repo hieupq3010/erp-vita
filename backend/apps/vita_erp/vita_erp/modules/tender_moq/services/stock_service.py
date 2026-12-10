@@ -9,6 +9,7 @@ import frappe  # type: ignore[import-not-found]
 
 from vita_erp.vita_core import rbac
 from vita_erp.vita_core.attribution import clean_reserved_for
+from vita_erp.vita_core.db_retry import retry_on_lock_conflict
 from vita_erp.vita_core.errors import ReservationConflictError
 from vita_erp.vita_core.frappe_api import check
 from vita_erp.vita_core.invariants import assert_invariant
@@ -86,6 +87,7 @@ def _on_hand(item: str) -> dict[str, Decimal]:
     return {lot_id(r["batch"], r["warehouse"]): to_dec(r["on_hand"]) for r in _batch_rows(item)}
 
 
+@retry_on_lock_conflict
 def reserve_stock(
     item: str,
     qty: Any,
