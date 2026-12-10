@@ -13,7 +13,8 @@ from .shim import frappe
 TODAY = dt.date.today()
 M = "vita_erp.modules."
 CEO, HR, SMGR, SALES, KEEPER, ACC, INTERN, TENDER = (
-    email(t) for t in ("ceo", "hr", "sales.mgr", "sales", "keeper", "acc", "intern", "tender")
+    email(t)
+    for t in ("ceo", "hr", "sales.mgr", "sales", "keeper", "acc", "intern", "tender")
 )
 LOT_PLAN = [  # (item, lô, kho, SL, hạn dùng còn bao nhiêu ngày, CO, CQ)
     ("NVM-GT-NIT", "GT-2601", "Kho Tổng HCM", 4000, 420, "VERIFIED", "VERIFIED"),
@@ -31,7 +32,16 @@ LOT_PLAN = [  # (item, lô, kho, SL, hạn dùng còn bao nhiêu ngày, CO, CQ)
 
 
 def _lines(*rows: tuple[str, int, int]) -> list[dict[str, Any]]:
-    return [{"item": i, "qty": q, "unit_price": p, "tax_rate": 8, "warehouse": "Kho Tổng HCM"} for i, q, p in rows]
+    return [
+        {
+            "item": i,
+            "qty": q,
+            "unit_price": p,
+            "tax_rate": 8,
+            "warehouse": "Kho Tổng HCM",
+        }
+        for i, q, p in rows
+    ]
 
 
 def _iso(d: dt.date | None) -> str | None:
@@ -43,18 +53,49 @@ def _iso(d: dt.date | None) -> str | None:
 def seed_stock() -> None:
     for item, batch, wh, qty, days, co, cq in LOT_PLAN:
         if not frappe.db.exists("Batch", batch):
-            frappe.get_doc({"doctype": "Batch", "batch_id": batch, "item": item, "expiry_date": TODAY + dt.timedelta(days=days),
-                            "manufacturing_date": TODAY - dt.timedelta(days=200), "custom_co_status": co, "custom_cq_status": cq,
-                            "custom_registration_number": f"REG-{batch}"}).insert(ignore_permissions=True)
-        if not frappe.db.exists("Stock Ledger Entry", {"batch_no": batch, "warehouse": wh}):
-            frappe.get_doc({"doctype": "Stock Ledger Entry", "item_code": item, "warehouse": wh, "batch_no": batch, "actual_qty": qty,
-                            "is_cancelled": 0, "posting_date": TODAY - dt.timedelta(days=30), "voucher_type": "Stock Entry",
-                            "voucher_no": f"STE-{batch}", "docstatus": 1}).insert(ignore_permissions=True)
+            frappe.get_doc(
+                {
+                    "doctype": "Batch",
+                    "batch_id": batch,
+                    "item": item,
+                    "expiry_date": TODAY + dt.timedelta(days=days),
+                    "manufacturing_date": TODAY - dt.timedelta(days=200),
+                    "custom_co_status": co,
+                    "custom_cq_status": cq,
+                    "custom_registration_number": f"REG-{batch}",
+                }
+            ).insert(ignore_permissions=True)
+        if not frappe.db.exists(
+            "Stock Ledger Entry", {"batch_no": batch, "warehouse": wh}
+        ):
+            frappe.get_doc(
+                {
+                    "doctype": "Stock Ledger Entry",
+                    "item_code": item,
+                    "warehouse": wh,
+                    "batch_no": batch,
+                    "actual_qty": qty,
+                    "is_cancelled": 0,
+                    "posting_date": TODAY - dt.timedelta(days=30),
+                    "voucher_type": "Stock Entry",
+                    "voucher_no": f"STE-{batch}",
+                    "docstatus": 1,
+                }
+            ).insert(ignore_permissions=True)
     for item, *_rest in ITEMS:
         for wh in ("Kho Tổng HCM", "Kho Hà Nội"):
             total = sum(q for i, _b, w, q, *_ in LOT_PLAN if i == item and w == wh)
-            if total and not frappe.db.exists("Bin", {"item_code": item, "warehouse": wh}):
-                frappe.get_doc({"doctype": "Bin", "item_code": item, "warehouse": wh, "actual_qty": total}).insert(ignore_permissions=True)
+            if total and not frappe.db.exists(
+                "Bin", {"item_code": item, "warehouse": wh}
+            ):
+                frappe.get_doc(
+                    {
+                        "doctype": "Bin",
+                        "item_code": item,
+                        "warehouse": wh,
+                        "actual_qty": total,
+                    }
+                ).insert(ignore_permissions=True)
 
 
 # ---------------------------------------------------------------- HRM
@@ -63,9 +104,18 @@ def seed_checkins() -> None:
     if frappe.db.count("Vita Checkin") > 200:
         return
     rng = random.Random(42)
-    fences = {f.branch: f for f in frappe.get_all("Vita Geofence", fields=["name", "geofence_name", "lat", "lng", "branch"])}
+    fences = {
+        f.branch: f
+        for f in frappe.get_all(
+            "Vita Geofence", fields=["name", "geofence_name", "lat", "lng", "branch"]
+        )
+    }
     holidays = {str(h) for h in frappe.get_all("Holiday", pluck="holiday_date")}
-    emps = frappe.get_all("Employee", filters={"status": "Active"}, fields=["name", "department", "branch", "designation"])
+    emps = frappe.get_all(
+        "Employee",
+        filters={"status": "Active"},
+        fields=["name", "department", "branch", "designation"],
+    )
     for emp in emps:
         if emp.designation in ("CEO", "IT Admin"):
             continue
@@ -79,12 +129,25 @@ def seed_checkins() -> None:
                     continue
                 inside = rng.random() > 0.04
                 jitter = 0.0003 if inside else 0.01
-                frappe.get_doc({
-                    "doctype": "Vita Checkin", "employee": emp.name, "time": dt.datetime.combine(day, dt.time(hh, mm, rng.randint(0, 59))),
-                    "lat": fence.lat + rng.uniform(-jitter, jitter), "lng": fence.lng + rng.uniform(-jitter, jitter), "accuracy_m": rng.randint(5, 30),
-                    "inside_geofence": int(inside), "geofence": fence.geofence_name, "distance_m": rng.randint(5, 90) if inside else rng.randint(400, 1500),
-                    "department": emp.department, "branch": emp.branch,
-                }).insert(ignore_permissions=True)
+                frappe.get_doc(
+                    {
+                        "doctype": "Vita Checkin",
+                        "employee": emp.name,
+                        "time": dt.datetime.combine(
+                            day, dt.time(hh, mm, rng.randint(0, 59))
+                        ),
+                        "lat": fence.lat + rng.uniform(-jitter, jitter),
+                        "lng": fence.lng + rng.uniform(-jitter, jitter),
+                        "accuracy_m": rng.randint(5, 30),
+                        "inside_geofence": int(inside),
+                        "geofence": fence.geofence_name,
+                        "distance_m": rng.randint(5, 90)
+                        if inside
+                        else rng.randint(400, 1500),
+                        "department": emp.department,
+                        "branch": emp.branch,
+                    }
+                ).insert(ignore_permissions=True)
 
 
 @step("hrm: leave balances")
@@ -125,47 +188,113 @@ def seed_hrm_api() -> None:
     for user, kind, a, b in plan:
         if frappe.db.exists("Vita Leave Request", {"owner": user, "leave_type": kind}):
             continue
-        r = api(user, M + "hrm.api.hrm.request_leave", leave_type=kind, from_date=_iso(a), to_date=_iso(b))
+        r = api(
+            user,
+            M + "hrm.api.hrm.request_leave",
+            leave_type=kind,
+            from_date=_iso(a),
+            to_date=_iso(b),
+        )
         if r:
             made[user] = r["name"]
     if SALES in made:
         api(SMGR, M + "hrm.api.hrm.decide_leave", name=made[SALES], approve=1)
     if KEEPER in made:
         api(CEO, M + "hrm.api.hrm.decide_leave", name=made[KEEPER], approve=1)
-    api(HR, M + "approvals.api.endpoints.submit_business_trip", trip_from=_iso(TODAY + dt.timedelta(days=5)), trip_to=_iso(TODAY + dt.timedelta(days=7)))
+    api(
+        HR,
+        M + "approvals.api.endpoints.submit_business_trip",
+        trip_from=_iso(TODAY + dt.timedelta(days=5)),
+        trip_to=_iso(TODAY + dt.timedelta(days=7)),
+    )
 
 
 # ---------------------------------------------------------------- Approvals / Purchase / Sales / Contracts / Accounting
 def _approve_all(ref_name: str, ref_doctype: str) -> None:
     """Duyệt hết các cấp của phiếu thuộc chứng từ (mỗi cấp do đúng người trong hàng đợi)."""
     for _ in range(6):
-        rows = frappe.get_all("Vita Approval Request", filters={"ref_doctype": ref_doctype, "ref_name": ref_name, "status": ["in", ["PENDING", "PENDING_CEO_T5"]]},
-                              fields=["name", "pending_approvers"])
+        rows = frappe.get_all(
+            "Vita Approval Request",
+            filters={
+                "ref_doctype": ref_doctype,
+                "ref_name": ref_name,
+                "status": ["in", ["PENDING", "PENDING_CEO_T5"]],
+            },
+            fields=["name", "pending_approvers"],
+        )
         if not rows:
             return
-        approvers = [u.strip(" []\"'") for u in (rows[0].pending_approvers or "").replace("|", ",").split(",") if u.strip(" []\"'")]
-        api(approvers[0] if approvers else CEO, M + "approvals.api.endpoints.approve", name=rows[0].name, quiet=True)
+        approvers = [
+            u.strip(" []\"'")
+            for u in (rows[0].pending_approvers or "").replace("|", ",").split(",")
+            if u.strip(" []\"'")
+        ]
+        api(
+            approvers[0] if approvers else CEO,
+            M + "approvals.api.endpoints.approve",
+            name=rows[0].name,
+            quiet=True,
+        )
 
 
 def seed_documents() -> None:
     if frappe.db.count("Vita Purchase Request") == 0:
-        pr1 = api(SALES, M + "purchase.api.endpoints.create_request", title="Nhập găng tay nitrile Q1/2027", supplier="Công ty TNHH Thiết bị Y tế Á Châu",
-                  lines_json=json.dumps([{"qty": 200, "unit_price": 120000, "discount": 2}, {"qty": 100, "unit_price": 38000}]))
-        pr2 = api(SALES, M + "purchase.api.endpoints.create_request", title="Mua kim luồn 22G bổ sung", supplier="Medi Supply Co., Ltd",
-                  lines_json=json.dumps([{"qty": 500, "unit_price": 8800}]))
-        pr3 = api(SMGR, M + "purchase.api.endpoints.create_request", title="Que thử đường huyết lô tết", supplier="Medi Supply Co., Ltd",
-                  lines_json=json.dumps([{"qty": 150, "unit_price": 215000}]))
+        pr1 = api(
+            SALES,
+            M + "purchase.api.endpoints.create_request",
+            title="Nhập găng tay nitrile Q1/2027",
+            supplier="Công ty TNHH Thiết bị Y tế Á Châu",
+            lines_json=json.dumps(
+                [
+                    {"qty": 200, "unit_price": 120000, "discount": 2},
+                    {"qty": 100, "unit_price": 38000},
+                ]
+            ),
+        )
+        pr2 = api(
+            SALES,
+            M + "purchase.api.endpoints.create_request",
+            title="Mua kim luồn 22G bổ sung",
+            supplier="Medi Supply Co., Ltd",
+            lines_json=json.dumps([{"qty": 500, "unit_price": 8800}]),
+        )
+        pr3 = api(
+            SMGR,
+            M + "purchase.api.endpoints.create_request",
+            title="Que thử đường huyết lô tết",
+            supplier="Medi Supply Co., Ltd",
+            lines_json=json.dumps([{"qty": 150, "unit_price": 215000}]),
+        )
         for pr, who in ((pr1, SALES), (pr2, SALES), (pr3, SMGR)):
             if pr:
                 api(who, M + "purchase.api.endpoints.submit_request", name=pr["name"])
         if pr1:
             _approve_all(pr1["name"], "Vita Purchase Request")
-            api(SALES, M + "purchase.api.endpoints.create_po", name=pr1["name"], po_reference="PO-2026-0412")
+            api(
+                SALES,
+                M + "purchase.api.endpoints.create_po",
+                name=pr1["name"],
+                po_reference="PO-2026-0412",
+            )
     if frappe.db.count("Vita Sales Quotation") == 0:
-        q1 = api(SALES, M + "sales.api.sales_api.create_quotation", customer="Bệnh viện Đa khoa Tâm Anh",
-                 lines=_lines(("NVM-GT-NIT", 300, 190000), ("NVM-SK-500", 120, 80000)))
-        api(SALES, M + "sales.api.sales_api.create_quotation", customer="Phòng khám Đa khoa Hoàn Mỹ", lines=_lines(("NVM-KT-4L", 200, 70000)))
-        q3 = api(SMGR, M + "sales.api.sales_api.create_quotation", customer="Bệnh viện Chợ Rẫy", lines=_lines(("NVM-BT-5ML", 5000, 2200), ("NVM-KL-22G", 1000, 16000)))
+        q1 = api(
+            SALES,
+            M + "sales.api.sales_api.create_quotation",
+            customer="Bệnh viện Đa khoa Tâm Anh",
+            lines=_lines(("NVM-GT-NIT", 300, 190000), ("NVM-SK-500", 120, 80000)),
+        )
+        api(
+            SALES,
+            M + "sales.api.sales_api.create_quotation",
+            customer="Phòng khám Đa khoa Hoàn Mỹ",
+            lines=_lines(("NVM-KT-4L", 200, 70000)),
+        )
+        q3 = api(
+            SMGR,
+            M + "sales.api.sales_api.create_quotation",
+            customer="Bệnh viện Chợ Rẫy",
+            lines=_lines(("NVM-BT-5ML", 5000, 2200), ("NVM-KL-22G", 1000, 16000)),
+        )
         if q1:
             api(SALES, M + "sales.api.sales_api.submit_quotation", name=q1["name"])
             _approve_all(q1["name"], "Vita Sales Quotation")
@@ -174,21 +303,72 @@ def seed_documents() -> None:
             api(SMGR, M + "sales.api.sales_api.submit_quotation", name=q3["name"])
     if frappe.db.count("Vita Contract") == 0:
         for title, party, value, start, end, activate in (
-            ("Hợp đồng cung ứng vật tư y tế 2027 - BV Tâm Anh", "Bệnh viện Đa khoa Tâm Anh", "850000000", TODAY, TODAY + dt.timedelta(days=365), True),
-            ("Hợp đồng khung - Phòng khám Hoàn Mỹ", "Phòng khám Đa khoa Hoàn Mỹ", "240000000", TODAY - dt.timedelta(days=100), TODAY + dt.timedelta(days=265), True),
-            ("Hợp đồng đại lý Long Châu (dự thảo)", "Nhà thuốc Long Châu Q1", "120000000", TODAY + dt.timedelta(days=30), None, False),
+            (
+                "Hợp đồng cung ứng vật tư y tế 2027 - BV Tâm Anh",
+                "Bệnh viện Đa khoa Tâm Anh",
+                "850000000",
+                TODAY,
+                TODAY + dt.timedelta(days=365),
+                True,
+            ),
+            (
+                "Hợp đồng khung - Phòng khám Hoàn Mỹ",
+                "Phòng khám Đa khoa Hoàn Mỹ",
+                "240000000",
+                TODAY - dt.timedelta(days=100),
+                TODAY + dt.timedelta(days=265),
+                True,
+            ),
+            (
+                "Hợp đồng đại lý Long Châu (dự thảo)",
+                "Nhà thuốc Long Châu Q1",
+                "120000000",
+                TODAY + dt.timedelta(days=30),
+                None,
+                False,
+            ),
         ):
-            c = api(SMGR, M + "contracts.api.endpoints.create_contract", title=title, party=party, value=value, start_date=_iso(start), end_date=_iso(end))
+            c = api(
+                SMGR,
+                M + "contracts.api.endpoints.create_contract",
+                title=title,
+                party=party,
+                value=value,
+                start_date=_iso(start),
+                end_date=_iso(end),
+            )
             if c and activate:
-                api(CEO, M + "contracts.api.endpoints.activate_contract", name=c["name"])
+                api(
+                    CEO, M + "contracts.api.endpoints.activate_contract", name=c["name"]
+                )
     if frappe.db.count("Vita Invoice Draft") == 0:
-        api(ACC, M + "accounting.api.invoice.create_invoice_draft", customer="Bệnh viện Đa khoa Tâm Anh",
-            lines_json=json.dumps([{"qty": 300, "unit_price": 190000, "tax_percent": 8}, {"qty": 120, "unit_price": 80000, "tax_percent": 8}]))
-        api(ACC, M + "accounting.api.invoice.create_invoice_draft", customer="Nhà thuốc Long Châu Q1", tax_inclusive=1,
-            lines_json=json.dumps([{"qty": 50, "unit_price": 78000, "tax_percent": 8}]))
+        api(
+            ACC,
+            M + "accounting.api.invoice.create_invoice_draft",
+            customer="Bệnh viện Đa khoa Tâm Anh",
+            lines_json=json.dumps(
+                [
+                    {"qty": 300, "unit_price": 190000, "tax_percent": 8},
+                    {"qty": 120, "unit_price": 80000, "tax_percent": 8},
+                ]
+            ),
+        )
+        api(
+            ACC,
+            M + "accounting.api.invoice.create_invoice_draft",
+            customer="Nhà thuốc Long Châu Q1",
+            tax_inclusive=1,
+            lines_json=json.dumps([{"qty": 50, "unit_price": 78000, "tax_percent": 8}]),
+        )
     if not frappe.db.exists("Vita Approval Delegation", {"delegator": CEO}):
-        api(CEO, M + "approvals.api.endpoints.create_delegation", delegate=HR,
-            valid_from=_iso(TODAY), valid_to=_iso(TODAY + dt.timedelta(days=10)), reason="CEO đi công tác nước ngoài")
+        api(
+            CEO,
+            M + "approvals.api.endpoints.create_delegation",
+            delegate=HR,
+            valid_from=_iso(TODAY),
+            valid_to=_iso(TODAY + dt.timedelta(days=10)),
+            reason="CEO đi công tác nước ngoài",
+        )
 
 
 def run_all() -> None:
@@ -200,8 +380,11 @@ def run_all() -> None:
         try:
             fn()
         except Exception as e:  # noqa: BLE001
-            REPORT["failed"].append({"step": fn.__name__, "error": f"{type(e).__name__}: {e}"})
+            REPORT["failed"].append(
+                {"step": fn.__name__, "error": f"{type(e).__name__}: {e}"}
+            )
     from .seed_more import run_more  # noqa: PLC0415
 
     run_more()
     __import__(f"{__package__}.seed_C", fromlist=["run_c"]).run_c()  # Agent C
+    __import__(f"{__package__}.seed_g072", fromlist=["run_g072"]).run_g072()  # G072 Thầu/MOQ

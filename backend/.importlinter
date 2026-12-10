@@ -98,3 +98,17 @@ source_modules =
 forbidden_modules =
     frappe
 allow_indirect_imports = True
+
+[importlinter:contract:integrations-no-frappe]
+name = integration adapters and shared HTTP client must not import frappe
+type = forbidden
+source_modules =
+    vita_erp.modules.omnichannel.integrations
+    vita_erp.modules.portal_miniapp.integrations
+    vita_erp.modules.treasury.integrations
+    vita_erp.modules.einvoice.integrations
+    vita_erp.vita_core.integration_policy
+    vita_erp.vita_core.integration_http
+forbidden_modules =
+    frappe
+allow_indirect_imports = True

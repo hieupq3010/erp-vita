@@ -1,0 +1,151 @@
+{
+	"doctype": "DocType",
+	"name": "Vita Demand Request",
+	"module": "Vita Core",
+	"modified": "2026-12-09 00:00:00.000000",
+	"engine": "InnoDB",
+	"track_changes": 1,
+	"issingle": 0,
+	"istable": 0,
+	"autoname": "series:DMD-.#####",
+	"fields": [
+		{
+			"fieldname": "item",
+			"fieldtype": "Data",
+			"label": "Item",
+			"reqd": 1
+		},
+		{
+			"fieldname": "warehouse",
+			"fieldtype": "Data",
+			"label": "Warehouse"
+		},
+		{
+			"fieldname": "qty",
+			"fieldtype": "Float",
+			"label": "Qty"
+		},
+		{
+			"fieldname": "source",
+			"fieldtype": "Select",
+			"label": "Source",
+			"options": "CALL_OFF_SHORTAGE\nMIN_MAX_TRIGGER"
+		},
+		{
+			"fieldname": "call_off",
+			"fieldtype": "Data",
+			"label": "Call Off"
+		},
+		{
+			"fieldname": "tender",
+			"fieldtype": "Data",
+			"label": "Tender"
+		},
+		{
+			"fieldname": "required_date",
+			"fieldtype": "Date",
+			"label": "Required Date"
+		},
+		{
+			"fieldname": "status",
+			"fieldtype": "Select",
+			"label": "Status",
+			"options": "OPEN\nVERIFIED\nIN_POOL\nPO_CREATED\nAIR_APPROVAL\nRECEIVED\nCANCELLED"
+		},
+		{
+			"fieldname": "warehouse_verified",
+			"fieldtype": "Check",
+			"label": "Warehouse Verified"
+		},
+		{
+			"fieldname": "verified_qty",
+			"fieldtype": "Float",
+			"label": "Verified On-hand Qty"
+		},
+		{
+			"fieldname": "verified_by",
+			"fieldtype": "Data",
+			"label": "Verified By"
+		},
+		{
+			"fieldname": "verified_on",
+			"fieldtype": "Datetime",
+			"label": "Verified On"
+		},
+		{
+			"fieldname": "sla_risk_level",
+			"fieldtype": "Select",
+			"label": "SLA Risk",
+			"options": "\nGREEN\nYELLOW\nRED"
+		},
+		{
+			"fieldname": "slack_sea",
+			"fieldtype": "Int",
+			"label": "Slack Sea (days)"
+		},
+		{
+			"fieldname": "slack_air",
+			"fieldtype": "Int",
+			"label": "Slack Air (days)"
+		},
+		{
+			"fieldname": "latest_po_sea",
+			"fieldtype": "Date",
+			"label": "Latest PO Date Sea"
+		},
+		{
+			"fieldname": "latest_po_air",
+			"fieldtype": "Date",
+			"label": "Latest PO Date Air"
+		},
+		{
+			"fieldname": "recommended_mode",
+			"fieldtype": "Select",
+			"label": "Recommended Mode",
+			"options": "\nSEA\nAIR\nLOCAL"
+		},
+		{
+			"fieldname": "pool",
+			"fieldtype": "Data",
+			"label": "Pool"
+		},
+		{
+			"fieldname": "po_reference",
+			"fieldtype": "Data",
+			"label": "PO Reference"
+		},
+		{
+			"fieldname": "forecast_json",
+			"fieldtype": "Long Text",
+			"label": "Forecast Snapshot JSON"
+		},
+		{
+			"fieldname": "department",
+			"fieldtype": "Link",
+			"label": "Phòng ban",
+			"options": "Department"
+		},
+		{
+			"fieldname": "branch",
+			"fieldtype": "Link",
+			"label": "Chi nhánh",
+			"options": "Branch"
+		}
+	],
+	"permissions": [
+		{
+			"role": "System Manager",
+			"read": 1,
+			"write": 1,
+			"create": 1,
+			"delete": 1
+		},
+		{
+			"role": "Employee",
+			"read": 1,
+			"print": 1,
+			"export": 1,
+			"report": 1
+		}
+	]
+}

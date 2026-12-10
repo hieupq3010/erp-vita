@@ -1,4 +1,3 @@
-# ruff: noqa: E501
 """Bàn giao tiền thủ kho cho chủ hàng (ORM Frappe). Quy tắc ở domain/handover.py; quyền kiểm ở server."""
 
 from __future__ import annotations

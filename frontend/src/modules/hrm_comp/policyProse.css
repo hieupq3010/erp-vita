@@ -1,0 +1,16 @@
+/* Kiểu chữ cho nội dung chính sách (trình soạn và bản đọc dùng chung). Token-only. */
+.policy-prose { font-size: var(--font-size-14); line-height: 1.6; color: var(--color-text-body); overflow-wrap: anywhere; }
+.policy-prose > :first-child { margin-top: 0; }
+.policy-prose > :last-child { margin-bottom: 0; }
+.policy-prose p { margin: 0 0 var(--space-10); }
+.policy-prose h2 { margin: var(--space-16) 0 var(--space-6); font-size: var(--font-size-17); font-weight: var(--font-weight-medium); color: var(--color-text-strong); }
+.policy-prose h3 { margin: var(--space-12) 0 var(--space-4); font-size: var(--font-size-15); font-weight: var(--font-weight-medium); color: var(--color-text-strong); }
+.policy-prose h4 { margin: var(--space-10) 0 var(--space-4); font-size: var(--font-size-14); font-weight: var(--font-weight-medium); color: var(--color-text-strong); }
+.policy-prose ul, .policy-prose ol { margin: 0 0 var(--space-10); padding-left: var(--space-20); }
+.policy-prose li { margin: var(--space-2) 0; }
+.policy-prose blockquote { margin: 0 0 var(--space-10); padding: var(--space-4) var(--space-12); border-left: 3px solid var(--color-border-strong); background: var(--color-surface-muted); color: var(--color-text-tertiary); }
+.policy-prose a { color: var(--color-brand-primary-strong); text-decoration: underline; }
+.policy-prose hr { border: 0; border-top: 1px solid var(--color-border-default); margin: var(--space-12) 0; }
+.policy-prose table { border-collapse: collapse; width: 100%; margin: 0 0 var(--space-10); font-size: var(--font-size-13); }
+.policy-prose th, .policy-prose td { border: 1px solid var(--color-border-default); padding: var(--space-4) var(--space-8); text-align: left; vertical-align: top; }
+.policy-prose th { background: var(--color-surface-muted); }

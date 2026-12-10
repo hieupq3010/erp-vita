@@ -1,4 +1,3 @@
-# ruff: noqa: E501
 """Adapter Frappe ORM cho `WorkItemPort` của mod_collab, thuộc composition root.
 
 mod_collab không import mod_projects; file này (ngoài `modules/`) tạo/đọc `Vita Work Item`.

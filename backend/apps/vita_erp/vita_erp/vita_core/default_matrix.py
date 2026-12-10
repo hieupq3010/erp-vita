@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from typing import Any
 
-_WRITE = ("read", "create", "write", "submit", "cancel")
+_WRITE = ("read", "create", "write", "submit", "cancel", "comment")
 
 
 def _rows(
@@ -31,7 +31,7 @@ def warehouse_keeper() -> list[dict[str, Any]]:
         *_rows(("mod_inventory", "mod_tender_moq"), ("lock_unlock",), ("BRANCH_WAREHOUSE",)),
         *_rows(("mod_inventory_ops",), ("approve",), ("BRANCH_WAREHOUSE",)),
         *_rows(("mod_treasury",), ("read", "create", "write"), ("BRANCH_WAREHOUSE",)),
-        *_rows(("mod_hrm", "mod_collab"), ("read", "create", "write"), ("OWN_ONLY",)),
+        *_rows(("mod_hrm", "mod_collab"), ("read", "create", "write", "comment"), ("OWN_ONLY",)),
         *_rows(("mod_approvals",), ("read", "create"), ("OWN_ONLY",)),
     ]
 

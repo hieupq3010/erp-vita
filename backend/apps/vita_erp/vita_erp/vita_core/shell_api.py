@@ -1,5 +1,4 @@
 # pyright: basic
-# ruff: noqa: E501
 """API Shell: tìm kiếm chung theo quyền, đã-xem, ghim ứng dụng, menu theo vị trí, tài khoản, khối trang chủ.
 
 Mọi quyết định quyền ở server: tìm kiếm lọc từng bản ghi bằng ma trận Vị trí (scope), không tin FE.
@@ -422,10 +421,19 @@ def list_notes(ref_doctype: str, ref_name: str) -> dict[str, Any]:
     return {"items": [_note_row(r) for r in rows]}
 
 
+def _check_comment(ref_doctype: str, ref_name: str) -> None:
+    """Ghi/sửa/xoá ghi chú cần action `comment` (không phải `read`) trên đúng chứng từ cha, trong Data Scope
+    của người gọi (record đọc từ DB). Chỉ có `read` -> 403."""
+    frappe_api.check(
+        DOCTYPE_MODULE[ref_doctype], "comment", frappe_api.record_of(ref_doctype, ref_name)
+    )
+
+
 @frappe.whitelist(methods=["POST"])
 @frappe_api.map_errors
 def post_note(ref_doctype: str, ref_name: str, content: str) -> dict[str, Any]:
     _check_ref(ref_doctype, ref_name)
+    _check_comment(ref_doctype, ref_name)
     text = shell_logic.clean_note(content)
     doc = frappe.get_doc({"doctype": "Comment", "comment_type": NOTE_TYPE, "reference_doctype": ref_doctype,
                           "reference_name": ref_name, "content": text}).insert(ignore_permissions=True)  # fmt: skip
@@ -449,6 +457,7 @@ def _own_note(name: str) -> Any:
     if doc.owner != frappe.session.user:
         raise PermissionDeniedError("Chỉ sửa/xoá ghi chú của chính mình")
     _check_ref(doc.reference_doctype, doc.reference_name)
+    _check_comment(doc.reference_doctype, doc.reference_name)
     return doc
 
 

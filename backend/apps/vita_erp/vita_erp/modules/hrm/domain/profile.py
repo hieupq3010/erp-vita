@@ -1,4 +1,3 @@
-# ruff: noqa: E501
 """Hồ sơ nhân viên: chuẩn hóa/kiểm tra thông tin admin sửa, chọn vị trí. Hàm thuần."""
 
 from __future__ import annotations

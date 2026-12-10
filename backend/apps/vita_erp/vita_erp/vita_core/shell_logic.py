@@ -1,4 +1,3 @@
-# ruff: noqa: E501
 """Logic thuần của Shell (không I/O, không import frappe): tìm kiếm chung, ghim, cấu hình menu, mật khẩu."""
 
 from __future__ import annotations

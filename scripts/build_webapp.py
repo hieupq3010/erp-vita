@@ -41,7 +41,10 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--no-install", action="store_true", help="bỏ qua npm ci")
     args = ap.parse_args(argv)
-    for stream in (sys.stdout, sys.stderr):  # console Windows mặc định cp1252 không in được tiếng Việt
+    for stream in (
+        sys.stdout,
+        sys.stderr,
+    ):  # console Windows mặc định cp1252 không in được tiếng Việt
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8", errors="replace")
 
@@ -77,7 +80,9 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     total = sum(f.stat().st_size for f in BUILD_DIR.rglob("*") if f.is_file())
-    print(f"OK: entry js={entry['js']} css={entry['css']} base={BASE} tổng {total / 1024:.0f} KiB")
+    print(
+        f"OK: entry js={entry['js']} css={entry['css']} base={BASE} tổng {total / 1024:.0f} KiB"
+    )
     return 0
 
 

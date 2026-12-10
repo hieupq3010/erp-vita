@@ -1,4 +1,3 @@
-# ruff: noqa: E501
 """KB công khai: chỉ bài `published`, `is_public`, audience không phải nội bộ; tìm kiếm có giới hạn."""
 
 from __future__ import annotations

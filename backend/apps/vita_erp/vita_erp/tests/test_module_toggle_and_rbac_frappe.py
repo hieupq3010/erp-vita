@@ -482,7 +482,7 @@ class TestScopeSemantics(tu.VitaTestCase):
         by_name = {name: label for label, name in self.docs[dt].items()}
         with tu.as_user(user):
             cond = frappe_api.permission_query_conditions(user, dt)
-        query = f"select name from `tab{dt}` where name in %(names)s"  # noqa: S608
+        query = f"select name from `tab{dt}` where name in %(names)s"
         if cond:
             query += f" and {cond}"
         rows = frappe.db.sql_list(query, {"names": tuple(by_name)})

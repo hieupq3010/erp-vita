@@ -9,6 +9,11 @@ export const treasuryRoutes: RouteRecordRaw[] = [
     meta: { module: MODULE, requires: 'read', title: 'Sổ quỹ' },
   },
   {
+    path: '/vita/treasury/import',
+    component: () => import('./ImportWizardView.vue'),
+    meta: { module: MODULE, requires: 'create', title: 'Nhập sao kê' },
+  },
+  {
     path: '/vita/treasury/shift',
     component: () => import('./ShiftView.vue'),
     meta: { module: MODULE, requires: 'read', title: 'Quỹ tiền kho theo ca' },

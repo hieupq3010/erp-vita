@@ -3,7 +3,7 @@ import { computed, nextTick, onMounted, ref } from 'vue'
 import BaseIcon from './BaseIcon.vue'
 import type { ShellApp } from './shellTypes'
 
-const props = defineProps<{ apps: readonly ShellApp[] }>()
+const props = defineProps<{ apps: readonly ShellApp[]; activeId?: string }>()
 const emit = defineEmits<{ close: []; pick: [app: ShellApp] }>()
 const q = ref('')
 const input = ref<HTMLInputElement | null>(null)
@@ -23,17 +23,20 @@ onMounted(() => void nextTick(() => input.value?.focus()))
   <div class="bpop-scrim" @click="emit('close')" />
   <div class="bswitch" role="dialog" aria-label="Chuyển ứng dụng" @keydown.esc="emit('close')">
     <div class="bswitch-head">
-      <input ref="input" v-model="q" type="search" placeholder="Tìm kiếm ứng dụng" aria-label="Tìm kiếm ứng dụng" />
-      <button type="button" class="btop-btn" aria-label="Đóng" @click="emit('close')"><BaseIcon name="close" /></button>
+      <span class="bswitch-search">
+        <BaseIcon name="search" :size="16" />
+        <input ref="input" v-model="q" type="search" placeholder="Tìm ứng dụng" aria-label="Tìm kiếm ứng dụng" />
+      </span>
+      <button type="button" class="btop-btn" aria-label="Đóng" @click="emit('close')"><BaseIcon name="close" :size="18" /></button>
     </div>
     <p v-if="groups.length === 0" class="bmenu-empty">Không có ứng dụng nào khớp.</p>
     <section v-for="[cat, list] in groups" :key="cat" class="bswitch-group">
       <h3>{{ cat }}</h3>
       <ul class="bswitch-grid">
         <li v-for="a in list" :key="a.id">
-          <router-link :to="a.entry" class="bswitch-app" @click="emit('pick', a)">
-            <span class="bapp-ico" :style="{ '--ico': `var(${a.color})` }"><BaseIcon :name="a.icon" /></span>
-            {{ a.label }}<small>{{ a.desc }}</small>
+          <router-link :to="a.entry" class="bswitch-app nav-item" :class="{ current: a.id === activeId }" @click="emit('pick', a)">
+            <span class="bapp-ico" :style="{ '--ico': `var(${a.color})` }"><BaseIcon :name="a.icon" :size="20" /></span>
+            <span class="bswitch-txt"><strong>{{ a.label }}</strong><small>{{ a.desc }}</small></span>
           </router-link>
         </li>
       </ul>

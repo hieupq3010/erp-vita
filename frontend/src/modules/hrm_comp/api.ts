@@ -3,14 +3,19 @@ import { methodPath } from '../../core/docConfig'
 import type {
   ExportSheet,
   IncomeSheet,
+  MyPolicy,
   MonthSheet,
   MonthSummary,
   PendingPolicy,
   PeriodState,
+  PolicyOverview,
   PolicyRow,
   PolicyVersion,
+  PolicyVersionRow,
   RuleRow,
+  RuleVersion,
   RunResult,
+  SimulateEmployeeResult,
   SimulateResult,
   UnreadReport,
 } from './types'
@@ -45,3 +50,34 @@ export const fetchPolicyVersion = (policy_code: string, version: number): Promis
 export const fetchMyPending = (): Promise<PendingPolicy[]> => callMethod(p('policy_my_pending'), {})
 export const acknowledgePolicy = (policy_code: string, version: number): Promise<{ created: boolean }> => callMethod(p('policy_acknowledge'), { policy_code, version })
 export const fetchUnread = (policy_code: string, version: number): Promise<UnreadReport> => callMethod(p('policy_unread_report'), { policy_code, version })
+
+export const fetchPolicyOverview = (): Promise<PolicyOverview[]> => callMethod(p('policy_overview'), {})
+export const fetchPolicyVersions = (policy_code: string): Promise<PolicyVersionRow[]> => callMethod(p('policy_versions'), { policy_code })
+export const fetchMyPolicies = (): Promise<MyPolicy[]> => callMethod(p('policy_my_list'), {})
+export const fetchPositionOptions = (): Promise<string[]> => callMethod(p('policy_position_options'), {})
+export const createPolicyDraft = (policy_code: string, title: string, body: string, required_positions: readonly string[]): Promise<{ policy_code: string; version: number }> =>
+  callMethod(p('policy_create_draft'), { policy_code, title, body, required_positions: JSON.stringify(required_positions) })
+export const editPolicyDraft = (policy_code: string, version: number, title: string, body: string, required_positions: readonly string[]): Promise<{ version: number }> =>
+  callMethod(p('policy_edit_draft'), { policy_code, version, title, body, required_positions: JSON.stringify(required_positions) })
+export const publishPolicy = (policy_code: string, version: number): Promise<{ content_hash: string }> => callMethod(p('policy_publish'), { policy_code, version })
+export const discardPolicyDraft = (policy_code: string, version: number): Promise<{ discarded: boolean }> => callMethod(p('policy_discard_draft'), { policy_code, version })
+
+// Quy tắc lương: soạn + mô phỏng một nhân viên giả định (không ghi DB)
+export const fetchRuleVersions = (): Promise<RuleVersion[]> => callMethod(p('comp_rule_versions'), {})
+export const saveRule = (definition: Record<string, unknown>): Promise<{ rule_key: string }> => callMethod(p('comp_rule_save'), { definition: JSON.stringify(definition) })
+export const simulateEmployee = (a: {
+  period: string
+  position: string
+  base_salary: string
+  metrics: Record<string, string>
+  pit: string
+  draft_rule: Record<string, unknown> | null
+}): Promise<SimulateEmployeeResult> =>
+  callMethod(p('comp_simulate_employee'), {
+    period: a.period,
+    position: a.position,
+    base_salary: a.base_salary,
+    metrics: JSON.stringify(a.metrics),
+    pit: a.pit,
+    ...(a.draft_rule === null ? {} : { draft_rule: JSON.stringify(a.draft_rule) }),
+  })

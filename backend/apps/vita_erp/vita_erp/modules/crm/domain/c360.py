@@ -1,4 +1,3 @@
-# ruff: noqa: E501
 """Hồ sơ khách hàng 360: chu kỳ uống, LTV/AOV, điểm hồ sơ, gộp timeline (thuần, Decimal)."""
 
 from __future__ import annotations

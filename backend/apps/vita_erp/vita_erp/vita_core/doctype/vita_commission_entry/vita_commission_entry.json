@@ -1,0 +1,99 @@
+{
+	"doctype": "DocType",
+	"name": "Vita Commission Entry",
+	"module": "Vita Core",
+	"modified": "2026-12-09 00:00:00.000000",
+	"autoname": "hash",
+	"engine": "InnoDB",
+	"track_changes": 1,
+	"issingle": 0,
+	"is_submittable": 0,
+	"fields": [
+		{
+			"fieldname": "partner",
+			"fieldtype": "Data",
+			"label": "Partner",
+			"reqd": 1,
+			"in_list_view": 1
+		},
+		{
+			"fieldname": "posting_date",
+			"fieldtype": "Date",
+			"label": "Posting Date",
+			"reqd": 1
+		},
+		{
+			"fieldname": "role",
+			"fieldtype": "Select",
+			"label": "Role",
+			"options": "SELLER\nREFERRER\nADJUSTMENT\nFORFEIT"
+		},
+		{
+			"fieldname": "amount",
+			"fieldtype": "Currency",
+			"label": "Amount",
+			"reqd": 1,
+			"in_list_view": 1
+		},
+		{
+			"fieldname": "status",
+			"fieldtype": "Select",
+			"label": "Status",
+			"options": "HELD\nPENDING_PAYOUT\nBATCHED\nPAID\nREVERSED",
+			"default": "PENDING_PAYOUT"
+		},
+		{
+			"fieldname": "payout_type",
+			"fieldtype": "Select",
+			"label": "Payout Type",
+			"options": "WEEKLY\nMONTHLY"
+		},
+		{
+			"fieldname": "ref_doctype",
+			"fieldtype": "Data",
+			"label": "Ref Doctype"
+		},
+		{
+			"fieldname": "ref_name",
+			"fieldtype": "Data",
+			"label": "Ref Name"
+		},
+		{
+			"fieldname": "source_key",
+			"fieldtype": "Data",
+			"label": "Source Key",
+			"unique": 1
+		},
+		{
+			"fieldname": "batch",
+			"fieldtype": "Data",
+			"label": "Batch"
+		},
+		{
+			"fieldname": "remarks",
+			"fieldtype": "Small Text",
+			"label": "Remarks"
+		},
+		{
+			"fieldname": "department",
+			"fieldtype": "Link",
+			"label": "Phòng ban",
+			"options": "Department"
+		},
+		{
+			"fieldname": "branch",
+			"fieldtype": "Link",
+			"label": "Chi nhánh",
+			"options": "Branch"
+		}
+	],
+	"permissions": [
+		{
+			"role": "System Manager",
+			"read": 1,
+			"write": 1,
+			"create": 1,
+			"delete": 1
+		}
+	]
+}

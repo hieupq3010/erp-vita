@@ -571,7 +571,7 @@ def run_in_site_threads(
         finally:
             try:
                 frappe.destroy()
-            except Exception:  # noqa: S110
+            except Exception:
                 pass
 
     threads = [threading.Thread(target=runner, args=(i,), daemon=True) for i in range(count)]
@@ -587,12 +587,12 @@ def purge_actor(actor: Actor) -> None:
     for dt, name in (("Employee", actor.employee), ("User", actor.user)):
         try:
             frappe.delete_doc(dt, name, force=True, ignore_permissions=True)
-        except Exception:  # noqa: S110
+        except Exception:
             pass
     frappe.db.delete(MATRIX_DT, {"position": actor.designation})
     try:
         frappe.delete_doc("Designation", actor.designation, force=True, ignore_permissions=True)
-    except Exception:  # noqa: S110
+    except Exception:
         pass
     frappe_api._drop_matrix_cache()
     frappe.db.commit()

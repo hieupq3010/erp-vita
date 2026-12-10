@@ -31,7 +31,7 @@ def test_package_is_valid_xml_and_landscape() -> None:
     z = _zip(data)
     assert z.testzip() is None
     for n in z.namelist():
-        minidom.parseString(z.read(n))  # noqa: S318  # mọi phần phải là XML hợp lệ
+        minidom.parseString(z.read(n))  # mọi phần phải là XML hợp lệ
     sheet = z.read("xl/worksheets/sheet1.xml").decode()
     assert 'orientation="landscape"' in sheet
     assert "An &amp; Bình" in sheet  # escape

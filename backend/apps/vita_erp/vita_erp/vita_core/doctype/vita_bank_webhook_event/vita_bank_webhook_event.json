@@ -1,0 +1,87 @@
+{
+ "doctype": "DocType",
+ "name": "Vita Bank Webhook Event",
+ "module": "Vita Core",
+ "modified": "2026-12-10 00:00:00.000000",
+ "engine": "InnoDB",
+ "track_changes": 1,
+ "issingle": 0,
+ "istable": 0,
+ "fields": [
+  {
+   "fieldname": "txn_id",
+   "fieldtype": "Data",
+   "label": "Mã giao dịch",
+   "reqd": 1,
+   "unique": 1,
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "provider",
+   "fieldtype": "Select",
+   "label": "Nhà cung cấp",
+   "options": "SEPAY\nCASSO\nCUSTOM",
+   "reqd": 1
+  },
+  {
+   "fieldname": "account_no",
+   "fieldtype": "Data",
+   "label": "Số tài khoản"
+  },
+  {
+   "fieldname": "amount",
+   "fieldtype": "Currency",
+   "label": "Số tiền",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "content",
+   "fieldtype": "Small Text",
+   "label": "Nội dung"
+  },
+  {
+   "fieldname": "pay_code",
+   "fieldtype": "Data",
+   "label": "Mã thanh toán"
+  },
+  {
+   "fieldname": "so_name",
+   "fieldtype": "Data",
+   "label": "Đơn hàng trích từ nội dung"
+  },
+  {
+   "fieldname": "book",
+   "fieldtype": "Data",
+   "label": "Sổ quỹ"
+  },
+  {
+   "fieldname": "entry",
+   "fieldtype": "Data",
+   "label": "Dòng sổ quỹ"
+  },
+  {
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "label": "Kết quả",
+   "options": "RECORDED\nIGNORED",
+   "default": "RECORDED"
+  },
+  {
+   "fieldname": "txn_time",
+   "fieldtype": "Data",
+   "label": "Thời gian giao dịch"
+  }
+ ],
+ "autoname": "field:txn_id",
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1
+  }
+ ]
+}

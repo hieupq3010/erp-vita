@@ -1,4 +1,3 @@
-# ruff: noqa: E501
 """State machine hóa đơn + audit log mỗi thao tác. Hàm thuần: nhận Invoice + Provider, trả Invoice mới + log."""
 
 from __future__ import annotations
@@ -54,11 +53,23 @@ class Invoice:
     adjustments: int = 0
     replaced_by: str = ""
     log: tuple[LogEntry, ...] = field(default_factory=lambda: tuple[LogEntry, ...]())
+    kind: str = "ORIGINAL"  # ORIGINAL | REPLACEMENT
+    original_invoice_id: str = ""  # hóa đơn bị thay thế (chỉ khi kind == REPLACEMENT)
+    successor_series: str = ""  # định danh của hóa đơn thay thế vừa được cấp (sau `replace`)
+    successor_number: str = ""
+    successor_lookup_code: str = ""
 
 
 def can(inv: Invoice, action: str) -> bool:
     spec = TRANSITIONS.get(action)
-    return spec is not None and inv.status in spec[0]
+    if spec is None or inv.status not in spec[0]:
+        return False
+    # Một hóa đơn chỉ được thay thế đúng một lần (đã có hóa đơn thay thế thì không nữa).
+    return not (action == "replace" and inv.replaced_by)
+
+
+def allowed_actions(inv: Invoice) -> tuple[str, ...]:
+    return tuple(a for a in TRANSITIONS if can(inv, a))
 
 
 def _apply(
@@ -74,7 +85,10 @@ def _apply(
     if (
         action == "replace"
     ):  # hóa đơn cũ giữ nguyên định danh; chỉ ghi liên kết sang hóa đơn thay thế
-        return replace(base, replaced_by=result.invoice_id)
+        return replace(
+            base, replaced_by=result.invoice_id, successor_series=result.series,
+            successor_number=result.number, successor_lookup_code=result.lookup_code,
+        )  # fmt: skip
     return replace(
         base,
         provider_invoice_id=result.invoice_id or inv.provider_invoice_id,
@@ -165,3 +179,24 @@ def cancel(
     else:
         res = ProviderResult("", "", "", "")
     return _apply(inv, "cancel", actor, res, "")
+
+
+def cancel_with_minutes(
+    inv: Invoice,
+    provider: EInvoiceProvider,
+    reason: str,
+    cancel_date: str,
+    agreement_no: str,
+    actor: str,
+) -> Invoice:
+    """Hủy hóa đơn: bắt buộc lý do, ngày hủy và SỐ BIÊN BẢN thỏa thuận (hai bên đồng ý hủy)."""
+    if not agreement_no.strip():
+        raise InvalidArgumentError("agreement minutes number required")
+    if not reason.strip():
+        raise InvalidArgumentError("reason and cancel_date required")
+    note = f"Biên bản thỏa thuận số {agreement_no.strip()}: {reason.strip()}"
+    out = cancel(inv, provider, note, cancel_date, actor)
+    if out.status != CANCELLED:  # nhà cung cấp lỗi: giữ nguyên log lỗi
+        return out
+    last = replace(out.log[-1], detail=note[:300])  # nhật ký ghi rõ số biên bản và lý do
+    return replace(out, log=(*out.log[:-1], last))

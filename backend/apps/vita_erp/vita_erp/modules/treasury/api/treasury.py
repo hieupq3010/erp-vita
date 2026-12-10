@@ -61,6 +61,55 @@ def import_commit(book: str, kind: str, rows: Any) -> dict[str, Any]:
     return svc.import_commit(book, kind, _json(rows))
 
 
+@frappe.whitelist()
+@module_guard(M)
+@map_errors
+def book_list() -> list[dict[str, Any]]:
+    return svc.book_list()
+
+
+@frappe.whitelist()
+@module_guard(M)
+@map_errors
+def book_entries(code: str, limit: int = 100) -> list[dict[str, Any]]:
+    return svc.book_entries(code, int(limit))
+
+
+@frappe.whitelist(methods=["POST"])
+@module_guard(M)
+@map_errors
+def statement_parse(filename: str, content_base64: str) -> dict[str, Any]:
+    return svc.statement_parse(filename, content_base64)
+
+
+@frappe.whitelist(methods=["POST"])
+@module_guard(M)
+@map_errors
+def statement_preview(
+    book: str, rows: Any, mapping: Any, mode: str = "SPLIT", positive_is: str = "IN"
+) -> dict[str, Any]:
+    return svc.statement_preview(book, _json(rows), _json(mapping), mode, positive_is)
+
+
+@frappe.whitelist(methods=["POST"])
+@module_guard(M)
+@map_errors
+def statement_commit(
+    book: str, rows: Any, mapping: Any, mode: str = "SPLIT", positive_is: str = "IN",
+    file_name: str = "", file_hash: str = "",
+) -> dict[str, Any]:  # fmt: skip
+    return svc.statement_commit(
+        book, _json(rows), _json(mapping), mode, positive_is, file_name, file_hash
+    )
+
+
+@frappe.whitelist()
+@module_guard(M)
+@map_errors
+def statement_batches(book: str | None = None) -> list[dict[str, Any]]:
+    return svc.statement_batches(book)
+
+
 @frappe.whitelist(methods=["POST"])
 @module_guard(M)
 @map_errors
@@ -97,3 +146,26 @@ def bank_webhook() -> dict[str, Any]:
     return svc.bank_webhook(
         frappe.request.get_data(), frappe.get_request_header("X-Hynozen-Signature")
     )
+
+
+@frappe.whitelist(methods=["POST"])
+@module_guard(M)
+@map_errors
+def payos_create_link(
+    grand_total: str, advance_paid: str, ref_doctype: str, ref_name: str, book: str = ""
+) -> dict[str, Any]:
+    return svc.payos_create_link(grand_total, advance_paid, ref_doctype, ref_name, book)
+
+
+@frappe.whitelist()
+@module_guard(M)
+@map_errors
+def payos_simulate_link(grand_total: str, advance_paid: str) -> dict[str, Any]:
+    return svc.payos_simulate_link(grand_total, advance_paid)
+
+
+@frappe.whitelist()
+@module_guard(M)
+@map_errors
+def payos_link_status(name: str) -> dict[str, Any]:
+    return svc.payos_link_status(name)

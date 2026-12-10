@@ -48,7 +48,7 @@ def _load(item: str, warehouse: str, *, lock: bool = True) -> tuple[list[Lot], l
             where b.item = %s and mv.warehouse = %s and b.disabled = 0
               and (b.expiry_date is null or b.expiry_date >= %s)
             group by b.name, b.expiry_date
-            order by b.name""",  # noqa: S608  # hằng số SQL nội bộ, giá trị truyền qua tham số
+            order by b.name""",  # hằng số SQL nội bộ, giá trị truyền qua tham số
         (*batch_movements_params(item), item, warehouse, date.today().isoformat()),
         as_dict=True,
     )

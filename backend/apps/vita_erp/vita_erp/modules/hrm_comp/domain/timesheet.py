@@ -165,7 +165,7 @@ def worked_hours(vao: int, ra: int, rules: AttendanceRules) -> Decimal:
     return quantize(Decimal(minutes) / Decimal(60), 2)
 
 
-def compute_day(  # noqa: C901
+def compute_day(
     inp: DayInput,
     rules: AttendanceRules,
     *,

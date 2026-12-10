@@ -50,7 +50,7 @@ class AnthropicProvider:
                 "content-type": "application/json",
             },
         )
-        with urllib.request.urlopen(req, timeout=30) as r:  # noqa: S310
+        with urllib.request.urlopen(req, timeout=30) as r:
             data: dict[str, Any] = json.loads(r.read())
         text = "".join(b.get("text", "") for b in data.get("content", []))
         u = data.get("usage", {})

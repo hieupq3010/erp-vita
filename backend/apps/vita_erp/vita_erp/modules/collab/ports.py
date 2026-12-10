@@ -1,4 +1,3 @@
-# ruff: noqa: E501
 """Port của mod_collab sang module tạo việc (thực tế là mod_projects) + null-object.
 
 mod_collab KHÔNG import projects. Composition root đăng ký factory thật bằng `register_work_items`,

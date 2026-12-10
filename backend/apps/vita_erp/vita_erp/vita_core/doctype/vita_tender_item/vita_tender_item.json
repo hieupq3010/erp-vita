@@ -1,0 +1,69 @@
+{
+	"doctype": "DocType",
+	"name": "Vita Tender Item",
+	"module": "Vita Core",
+	"modified": "2026-12-09 00:00:00.000000",
+	"engine": "InnoDB",
+	"track_changes": 1,
+	"issingle": 0,
+	"istable": 0,
+	"autoname": "hash",
+	"fields": [
+		{
+			"fieldname": "tender",
+			"fieldtype": "Data",
+			"label": "Tender",
+			"reqd": 1
+		},
+		{
+			"fieldname": "item",
+			"fieldtype": "Data",
+			"label": "Item",
+			"reqd": 1
+		},
+		{
+			"fieldname": "qty",
+			"fieldtype": "Float",
+			"label": "Qty"
+		},
+		{
+			"fieldname": "unit_price",
+			"fieldtype": "Currency",
+			"label": "Unit Price"
+		},
+		{
+			"fieldname": "category",
+			"fieldtype": "Select",
+			"label": "Category",
+			"options": "CONSUMABLE\nEQUIPMENT\nREAGENT"
+		},
+		{
+			"fieldname": "department",
+			"fieldtype": "Link",
+			"label": "Phòng ban",
+			"options": "Department"
+		},
+		{
+			"fieldname": "branch",
+			"fieldtype": "Link",
+			"label": "Chi nhánh",
+			"options": "Branch"
+		}
+	],
+	"permissions": [
+		{
+			"role": "System Manager",
+			"read": 1,
+			"write": 1,
+			"create": 1,
+			"delete": 1
+		},
+		{
+			"role": "Employee",
+			"read": 1,
+			"print": 1,
+			"export": 1,
+			"report": 1
+		}
+	]
+}

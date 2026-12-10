@@ -130,22 +130,6 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 .progress { margin: var(--space-10) 0 0; color: var(--v-text-1); font-weight: var(--font-weight-medium); }
 progress { display: block; width: 100%; height: var(--space-8); margin: var(--space-4) 0 var(--space-12); accent-color: var(--color-brand-primary-strong); }
 .after-text { margin-left: var(--space-8); }
-.home-block + .home-block, .notice + .home-block, .page-head + .home-block { margin-top: var(--space-20); }
-.home-block h2 { font-size: var(--font-size-16); margin: 0 0 var(--space-10); color: var(--v-text-1); font-weight: var(--font-weight-medium); }
-.kpi-grid, .app-grid, .queue-list { list-style: none; margin: 0; padding: 0; }
-.kpi-grid, .app-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: var(--space-12); }
-.kpi-card, .app-tile {
-  display: flex; flex-direction: column; gap: var(--space-4); min-height: var(--v-tap); padding: var(--space-12) var(--space-16);
-  background: var(--v-bg-page); border: 1px solid var(--v-line); border-radius: var(--radius-card); box-shadow: var(--shadow-level1-card);
-  color: var(--v-text-2); text-decoration: none; transition: background var(--duration-fast) ease, border-color var(--duration-fast) ease;
-}
-.kpi-card:hover, .app-tile:hover { background: var(--color-surface-hover); border-color: var(--color-border-medium); }
-.kpi-value { font-size: var(--font-size-24); color: var(--v-text-1); font-variant-numeric: tabular-nums; }
-.app-tile { justify-content: center; color: var(--v-accent); font-weight: var(--font-weight-medium); }
-.queue-list { display: flex; flex-direction: column; }
-.queue-list li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4) var(--space-12); padding: var(--space-8) 0; border-bottom: 1px solid var(--color-border-subtle); }
-.queue-list li > :first-child { min-width: 110px; font-weight: var(--font-weight-medium); }
-.queue-list .num { margin-left: auto; font-variant-numeric: tabular-nums; }
 .stack-table td.num, .stack-table th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .stack-table tbody tr:hover { background: var(--color-surface-hover); }
 .stack-table .cell-input { min-width: 72px; }
@@ -186,12 +170,10 @@ progress { display: block; width: 100%; height: var(--space-8); margin: var(--sp
   .stack-table td::before { content: attr(data-label); display: block; color: var(--v-text-label); font-size: var(--font-size-12); }
   .stack-table td.num, .stack-table th.num { text-align: left; }
   .stack-table caption { display: none; }
-  .kpi-grid, .app-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 390px) {
   .panel { padding: var(--space-10); }
   .cards dl { grid-template-columns: minmax(0, 1fr); }
-  .kpi-grid, .app-grid { grid-template-columns: minmax(0, 1fr); }
   .action-bar .buttons .btn { flex: 1 1 100%; }
   .dialog-backdrop { padding: var(--space-8); align-items: flex-end; }
 }

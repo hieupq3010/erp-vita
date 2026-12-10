@@ -31,8 +31,17 @@ def simulate_call_off(tender: str, qty: Any) -> dict[str, Any]:
 @frappe.whitelist(methods=["POST"])
 @module_guard(M)
 @map_errors
-def create_call_off(tender: str, qty: Any, delivery_date: str) -> dict[str, Any]:
-    return tender_service.create_call_off(tender, qty, delivery_date)
+def create_call_off(
+    tender: str,
+    qty: Any = None,
+    delivery_date: str = "",
+    lines: Any = None,
+    hospital_doc_ref: str = "",
+    dispatch_text: str = "",
+) -> dict[str, Any]:
+    return tender_service.create_call_off(
+        tender, qty, delivery_date, _json(lines), hospital_doc_ref, dispatch_text
+    )
 
 
 @frappe.whitelist(methods=["POST"])

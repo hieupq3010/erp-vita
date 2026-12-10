@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { describeError } from '../apiError'
-import { disablePush, enablePush, fetchPushConfig, pushSupported, pushUnavailableReason, thisDeviceSubscribed, type PushConfig } from '../pushClient'
+import { ApiError, describeError } from '../apiError'
+import { derivePushState, disablePush, enablePush, fetchPushConfig, pushErrorMessage, pushPermission, pushSupported, sendTestPush, thisDeviceSubscribed, type PushConfig } from '../pushClient'
 import { accountProfile, changePassword, logoutOtherDevices, updateProfile, type AccountProfile } from '../shellApi'
 import BaseConfirmModal from '../../design-system/BaseConfirmModal.vue'
+import BaseIcon from '../../design-system/BaseIcon.vue'
 import BasePageHeader from '../../design-system/BasePageHeader.vue'
+import BaseStatusPill from '../../design-system/BaseStatusPill.vue'
 import { toastError, toastOk } from '../../design-system/toast'
 
 const profile = ref<AccountProfile | null>(null)
@@ -16,7 +18,9 @@ const confirmLogout = ref(false)
 const pushCfg = ref<PushConfig | null>(null)
 const pushOn = ref(false)
 const pushBusy = ref(false)
-const pushReason = computed(() => pushUnavailableReason(pushCfg.value, pushSupported(), pushSupported() ? Notification.permission : 'default'))
+const pushPerm = ref<string>(pushPermission())
+const pushError = ref<string | null>(null)
+const pushState = computed(() => derivePushState(pushCfg.value, pushSupported(), pushPerm.value, pushOn.value))
 
 async function loadPush(): Promise<void> {
   try {
@@ -25,18 +29,40 @@ async function loadPush(): Promise<void> {
   } catch {
     pushCfg.value = null // API đẩy chưa có: nút bị vô hiệu kèm giải thích
   }
+  pushPerm.value = pushPermission()
 }
 
 async function togglePush(): Promise<void> {
   if (pushCfg.value === null) return
   pushBusy.value = true
+  pushError.value = null
   try {
     if (pushOn.value) await disablePush()
     else await enablePush(pushCfg.value)
     pushOn.value = await thisDeviceSubscribed()
     toastOk(pushOn.value ? 'Đã bật thông báo đẩy trên máy này' : 'Đã tắt thông báo đẩy trên máy này')
   } catch (e) {
-    toastError(describeError(e, 'Không đổi được cài đặt thông báo đẩy.'))
+    pushError.value = e instanceof ApiError ? describeError(e, 'Không đổi được cài đặt thông báo đẩy.') : pushErrorMessage(e, 'Không đổi được cài đặt thông báo đẩy.')
+    toastError(pushError.value)
+  } finally {
+    pushPerm.value = pushPermission()
+    try {
+      pushCfg.value = await fetchPushConfig()
+    } catch {
+      /* giữ cấu hình cũ */
+    }
+    pushBusy.value = false
+  }
+}
+
+async function testPush(): Promise<void> {
+  pushBusy.value = true
+  pushError.value = null
+  try {
+    await sendTestPush()
+    toastOk('Đã gửi thông báo thử, vài giây nữa sẽ hiện trên máy bạn')
+  } catch (e) {
+    pushError.value = describeError(e, 'Không gửi được thông báo thử.')
   } finally {
     pushBusy.value = false
   }
@@ -125,13 +151,19 @@ onMounted(() => {
       </form>
 
       <h3 class="blabel">Thông báo đẩy</h3>
-      <p class="hint">Nhận thông báo của Vita ngay cả khi không mở trang, chỉ trên máy này.</p>
-      <p v-if="pushReason && !pushOn" class="hint" data-testid="push-reason">{{ pushReason }}</p>
-      <div>
-        <button type="button" class="bbtn" data-testid="push-toggle" :disabled="pushBusy || (pushReason !== null && !pushOn)" @click="togglePush">
-          {{ pushOn ? 'Tắt thông báo đẩy trên máy này' : 'Bật thông báo đẩy trên máy này' }}
+      <div class="push-panel" data-testid="push-panel" :data-state="pushState.kind">
+        <span class="push-icon" :class="`is-${pushState.kind}`"><BaseIcon :name="pushState.kind === 'on' ? 'bell' : 'bellOff'" :size="20" /></span>
+        <div class="push-main">
+          <p class="push-title">Thông báo đẩy trên máy này <BaseStatusPill :label="pushState.label" :tone="pushState.tone" data-testid="push-status" /></p>
+          <p v-if="pushState.message" class="hint" data-testid="push-reason">{{ pushState.message }}</p>
+          <p v-if="pushCfg && pushCfg.subscribed > 0" class="hint" data-testid="push-devices">Tài khoản đang nhận thông báo trên {{ pushCfg.subscribed }}{{ pushCfg.max_devices ? ` / ${pushCfg.max_devices}` : '' }} máy.</p>
+        </div>
+        <button v-if="pushOn" type="button" class="bbtn" data-testid="push-test" :disabled="pushBusy" @click="testPush">Gửi thông báo thử</button>
+        <button type="button" class="bbtn" :class="{ primary: pushState.kind === 'off' }" data-testid="push-toggle" :disabled="pushBusy || !pushState.canToggle" @click="togglePush">
+          {{ pushOn ? 'Tắt trên máy này' : 'Bật thông báo đẩy' }}
         </button>
       </div>
+      <p v-if="pushError" class="bnote error" role="alert" data-testid="push-error">{{ pushError }}</p>
 
       <h3 class="blabel">Phiên đăng nhập</h3>
       <p class="hint">Đăng xuất mọi thiết bị khác, giữ lại thiết bị này.</p>
@@ -141,3 +173,15 @@ onMounted(() => {
     <BaseConfirmModal :open="confirmLogout" title="Đăng xuất thiết bị khác" message="Mọi phiên đăng nhập khác của bạn sẽ bị đóng. Phiên hiện tại được giữ." confirm-label="Đăng xuất" @confirm="otherDevices" @cancel="confirmLogout = false" />
   </div>
 </template>
+
+<style scoped>
+.push-panel { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-12); padding: var(--space-12); border: 1px solid var(--color-border-subtle); border-radius: var(--radius-card); margin-bottom: var(--space-12); }
+.push-icon { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; flex: none; border-radius: 50%; background: var(--color-surface-muted); color: var(--color-text-tertiary); }
+.push-icon.is-on { background: var(--color-semantic-success-bg); color: var(--color-semantic-success-heading); }
+.push-icon.is-denied { background: var(--color-semantic-warning-bg); color: var(--color-text-body); }
+.push-main { flex: 1 1 260px; min-width: 0; display: grid; gap: var(--space-4); }
+.push-title { margin: 0; display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-8); color: var(--color-text-strong); font-size: var(--font-size-14); font-weight: var(--font-weight-medium); }
+@media (max-width: 480px) {
+  .push-panel > .bbtn { flex: 1 1 100%; }
+}
+</style>

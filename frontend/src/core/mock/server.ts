@@ -17,6 +17,7 @@ import { batches, inventoryHandlers, reservedQty } from './inventory'
 import { MOCK_CUSTOMERS, retailHandlers } from './retail'
 import { parityHandlers } from './parity'
 import { tenderHandlers } from './tender'
+import { hubHandlers } from './hub'
 import { towerHandlers } from './tower'
 
 export { mockBootstrap }
@@ -91,6 +92,7 @@ const HANDLERS: Record<string, Handler> = {
   ...hrmHandlers(),
   ...tenderHandlers(),
   ...towerHandlers(),
+  ...hubHandlers(),
   ...parityHandlers(),
 
   // ---- core ----

@@ -15,11 +15,14 @@
     "build:app": "python ../scripts/build_webapp.py"
   },
   "dependencies": {
+    "lucide-vue-next": "^1.0.0",
+    "sortablejs": "^1.15.7",
     "vue": "3.5.13",
     "vue-router": "4.5.0"
   },
   "devDependencies": {
     "@playwright/test": "^1.49.0",
+    "@types/sortablejs": "^1.15.9",
     "@vitejs/plugin-vue": "5.2.1",
     "dependency-cruiser": "^16.8.0",
     "eslint": "^9.17.0",

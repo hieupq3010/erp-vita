@@ -1,4 +1,3 @@
-# ruff: noqa: E501
 """Endpoint mod_collab: guard module -> dịch vụ (dịch vụ tự kiểm quyền)."""
 
 from __future__ import annotations
@@ -130,7 +129,7 @@ def list_events(start: str, end: str) -> list[dict[str, Any]]:
 @map_errors
 def check_conflicts(
     starts_at: str, ends_at: str, attendees: Any = None, room: str = ""
-) -> list[dict[str, str]]:
+) -> list[dict[str, Any]]:
     return svc.check_conflicts(starts_at, ends_at, _json(attendees, []), room)
 
 
@@ -163,3 +162,12 @@ def my_reminders(now: str = "") -> list[dict[str, Any]]:
 @map_errors
 def rsvp(name: str, answer: str) -> dict[str, Any]:
     return svc.rsvp(name, answer)
+
+
+@frappe.whitelist()
+@module_guard(M)
+@map_errors
+def get_event(name: str) -> dict[str, Any]:
+    from ..services import reminder_service  # noqa: PLC0415
+
+    return reminder_service.get_event(name)

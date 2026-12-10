@@ -1,26 +1,35 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import { can } from '../../core/access'
 import { describeError, isForbidden } from '../../core/apiError'
 import { session } from '../../core/session'
+import BaseKanbanBoard, { type KanbanColumn, type KanbanMove } from '../../design-system/BaseKanbanBoard.vue'
+import BaseSlideOverDrawer from '../../design-system/BaseSlideOverDrawer.vue'
+import { toastOk } from '../../design-system/toast'
+import { usePromiseGate } from '../../design-system/usePromiseGate'
 import { board as loadBoard, moveItem } from './api'
 import { COLUMN_LABEL, COLUMN_ORDER, canDrop, groupByDueDate, needsReturnReason, progressTone } from './logic'
 import type { Board, ColumnId, WorkItem } from './types'
 
 type Mode = 'kanban' | 'calendar'
 
+const router = useRouter()
 const mode = ref<Mode>('kanban')
 const data = ref<Board | null>(null)
 const loading = ref(false)
 const error = ref<string | null>(null)
-const notice = ref<string | null>(null)
-const dragging = ref<WorkItem | null>(null)
+const returnGate = usePromiseGate<string>()
+const returnItem = ref<WorkItem | null>(null)
+const returnReason = ref('')
 
 const canWrite = computed(() => session.data !== null && can(session.data, 'mod_projects', 'write'))
 const days = computed(() => groupByDueDate(data.value?.items ?? []))
+const columns: KanbanColumn[] = COLUMN_ORDER.map((c) => ({ key: c, label: COLUMN_LABEL[c] }))
+const cards = computed<WorkItem[]>(() => (data.value === null ? [] : COLUMN_ORDER.flatMap((c) => data.value?.columns[c] ?? [])))
 
-async function load(): Promise<void> {
-  loading.value = true
+async function load(silent = false): Promise<void> {
+  if (!silent) loading.value = true
   error.value = null
   try {
     data.value = await loadBoard('')
@@ -31,37 +40,24 @@ async function load(): Promise<void> {
   }
 }
 
-async function drop(to: ColumnId): Promise<void> {
-  const item = dragging.value
-  dragging.value = null
-  if (!item || !canWrite.value || !canDrop(item, to)) return
-  await moveTo(item, to)
-}
-
-async function moveTo(item: WorkItem, to: ColumnId): Promise<void> {
-  if (!canDrop(item, to)) return
+/** Server từ chối (guard chuyển cột/RBAC) thì ném lỗi: thẻ hoàn tác và toast nêu lý do. */
+async function onMove(m: KanbanMove<WorkItem>): Promise<boolean> {
+  const to = m.to as ColumnId
   let reason = ''
-  if (needsReturnReason(item, to)) {
-    reason = window.prompt('Lý do trả lại (bắt buộc):', '')?.trim() ?? ''
-    if (reason === '') {
-      notice.value = 'Trả lại việc cần nhập lý do.'
-      return
-    }
+  if (needsReturnReason(m.card, to)) {
+    returnItem.value = m.card
+    returnReason.value = ''
+    const r = await returnGate.ask()
+    if (r === null) return false
+    reason = r
   }
-  error.value = null
-  notice.value = null
-  try {
-    await moveItem(item.name, to, reason)
-    await load()
-  } catch (e) {
-    error.value = describeError(e, 'Không chuyển được việc.')
-  }
+  await moveItem(m.card.name, to, reason)
+  toastOk(`Đã chuyển "${m.card.title}" sang ${COLUMN_LABEL[to]}`)
+  await load(true)
+  return true
 }
-
-function onPick(item: WorkItem, ev: Event): void {
-  const v = (ev.target as HTMLSelectElement).value
-  if (v === '') return
-  void moveTo(item, v as ColumnId)
+function confirmReturn(): void {
+  if (returnReason.value.trim() !== '') returnGate.answer(returnReason.value.trim())
 }
 
 onMounted(() => void load())
@@ -78,53 +74,39 @@ onMounted(() => void load())
     </header>
 
     <p v-if="error" class="state error" role="alert">{{ error }}</p>
-    <p v-if="notice" class="notice" role="status">{{ notice }}</p>
     <div v-if="loading" class="skeleton" role="status" aria-label="Đang tải…"><i /><i /><i /></div>
 
-    <div v-else-if="data && mode === 'kanban'" class="lanes" data-testid="work-board">
-      <section
-        v-for="col in COLUMN_ORDER"
-        :key="col"
-        class="lane"
-        :aria-label="COLUMN_LABEL[col]"
-        @dragover.prevent
-        @drop="drop(col)"
-      >
-        <header class="lane-head">
-          <h2>{{ COLUMN_LABEL[col] }}</h2>
-          <span class="hint">{{ data.columns[col].length }} việc</span>
-        </header>
-        <article
-          v-for="it in data.columns[col]"
-          :key="it.name"
-          class="card"
-          :draggable="canWrite && it.reachable.length > 0"
-          @dragstart="dragging = it"
+    <BaseKanbanBoard
+      v-else-if="data && mode === 'kanban'"
+      :columns="columns"
+      :cards="cards"
+      :card-key="(it: WorkItem) => it.name"
+      :column-of="(it: WorkItem) => it.column"
+      :can-drag="(it: WorkItem) => canWrite && it.reachable.length > 0"
+      :can-drop="(it: WorkItem, to: string) => canDrop(it, to as ColumnId)"
+      :on-move="onMove"
+      label="Việc theo cột"
+      empty-text="Chưa có việc"
+      data-testid="work-board"
+      @open="(it: WorkItem) => router.push(`/vita/projects/task/${it.name}`)"
+    >
+      <template #card="{ card }">
+        <strong>{{ card.title }}</strong>
+        <span class="hint">{{ card.assignee ?? 'Chưa gán' }}<template v-if="card.due_date"> · hạn {{ card.due_date }}</template></span>
+        <span v-if="card.overdue" class="late">Quá hạn</span>
+        <span
+          class="bar"
+          :data-tone="progressTone(card.progress)"
+          role="progressbar"
+          :aria-valuenow="card.progress"
+          aria-valuemin="0"
+          aria-valuemax="100"
+          :aria-label="`Tiến độ ${card.progress}%`"
         >
-          <strong>{{ it.title }}</strong>
-          <span class="hint">{{ it.assignee ?? 'Chưa gán' }}<template v-if="it.due_date"> · hạn {{ it.due_date }}</template></span>
-          <span v-if="it.overdue" class="late">Quá hạn</span>
-          <span
-            class="bar"
-            :data-tone="progressTone(it.progress)"
-            role="progressbar"
-            :aria-valuenow="it.progress"
-            aria-valuemin="0"
-            aria-valuemax="100"
-            :aria-label="`Tiến độ ${it.progress}%`"
-          >
-            <i :style="{ width: `${it.progress}%` }" />
-          </span>
-          <label v-if="canWrite && it.reachable.length" class="move">
-            <span class="sr-only">Chuyển {{ it.title }} tới cột</span>
-            <select @change="onPick(it, $event)">
-              <option value="">Chuyển tới…</option>
-              <option v-for="c in it.reachable" :key="c" :value="c">{{ COLUMN_LABEL[c] }}</option>
-            </select>
-          </label>
-        </article>
-      </section>
-    </div>
+          <i :style="{ width: `${card.progress}%` }" />
+        </span>
+      </template>
+    </BaseKanbanBoard>
 
     <div v-else-if="data" class="days" data-testid="work-calendar">
       <p v-if="days.length === 0" class="state">Chưa có việc nào có hạn.</p>
@@ -139,16 +121,19 @@ onMounted(() => void load())
         </ul>
       </section>
     </div>
+
+    <BaseSlideOverDrawer :open="returnGate.isOpen.value" title="Trả lại việc" @close="returnGate.answer(null)">
+      <p>Việc <strong>{{ returnItem?.title }}</strong> sẽ về cột Đang làm. Nhập lý do để người làm biết cần sửa gì.</p>
+      <div class="bfield full"><label for="return-reason">Lý do trả lại (bắt buộc)</label><textarea id="return-reason" v-model="returnReason" rows="3" /></div>
+      <template #footer>
+        <button type="button" class="bbtn" @click="returnGate.answer(null)">Hủy</button>
+        <button type="button" class="bbtn primary" :disabled="returnReason.trim() === ''" @click="confirmReturn">Trả lại</button>
+      </template>
+    </BaseSlideOverDrawer>
   </section>
 </template>
 
 <style scoped>
-.lanes { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(240px, 1fr); gap: var(--space-12); overflow-x: auto; padding-bottom: var(--space-8); }
-.lane { background: var(--color-surface-muted); border-radius: var(--radius-card); padding: var(--space-8); display: flex; flex-direction: column; gap: var(--space-8); min-height: 160px; }
-.lane-head { display: flex; flex-direction: column; gap: var(--space-2); }
-.lane-head h2 { font-size: var(--font-size-13); font-weight: var(--font-weight-bold); margin: 0; }
-.card { background: var(--color-surface-page); border: 1px solid var(--color-border-subtle); border-radius: var(--radius-card); padding: var(--space-8); display: flex; flex-direction: column; gap: var(--space-4); }
-.card[draggable='true'] { cursor: grab; }
 .late { color: var(--color-semantic-danger-text); }
 .bar { display: block; height: var(--space-4); background: var(--color-border-subtle); border-radius: var(--radius-card); overflow: hidden; }
 .bar i { display: block; height: 100%; background: var(--color-text-body); }
@@ -157,8 +142,4 @@ onMounted(() => void load())
 .day h2 { font-size: var(--font-size-13); font-weight: var(--font-weight-bold); margin: 0 0 var(--space-4); }
 .day ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-4); }
 .day li { display: flex; gap: var(--space-8); flex-wrap: wrap; }
-.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-@media (max-width: 768px) {
-  .lanes { grid-auto-flow: row; grid-auto-columns: auto; }
-}
 </style>

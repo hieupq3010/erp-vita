@@ -1,0 +1,138 @@
+{
+	"doctype": "DocType",
+	"name": "Vita Voucher",
+	"module": "Vita Core",
+	"modified": "2026-12-09 00:00:00.000000",
+	"autoname": "hash",
+	"engine": "InnoDB",
+	"track_changes": 1,
+	"issingle": 0,
+	"is_submittable": 0,
+	"fields": [
+		{
+			"fieldname": "code",
+			"fieldtype": "Data",
+			"label": "Code",
+			"reqd": 1,
+			"unique": 1,
+			"in_list_view": 1
+		},
+		{
+			"fieldname": "kind",
+			"fieldtype": "Select",
+			"label": "Kind",
+			"options": "VOUCHER\nGIFT_CARD\nBIRTHDAY",
+			"default": "VOUCHER",
+			"in_list_view": 1
+		},
+		{
+			"fieldname": "mode",
+			"fieldtype": "Select",
+			"label": "Mode",
+			"options": "PERCENT\nFIXED",
+			"default": "FIXED"
+		},
+		{
+			"fieldname": "value",
+			"fieldtype": "Float",
+			"label": "Value"
+		},
+		{
+			"fieldname": "max_discount",
+			"fieldtype": "Currency",
+			"label": "Max Discount"
+		},
+		{
+			"fieldname": "min_order",
+			"fieldtype": "Currency",
+			"label": "Min Order"
+		},
+		{
+			"fieldname": "initial_value",
+			"fieldtype": "Currency",
+			"label": "Initial Value"
+		},
+		{
+			"fieldname": "balance",
+			"fieldtype": "Currency",
+			"label": "Balance"
+		},
+		{
+			"fieldname": "valid_from",
+			"fieldtype": "Date",
+			"label": "Valid From"
+		},
+		{
+			"fieldname": "valid_to",
+			"fieldtype": "Date",
+			"label": "Valid To"
+		},
+		{
+			"fieldname": "usage_limit",
+			"fieldtype": "Int",
+			"label": "Usage Limit",
+			"default": "1"
+		},
+		{
+			"fieldname": "used_count",
+			"fieldtype": "Int",
+			"label": "Used Count"
+		},
+		{
+			"fieldname": "status",
+			"fieldtype": "Select",
+			"label": "Status",
+			"options": "ACTIVE\nUSED\nEXPIRED\nVOID",
+			"default": "ACTIVE",
+			"in_list_view": 1
+		},
+		{
+			"fieldname": "customer",
+			"fieldtype": "Data",
+			"label": "Customer"
+		},
+		{
+			"fieldname": "gifted_to",
+			"fieldtype": "Data",
+			"label": "Gifted To"
+		},
+		{
+			"fieldname": "batch_tag",
+			"fieldtype": "Data",
+			"label": "Batch Tag"
+		},
+		{
+			"fieldname": "note",
+			"fieldtype": "Small Text",
+			"label": "Note"
+		},
+		{
+			"fieldname": "department",
+			"fieldtype": "Link",
+			"label": "Phòng ban",
+			"options": "Department"
+		},
+		{
+			"fieldname": "branch",
+			"fieldtype": "Link",
+			"label": "Chi nhánh",
+			"options": "Branch"
+		}
+	],
+	"permissions": [
+		{
+			"role": "System Manager",
+			"read": 1,
+			"write": 1,
+			"create": 1,
+			"delete": 1
+		},
+		{
+			"role": "Employee",
+			"read": 1,
+			"print": 1,
+			"export": 1,
+			"report": 1
+		}
+	]
+}

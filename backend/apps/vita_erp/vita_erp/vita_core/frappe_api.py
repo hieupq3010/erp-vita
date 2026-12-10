@@ -35,7 +35,7 @@ from .settings_defaults import purchase_threshold, resolve
 _CACHE_KEY = "vita_module_flags"
 _MATRIX_CACHE_KEY = "vita_position_matrix"
 MATRIX_DOCTYPE = "Vita Position Role Matrix"
-METRICS_TOKEN_HEADER = "X-Vita-Metrics-Token"  # noqa: S105  # tên header, không phải mật khẩu
+METRICS_TOKEN_HEADER = "X-Vita-Metrics-Token"  # tên header, không phải mật khẩu
 
 
 def _requested_modules() -> dict[str, bool]:
@@ -205,6 +205,11 @@ def map_errors(fn: Callable[..., Any]) -> Callable[..., Any]:
             return fn(*a, **kw)
         except VitaError as e:
             cid = e.correlation_id or get_request_id() or new_request_id()
+            retry_after = getattr(
+                e, "retry_after", None
+            )  # lỗi 429 mang số giây: after_request -> Retry-After
+            if isinstance(retry_after, int) and retry_after > 0:
+                frappe.local.vita_retry_after = retry_after
             if e.http_status >= 500:
                 frappe.log_error(title=f"Vita {e.code} ref {cid}", message=frappe.get_traceback())
                 _throw(e.http_status, e.code, "", cid)
@@ -348,6 +353,51 @@ def action_predicate(module: str, action: str) -> Callable[[rbac.Record | None],
     matrix = _load_matrix()
     requested = _requested_modules()
     return lambda rec: rbac.decide(user, matrix, requested, module, action, rec).allowed
+
+
+_OWNER_LOOKUP_MAX = 5000
+
+
+def org_of_owners(owners: Iterable[Any]) -> dict[str, tuple[str | None, str | None]]:
+    """(phòng ban, chi nhánh) của Employee đang Active theo `user_id`, cho DocType không có cột này
+    (ERPNext Customer...). Owner không có hồ sơ Active -> không có mục (không khớp DEPARTMENT/BRANCH)."""
+    ids = sorted({str(o) for o in owners if o})
+    if not ids:
+        return {}
+    rows = frappe.get_all(
+        "Employee",
+        filters={"user_id": ["in", ids], "status": "Active"},
+        fields=["user_id", "department", "branch"],
+        limit_page_length=_OWNER_LOOKUP_MAX,
+    )
+    return {str(r["user_id"]): (r.get("department"), r.get("branch")) for r in rows}
+
+
+def apply_data_scope(
+    module: str,
+    action: str,
+    rows: Iterable[dict[str, Any]],
+    *,
+    infer_org_from_owner: bool = False,
+) -> list[dict[str, Any]]:
+    """Giữ lại các dòng người gọi được `action` theo Data Scope của ma trận Vị trí (5 scope).
+
+    Dùng cho mọi danh sách/tìm kiếm/xuất do service tự dựng (get_all không đi qua hook
+    `permission_query_conditions`). Mỗi dòng cần `owner`; `department`/`branch` đọc từ dòng. DocType
+    không có hai cột đó (ERPNext Customer) bật `infer_org_from_owner`: lấy phòng/chi nhánh của chủ
+    dòng từ hồ sơ Employee. Module tắt, thiếu quyền hoặc khách (Guest) -> danh sách rỗng.
+    """
+    items = list(rows)
+    allow = action_predicate(module, action)
+    org = org_of_owners(r.get("owner") for r in items) if infer_org_from_owner else {}
+    out: list[dict[str, Any]] = []
+    for r in items:
+        dept, branch = r.get("department"), r.get("branch")
+        if infer_org_from_owner and dept is None and branch is None:
+            dept, branch = org.get(str(r.get("owner") or ""), (None, None))
+        if allow(rbac.Record(owner=str(r.get("owner") or ""), department=dept, branch=branch)):
+            out.append(r)
+    return out
 
 
 @frappe.whitelist(allow_guest=True)
@@ -622,7 +672,7 @@ def _queue_condition(doctype: str, user_id: str) -> str:
         return f"`tab{doctype}`.pending_approvers like {pattern}"
     # doctype lấy từ bảng DOCTYPE_MODULE, giá trị đã escape
     return (
-        f"`tab{doctype}`.name in (select ar.ref_name from `tab{APPROVAL_REQUEST_DOCTYPE}` ar "  # noqa: S608
+        f"`tab{doctype}`.name in (select ar.ref_name from `tab{APPROVAL_REQUEST_DOCTYPE}` ar "
         f"where ar.ref_doctype = {frappe.db.escape(doctype)} and ar.pending_approvers like {pattern})"
     )
 

@@ -58,6 +58,21 @@
 			"label": "Volume CBM"
 		},
 		{
+			"fieldname": "customer",
+			"fieldtype": "Data",
+			"label": "Customer"
+		},
+		{
+			"fieldname": "confirmed_by",
+			"fieldtype": "Data",
+			"label": "Confirmed By"
+		},
+		{
+			"fieldname": "confirmed_on",
+			"fieldtype": "Datetime",
+			"label": "Confirmed On"
+		},
+		{
 			"fieldname": "department",
 			"fieldtype": "Link",
 			"label": "Phòng ban",

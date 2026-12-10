@@ -103,7 +103,13 @@ export interface EventReminder {
 export interface Conflict {
   kind: 'room' | 'person'
   resource: string
-  other_id: string
+  /** null khi sự kiện kia là riêng tư và người xem không phải chủ/người được mời (chỉ thấy giờ + BUSY). */
+  other_id: string | null
+  event_id?: string | null
+  start?: string
+  end?: string
+  status?: 'CONFLICT' | 'BUSY'
+  is_private?: boolean
 }
 
 export interface CreateEventResult {

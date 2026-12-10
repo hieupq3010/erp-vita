@@ -74,6 +74,7 @@ export const PARITY_NAV: readonly ParityNavItem[] = [
   { id: 'portal-kb', label: 'Cổng tri thức', module: 'mod_portal_miniapp', route: '/vita/portal/kb', category: KD },
   { id: 'portal-miniapp', label: 'Mini App', module: 'mod_portal_miniapp', route: '/vita/portal/miniapp', category: KD },
   { id: 'treasury', label: 'Sổ quỹ', module: 'mod_treasury', route: '/vita/treasury', category: TC },
+  { id: 'treasury-import', label: 'Nhập sao kê', module: 'mod_treasury', route: '/vita/treasury/import', category: TC },
   { id: 'treasury-shift', label: 'Ca quỹ kho', module: 'mod_treasury', route: '/vita/treasury/shift', category: TC },
   { id: 'treasury-handover', label: 'Bàn giao tiền kho', module: 'mod_treasury', route: '/vita/treasury/handover', category: TC },
   { id: 'einvoice', label: 'Hóa đơn điện tử', module: 'mod_einvoice', route: '/vita/einvoice', category: TC },

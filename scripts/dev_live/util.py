@@ -125,7 +125,9 @@ def get_last_day(value: Any = None) -> dt.date:
 
 
 def sql_datetime(value: dt.datetime) -> str:
-    return value.strftime("%Y-%m-%d %H:%M:%S") + (f".{value.microsecond:06d}" if value.microsecond else "")
+    return value.strftime("%Y-%m-%d %H:%M:%S") + (
+        f".{value.microsecond:06d}" if value.microsecond else ""
+    )
 
 
 def json_default(value: Any) -> Any:

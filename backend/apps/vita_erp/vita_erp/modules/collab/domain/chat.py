@@ -1,4 +1,3 @@
-# ruff: noqa: E501
 """Chat nội bộ: kênh/nhóm/1-1, thành viên, đã đọc. Hàm thuần. Thiết kế mới (nguồn dùng Raven nhúng)."""
 
 from __future__ import annotations

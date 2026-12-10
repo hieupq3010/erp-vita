@@ -77,7 +77,7 @@ def reachable_columns(status: Status, role: Role, require_review: bool) -> tuple
     return tuple(out)
 
 
-def plan_move(  # noqa: C901
+def plan_move(
     status: Status, target: Column, role: Role, require_review: bool, reason: str = ""
 ) -> Move:
     if status is Status.CANCELLED:

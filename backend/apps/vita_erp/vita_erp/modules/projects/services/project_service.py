@@ -1,4 +1,3 @@
-# ruff: noqa: E501
 """Dịch vụ Dự án/Việc (ORM Frappe). Quyết định nghiệp vụ nằm ở `domain/`."""
 
 from __future__ import annotations

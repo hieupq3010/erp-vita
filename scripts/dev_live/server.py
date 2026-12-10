@@ -64,9 +64,27 @@ class Sessions:
 
 
 class _Request:
-    def __init__(self, method: str, path: str, query: str, headers: dict[str, str], body: bytes) -> None:
-        self.method, self.path, self.query_string, self.headers, self._body = method, path, query.encode(), headers, body
-        self.remote_addr = "127.0.0.1"
+    def __init__(
+        self,
+        method: str,
+        path: str,
+        query: str,
+        headers: dict[str, str],
+        body: bytes,
+        remote_addr: str = "127.0.0.1",
+        declared_length: int | None = None,
+    ) -> None:
+        self.method, self.path, self.query_string, self.headers, self._body = (
+            method,
+            path,
+            query.encode(),
+            headers,
+            body,
+        )
+        self.remote_addr = remote_addr
+        self.content_length = (
+            declared_length if declared_length is not None else len(body)
+        )
 
     def get_data(self, as_text: bool = False) -> Any:
         return self._body.decode("utf-8", "replace") if as_text else self._body
@@ -95,35 +113,59 @@ class App:
         usr, pwd = str(args.get("usr") or ""), str(args.get("pwd") or "")
         expected = self._passwords().get(usr)
         enabled = frappe.db.get_value("User", usr, "enabled") if expected else None
-        if not expected or not enabled or not hmac.compare_digest(expected.encode(), pwd.encode()):
+        if (
+            not expected
+            or not enabled
+            or not hmac.compare_digest(expected.encode(), pwd.encode())
+        ):
             raise _exc.AuthenticationError("Incorrect password or user")
         sid = self.sessions.create(usr)
         full_name = frappe.db.get_value("User", usr, "full_name") or usr
         cookie = {"Set-Cookie": f"sid={sid}; Path=/; HttpOnly; SameSite=Lax"}
-        return 200, {"message": "Logged In", "home_page": "/vita/", "full_name": full_name}, cookie
+        return (
+            200,
+            {"message": "Logged In", "home_page": "/vita/", "full_name": full_name},
+            cookie,
+        )
 
     # ---- định tuyến
-    def dispatch(self, req: _Request, args: dict[str, Any], sid: str | None) -> tuple[int, Any, dict[str, str]]:
+    def dispatch(
+        self, req: _Request, args: dict[str, Any], sid: str | None
+    ) -> tuple[int, Any, dict[str, str]]:
         path = req.path
         if path in VITA_ALIASES:
             return self.call_method(VITA_ALIASES[path], req, args)
         if path.startswith("/api/method/"):
-            name = unquote(path[len("/api/method/"):])
+            name = unquote(path[len("/api/method/") :])
             if name == "login":
                 return self.login(args)
             if name == "logout":
                 self.sessions.destroy(sid)
-                return 200, {"message": "Logged out"}, {"Set-Cookie": "sid=; Path=/; Max-Age=0"}
+                return (
+                    200,
+                    {"message": "Logged out"},
+                    {"Set-Cookie": "sid=; Path=/; Max-Age=0"},
+                )
             return self.call_method(name, req, args)
         if path.startswith("/api/resource/"):
             return self.resource(req, args)
         if path.startswith("/api/dev/scheduler/"):
             return self.run_scheduler(path.rsplit("/", 1)[1])
         if path in ("/", "/api"):
-            return 200, {"app": "vita_erp dev-live", "health": "/api/vita/health", "login": "POST /api/method/login"}, {}
+            return (
+                200,
+                {
+                    "app": "vita_erp dev-live",
+                    "health": "/api/vita/health",
+                    "login": "POST /api/method/login",
+                },
+                {},
+            )
         raise _exc.DoesNotExistError(f"Not found: {path}")
 
-    def call_method(self, name: str, req: _Request, args: dict[str, Any]) -> tuple[int, Any, dict[str, str]]:
+    def call_method(
+        self, name: str, req: _Request, args: dict[str, Any]
+    ) -> tuple[int, Any, dict[str, str]]:
         if not (name.startswith("vita_erp.") or name.startswith("frappe.")):
             raise _exc.PermissionError("Not permitted")
         try:
@@ -148,8 +190,10 @@ class App:
             body["_server_messages"] = sm
         return int(LOCAL.response.get("http_status_code") or 200), body, {}
 
-    def resource(self, req: _Request, args: dict[str, Any]) -> tuple[int, Any, dict[str, str]]:
-        parts = [unquote(p) for p in req.path[len("/api/resource/"):].split("/", 1)]
+    def resource(
+        self, req: _Request, args: dict[str, Any]
+    ) -> tuple[int, Any, dict[str, str]]:
+        parts = [unquote(p) for p in req.path[len("/api/resource/") :].split("/", 1)]
         doctype = parts[0]
         name = parts[1] if len(parts) > 1 and parts[1] else None
         if doctype not in _meta.vita_doctypes() and doctype not in _meta.STANDARD:
@@ -158,11 +202,17 @@ class App:
             kw: dict[str, Any] = {}
             for key in ("fields", "filters", "or_filters"):
                 if key in args:
-                    kw[key] = json.loads(args[key]) if isinstance(args[key], str) else args[key]
+                    kw[key] = (
+                        json.loads(args[key])
+                        if isinstance(args[key], str)
+                        else args[key]
+                    )
             for key in ("order_by", "group_by"):
                 if args.get(key):
                     kw[key] = args[key]
-            kw["limit_page_length"] = int(args.get("limit_page_length", args.get("limit", 20)) or 0)
+            kw["limit_page_length"] = int(
+                args.get("limit_page_length", args.get("limit", 20)) or 0
+            )
             kw["limit_start"] = int(args.get("limit_start", 0) or 0)
             kw.setdefault("fields", ["name"])
             return 200, {"data": frappe.get_list(doctype, **kw)}, {}
@@ -204,8 +254,12 @@ class _MethodNotAllowed(_exc.FrappeException):
 _MethodNotAllowed.__module__ = "frappe.exceptions"
 
 
-def _parse_args(handler: BaseHTTPRequestHandler, query: str, body: bytes) -> dict[str, Any]:
-    args: dict[str, Any] = {k: v[-1] for k, v in parse_qs(query, keep_blank_values=True).items()}
+def _parse_args(
+    handler: BaseHTTPRequestHandler, query: str, body: bytes
+) -> dict[str, Any]:
+    args: dict[str, Any] = {
+        k: v[-1] for k, v in parse_qs(query, keep_blank_values=True).items()
+    }
     ctype = (handler.headers.get("Content-Type") or "").split(";")[0].strip().lower()
     if body:
         if ctype == "application/json":
@@ -213,7 +267,14 @@ def _parse_args(handler: BaseHTTPRequestHandler, query: str, body: bytes) -> dic
             if isinstance(parsed, dict):
                 args.update(parsed)
         elif ctype == "application/x-www-form-urlencoded":
-            args.update({k: v[-1] for k, v in parse_qs(body.decode("utf-8"), keep_blank_values=True).items()})
+            args.update(
+                {
+                    k: v[-1]
+                    for k, v in parse_qs(
+                        body.decode("utf-8"), keep_blank_values=True
+                    ).items()
+                }
+            )
     return args
 
 
@@ -274,13 +335,30 @@ def make_handler(app: App) -> type[BaseHTTPRequestHandler]:
             sid = cookies["sid"].value if "sid" in cookies else None
             with frappe.db.lock:
                 status, payload, extra = self._process(split, body, headers_in, sid)
-            out = {"Content-Type": "application/json; charset=utf-8", **self._cors(), **extra}
+            out = {
+                "Content-Type": "application/json; charset=utf-8",
+                **self._cors(),
+                **extra,
+            }
             self._send(status, payload.encode("utf-8"), out)
 
-        def _process(self, split: Any, body: bytes, headers_in: dict[str, str], sid: str | None) -> tuple[int, str, dict[str, str]]:
+        def _process(
+            self, split: Any, body: bytes, headers_in: dict[str, str], sid: str | None
+        ) -> tuple[int, str, dict[str, str]]:
             LOCAL.reset()
-            req = _Request(self.command, split.path, split.query, headers_in, body)
+            forwarded = (
+                (headers_in.get("X-Forwarded-For") or "").split(",")[0].strip()
+            )  # dev: như nginx đặt trước Frappe
+            peer = forwarded or str(self.client_address[0])
+            try:
+                declared = int(self.headers.get("Content-Length") or 0)
+            except ValueError:
+                declared = 0
+            req = _Request(
+                self.command, split.path, split.query, headers_in, body, peer, declared
+            )
             LOCAL.request = req
+            LOCAL.request_ip = peer
             LOCAL.request_headers = headers_in
             LOCAL.session.user = app.sessions.user(sid)
             LOCAL.session.sid = sid
@@ -316,7 +394,9 @@ def make_handler(app: App) -> type[BaseHTTPRequestHandler]:
             body: dict[str, Any] = {}
             if isinstance(e, _exc.FrappeException):
                 status = int(getattr(e, "http_status_code", 500))
-            elif hasattr(e, "http_status") and hasattr(e, "code"):  # VitaError không qua map_errors
+            elif hasattr(e, "http_status") and hasattr(
+                e, "code"
+            ):  # VitaError không qua map_errors
                 status = int(e.http_status)  # type: ignore[attr-defined]
                 message = f"{e.code}: {message}" if e.code not in message else message  # type: ignore[attr-defined]
             elif isinstance(e, json.JSONDecodeError):
@@ -329,10 +409,14 @@ def make_handler(app: App) -> type[BaseHTTPRequestHandler]:
             body["exception"] = f"{cls.__module__}.{cls.__name__}: {message}"
             body["exc_type"] = cls.__name__
             if status >= 500:
-                log.error("500 %s %s\n%s", self.command, self.path, traceback.format_exc())
+                log.error(
+                    "500 %s %s\n%s", self.command, self.path, traceback.format_exc()
+                )
                 body["exc"] = json.dumps([traceback.format_exc()])
             elif status == 417 or status == 409:
-                log.info("%s %s -> %s %s", self.command, self.path, status, message[:200])
+                log.info(
+                    "%s %s -> %s %s", self.command, self.path, status, message[:200]
+                )
             return status, body
 
     return Handler
@@ -342,7 +426,11 @@ def serve(host: str, port: int, users_file: Path, sessions_file: Path) -> None:
     app = App(users_file, sessions_file)
     server = ThreadingHTTPServer((host, port), make_handler(app))
     server.daemon_threads = True
-    print(f"vita dev-live: http://{host}:{port}  (Ctrl+C để dừng)", file=sys.stderr, flush=True)
+    print(
+        f"vita dev-live: http://{host}:{port}  (Ctrl+C để dừng)",
+        file=sys.stderr,
+        flush=True,
+    )
     try:
         server.serve_forever()
     except KeyboardInterrupt:
@@ -351,7 +439,9 @@ def serve(host: str, port: int, users_file: Path, sessions_file: Path) -> None:
         server.server_close()
 
 
-def make_server(host: str, port: int, users_file: Path, sessions_file: Path) -> ThreadingHTTPServer:
+def make_server(
+    host: str, port: int, users_file: Path, sessions_file: Path
+) -> ThreadingHTTPServer:
     app = App(users_file, sessions_file)
     server = ThreadingHTTPServer((host, port), make_handler(app))
     server.daemon_threads = True

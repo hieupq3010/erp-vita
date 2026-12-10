@@ -1,4 +1,3 @@
-# ruff: noqa: E501
 """Export sạch: CSV (chuỗi) và xlsx tối giản (zipfile + XML, không phụ thuộc thư viện nặng).
 
 Chống CSV/Excel formula injection: ô chuỗi bắt đầu bằng = + - @ (không phải số) được thêm dấu nháy đơn.

@@ -1,4 +1,3 @@
-# ruff: noqa: E501
 """Phiếu chi: Nháp -> (dưới ngưỡng) Đã chi | (từ ngưỡng) Chờ duyệt -> Đã chi. Người lập không tự duyệt."""
 
 from __future__ import annotations

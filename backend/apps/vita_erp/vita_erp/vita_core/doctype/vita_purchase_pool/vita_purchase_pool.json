@@ -44,6 +44,68 @@
 			"read_only": 1
 		},
 		{
+			"fieldname": "title",
+			"fieldtype": "Data",
+			"label": "Title"
+		},
+		{
+			"fieldname": "supplier",
+			"fieldtype": "Data",
+			"label": "Supplier"
+		},
+		{
+			"fieldname": "item",
+			"fieldtype": "Data",
+			"label": "Item"
+		},
+		{
+			"fieldname": "status",
+			"fieldtype": "Select",
+			"label": "Status",
+			"options": "OPEN_INTERNAL\nOPEN_COPURCHASE\nMOQ_MET\nDEADLINE_ALERT\nEXCEPTION_APPROVAL\nLOCKED\nPO_ISSUED"
+		},
+		{
+			"fieldname": "shipping_mode",
+			"fieldtype": "Select",
+			"label": "Shipping Mode",
+			"options": "\nSEA\nAIR\nLOCAL"
+		},
+		{
+			"fieldname": "deadline_to_order",
+			"fieldtype": "Datetime",
+			"label": "Deadline To Order"
+		},
+		{
+			"fieldname": "loa_holder_ref",
+			"fieldtype": "Data",
+			"label": "LOA Holder Ref"
+		},
+		{
+			"fieldname": "document_handover_policy",
+			"fieldtype": "Data",
+			"label": "Handover Policy"
+		},
+		{
+			"fieldname": "po_reference",
+			"fieldtype": "Data",
+			"label": "PO Reference"
+		},
+		{
+			"fieldname": "monthly_demand_qty",
+			"fieldtype": "Float",
+			"label": "Monthly Demand Qty"
+		},
+		{
+			"fieldname": "shelf_life_months",
+			"fieldtype": "Float",
+			"label": "Shelf Life At Arrival (months)"
+		},
+		{
+			"fieldname": "unit_fob_price",
+			"fieldtype": "Currency",
+			"label": "Unit FOB Price"
+		},
+		{
 			"fieldname": "department",
 			"fieldtype": "Link",
 			"label": "Phòng ban",

@@ -1,4 +1,3 @@
-# ruff: noqa: E501
 """Nhập dữ liệu máy chấm công: tối đa 2000 dòng, idempotent theo (người, giờ, nguồn), lỗi trả tối đa 200."""
 
 from __future__ import annotations

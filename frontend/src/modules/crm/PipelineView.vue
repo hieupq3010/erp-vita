@@ -7,11 +7,12 @@ import { fold } from '../../core/format'
 import { formatVnd, parseDec, sumLines } from '../../core/money'
 import { session } from '../../core/session'
 import BaseFilterBar from '../../design-system/BaseFilterBar.vue'
-import BaseKanbanPipeline, { type KanbanColumn } from '../../design-system/BaseKanbanPipeline.vue'
+import BaseKanbanBoard, { type KanbanColumn, type KanbanMove } from '../../design-system/BaseKanbanBoard.vue'
 import BasePageHeader from '../../design-system/BasePageHeader.vue'
 import BaseSlideOverDrawer from '../../design-system/BaseSlideOverDrawer.vue'
 import { usePageAction } from '../../design-system/shellState'
 import { toastError, toastOk } from '../../design-system/toast'
+import { usePromiseGate } from '../../design-system/usePromiseGate'
 import { dealBoard, moveDeal } from './api'
 import { PIPELINES, canDropDeal, columnTotal, needsLostReason, slaLabel, slaTone } from './logic'
 import type { DealBoard, DealCard } from './types'
@@ -29,16 +30,20 @@ const error = ref<string | null>(null)
 const canWrite = computed(() => session.data !== null && can(session.data, 'mod_crm', 'write'))
 const canCreate = computed(() => session.data !== null && can(session.data, 'mod_crm', 'create'))
 
-const columns = computed<KanbanColumn<DealCard>[]>(() => {
+const visibleDeals = (c: DealBoard['columns'][number]): DealCard[] => {
   const needle = fold(search.value.trim())
-  return (board.value?.columns ?? []).map((c) => {
-    const items = needle === '' ? c.deals : c.deals.filter((d) => fold(`${d.title} ${d.customer}`).includes(needle))
-    return { id: c.stage, title: c.stage, meta: `${c.probability}% · ${items.length} deal · ${formatVnd(columnTotal({ ...c, deals: items }))}`, items }
-  })
-})
+  return needle === '' ? c.deals : c.deals.filter((d) => fold(`${d.title} ${d.customer}`).includes(needle))
+}
+const columns = computed<KanbanColumn[]>(() =>
+  (board.value?.columns ?? []).map((c) => {
+    const items = visibleDeals(c)
+    return { key: c.stage, label: c.stage, hint: `${c.probability}% · ${formatVnd(columnTotal({ ...c, deals: items }))}` }
+  }),
+)
+const cards = computed<DealCard[]>(() => (board.value?.columns ?? []).flatMap((c) => visibleDeals(c)))
 
-async function load(): Promise<void> {
-  loading.value = true
+async function load(silent = false): Promise<void> {
+  if (!silent) loading.value = true
   error.value = null
   try {
     board.value = await dealBoard(pipeline.value)
@@ -50,37 +55,29 @@ async function load(): Promise<void> {
 }
 watch(pipeline, () => void load())
 
-// ---- chuyển bước: kéo thả hoặc chọn; Thua bắt buộc lý do (bảng trượt, không dùng window.prompt)
-const lost = ref<{ card: DealCard; to: string } | null>(null)
+// ---- chuyển bước: kéo thả (optimistic ở BaseKanbanBoard) hoặc chọn; Thua bắt buộc lý do (bảng trượt, không dùng window.prompt)
+const lostGate = usePromiseGate<string>()
+const lostCard = ref<DealCard | null>(null)
 const lostReason = ref('')
 const busy = ref(false)
 
-async function doMove(card: DealCard, to: string, reason = ''): Promise<void> {
-  busy.value = true
-  try {
-    await moveDeal(card.name, to, reason)
-    toastOk(`Đã chuyển "${card.title}" sang ${to}`)
-  } catch (e) {
-    toastError(describeError(e, 'Không chuyển được bước.'))
-  } finally {
-    busy.value = false
-    await load() // luôn tải lại: lỗi thì thẻ về chỗ cũ (hoàn tác)
-  }
-}
-function requestMove(card: DealCard, to: string): void {
-  if (!canWrite.value || !canDropDeal(card, to)) return
-  if (needsLostReason(to)) {
-    lost.value = { card, to }
+/** Server từ chối (guard chuyển bước/RBAC) thì ném lỗi: thẻ hoàn tác về cột cũ và toast nêu lý do. */
+async function onMove(m: KanbanMove<DealCard>): Promise<boolean> {
+  let reason = ''
+  if (needsLostReason(m.to)) {
+    lostCard.value = m.card
     lostReason.value = ''
-    return
+    const r = await lostGate.ask()
+    if (r === null) return false
+    reason = r
   }
-  void doMove(card, to)
+  await moveDeal(m.card.name, m.to, reason)
+  toastOk(`Đã chuyển "${m.card.title}" sang ${m.to}`)
+  await load(true)
+  return true
 }
-async function confirmLost(): Promise<void> {
-  const l = lost.value
-  if (l === null || lostReason.value.trim() === '') return
-  lost.value = null
-  await doMove(l.card, l.to, lostReason.value.trim())
+function confirmLost(): void {
+  if (lostReason.value.trim() !== '') lostGate.answer(lostReason.value.trim())
 }
 
 // ---- thêm deal
@@ -140,37 +137,32 @@ onMounted(() => {
     </BaseFilterBar>
     <p v-if="error" class="bnote error" role="alert">{{ error }}</p>
     <p v-else-if="loading && board === null" class="hint" role="status">Đang tải…</p>
-    <BaseKanbanPipeline
+    <BaseKanbanBoard
       v-else
       :columns="columns"
-      :item-key="(d: DealCard) => d.name"
+      :cards="cards"
+      :card-key="(d: DealCard) => d.name"
+      :column-of="(d: DealCard) => d.stage"
       :can-drag="(d: DealCard) => canWrite && d.status === 'Open'"
-      :can-drop="(d: DealCard, _f: string, to: string) => canDropDeal(d, to)"
-      @move="(d: DealCard, _f: string, to: string) => requestMove(d, to)"
+      :can-drop="canDropDeal"
+      :on-move="onMove"
+      label="Deal theo bước bán hàng"
+      empty-text="Chưa có deal"
       @open="(d: DealCard) => router.push(`/vita/crm/deals/${encodeURIComponent(d.name)}`)"
     >
-      <template #card="{ item }">
-        <strong>{{ item.title }}</strong>
-        <span class="hint">{{ item.customer }} · {{ formatVnd(item.amount) }}</span>
-        <span v-if="slaLabel(item)" class="hint" :style="slaTone(item) === 'late' ? 'color: var(--color-semantic-danger-text)' : ''">{{ slaLabel(item) }}</span>
+      <template #card="{ card }">
+        <strong>{{ card.title }}</strong>
+        <span class="hint">{{ card.customer }} · {{ formatVnd(card.amount) }}</span>
+        <span v-if="slaLabel(card)" class="hint" :style="slaTone(card) === 'late' ? 'color: var(--color-semantic-danger-text)' : ''">{{ slaLabel(card) }}</span>
       </template>
-      <template #card-extra="{ item }">
-        <label v-if="canWrite && item.reachable.length" class="bfield" style="padding: 0 var(--space-8) var(--space-8)">
-          <span class="visually-hidden">Chuyển {{ item.title }} tới bước</span>
-          <select :disabled="busy" @change="(e) => { const s = e.target as HTMLSelectElement; requestMove(item, s.value); s.value = '' }">
-            <option value="">Chuyển tới…</option>
-            <option v-for="s in item.reachable" :key="s" :value="s">{{ s }}</option>
-          </select>
-        </label>
-      </template>
-    </BaseKanbanPipeline>
+    </BaseKanbanBoard>
 
-    <BaseSlideOverDrawer :open="lost !== null" title="Chuyển sang Thua" @close="lost = null">
-      <p>Deal <strong>{{ lost?.card.title }}</strong> sẽ chuyển sang Thua. Lý do là bắt buộc.</p>
+    <BaseSlideOverDrawer :open="lostGate.isOpen.value" title="Chuyển sang Thua" @close="lostGate.answer(null)">
+      <p>Deal <strong>{{ lostCard?.title }}</strong> sẽ chuyển sang Thua. Lý do là bắt buộc.</p>
       <div class="bfield full"><label for="lost-reason">Lý do thua</label><textarea id="lost-reason" v-model="lostReason" rows="3" /></div>
       <template #footer>
-        <button type="button" class="bbtn" @click="lost = null">Hủy</button>
-        <button type="button" class="bbtn danger" :disabled="lostReason.trim() === '' || busy" @click="confirmLost">Xác nhận thua</button>
+        <button type="button" class="bbtn" @click="lostGate.answer(null)">Hủy</button>
+        <button type="button" class="bbtn danger" :disabled="lostReason.trim() === ''" @click="confirmLost">Xác nhận thua</button>
       </template>
     </BaseSlideOverDrawer>
 

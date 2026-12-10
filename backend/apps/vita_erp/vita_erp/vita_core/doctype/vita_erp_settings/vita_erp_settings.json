@@ -51,6 +51,13 @@
 			"fieldname": "vita_push_vapid_subject",
 			"fieldtype": "Data",
 			"label": "Web Push VAPID Subject (mailto:/https:)"
+		},
+		{
+			"fieldname": "vita_integration_mode",
+			"fieldtype": "Select",
+			"label": "Integration Mode (Zalo/Meta/PayOS/Vietinvoice)",
+			"options": "SANDBOX\nPRODUCTION",
+			"default": "SANDBOX"
 		}
 	],
 	"permissions": [

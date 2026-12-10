@@ -1,4 +1,3 @@
-# ruff: noqa: E501
 """Đơn nghỉ phép: danh sách theo tab, chi tiết, nháp (tạo/sửa/xóa), tùy chọn. Quyết định ở `domain/request_view`."""
 
 from __future__ import annotations

@@ -44,7 +44,10 @@ test('Tổng quan: hàng đợi duyệt của tôi lấy từ my_queue và dẫn
   await asUser(page, 'manager@vita', '/vita/')
   await expect(page.getByTestId('home-queue-row')).toHaveCount(1)
   await expect(kpi(page, 'approvals')).toContainText('1')
-  await page.getByTestId('home-queue-row').locator('a').click()
+  // bấm dòng mở bảng trượt xử lý; từ đó mở được phiếu đầy đủ
+  await page.getByTestId('home-queue-row').locator('button').click()
+  await expect(page.getByTestId('home-drawer')).toBeVisible()
+  await page.getByTestId('home-drawer-open').click()
   await expect(page).toHaveURL(/\/vita\/approvals\/AR-0001/)
 
   // người tạo không có phiếu nào chờ mình
@@ -80,4 +83,64 @@ test('Tổng quan: 1440 xếp lưới nhiều cột, 390 một cột và không 
   const d = await kpi(page, 'purchase').boundingBox()
   expect(c && d && d.y > c.y).toBe(true)
   expect(await overflow(page)).toBeLessThanOrEqual(0)
+})
+
+test('Tổng quan: bảng trượt duyệt phiếu cần bấm hai lần, từ chối cần lý do', async ({ page }) => {
+  await seed(page, { path: '/vita/' })
+  await pendingPurchase(page)
+  await asUser(page, 'manager@vita', '/vita/')
+  await page.getByTestId('home-queue-row').locator('button').click()
+  const reject = page.getByTestId('home-drawer-reject')
+  await expect(reject).toBeDisabled()
+  const approve = page.getByTestId('approve-AR-0001')
+  await approve.click()
+  await expect(approve).toContainText('Bấm lần nữa')
+  await approve.click()
+  await expect(page.getByTestId('home-queue-empty')).toBeVisible()
+})
+
+test('Tổng quan: mọi mục rail, ô ứng dụng và hồ sơ nhanh đều có icon SVG (không chữ cái thay icon)', async ({ page }) => {
+  await seed(page, { path: '/vita/' })
+  await expect(page.locator('[data-app]').first()).toBeVisible()
+  const bad = await page.evaluate(() => {
+    const miss = (sel: string): string[] =>
+      [...document.querySelectorAll<HTMLElement>(sel)].filter((el) => el.querySelector('svg') === null).map((el) => el.getAttribute('data-nav') ?? el.getAttribute('data-app') ?? el.textContent?.trim().slice(0, 30) ?? sel)
+    return { nav: miss('.nav-item'), tiles: miss('.hm-tile'), total: document.querySelectorAll('.nav-item').length + document.querySelectorAll('.hm-tile').length }
+  })
+  expect(bad.total).toBeGreaterThan(8)
+  expect(bad.nav).toEqual([])
+  expect(bad.tiles).toEqual([])
+  await expect(page.getByTestId('home-profile')).toBeVisible()
+})
+
+test('Tổng quan: rail chỉ icon 64px, tooltip hiện tên khi rê chuột; 1280 sidebar phải còn trong khung, 768 xuống dưới', async ({ page }) => {
+  await seed(page, { path: '/vita/' })
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/vita/')
+  const rail = await page.getByTestId('rail').boundingBox()
+  expect(rail?.width).toBe(64)
+  await page.locator('[data-nav="sales"]').hover()
+  await expect(page.locator('.brail-tip')).toHaveText('Bán hàng')
+  const aside1280 = await (async () => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    return page.getByTestId('home-aside').boundingBox()
+  })()
+  expect(aside1280 && aside1280.x + aside1280.width <= 1280).toBe(true)
+  await page.setViewportSize({ width: 768, height: 1024 })
+  const apps768 = await page.getByTestId('home-apps').boundingBox()
+  const aside768 = await page.getByTestId('home-aside').boundingBox()
+  expect(apps768 && aside768 && aside768.y > apps768.y + apps768.height - 1).toBe(true)
+  expect(await overflow(page)).toBeLessThanOrEqual(0)
+})
+
+test('Nút lưới 9 chấm mở popover ứng dụng đang bật', async ({ page }) => {
+  await seed(page, { path: '/vita/' })
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.getByTestId('app-switcher-btn').click()
+  const pop = page.getByRole('dialog', { name: 'Chuyển ứng dụng' })
+  await expect(pop).toBeVisible()
+  await expect(pop.getByRole('link', { name: /Bán hàng/ })).toBeVisible()
+  expect(await pop.locator('a.nav-item:not(:has(svg))').count()).toBe(0)
+  await page.keyboard.press('Escape')
+  await expect(pop).toHaveCount(0)
 })

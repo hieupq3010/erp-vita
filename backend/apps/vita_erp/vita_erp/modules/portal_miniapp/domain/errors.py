@@ -18,3 +18,8 @@ class ScopeDeniedError(VitaError):
 class RateLimitedError(VitaError):
     code = "ERR_PORTAL_RATE_LIMITED"
     http_status = 429
+
+
+class ZaloAuthUnavailableError(VitaError):
+    code = "ERR_PORTAL_ZALO_UNAVAILABLE"
+    http_status = 503

@@ -1,4 +1,3 @@
-# ruff: noqa: E501
 """Deal: 7 luồng bán hàng, bước (xác suất, ngày tối đa), guard chuyển bước, dòng sản phẩm, phễu."""
 
 from __future__ import annotations

@@ -55,6 +55,7 @@ def svc(path: str) -> Any:
 
 # ---------------- HIGH 1: CRM ----------------
 def _tenders(fake: Any) -> None:
+    fake.put("Customer", "C1", customer_name="C1", owner="me@x")  # khách của chính người gọi
     fake.put("Vita Tender", "T1", customer="C1", tender_name="a", status="Open", won_qty=1,
              called_qty=0, owner="o@x", department="D1", branch="B1")  # fmt: skip
     fake.put("Vita Tender", "T2", customer="C1", tender_name="b", status="Open", won_qty=1,
@@ -161,7 +162,7 @@ def test_apply_remote_sync_requires_system_manager_or_token(core: Any, fake_frap
     grant(core, "mod_inventory_ops", "write", S.COMPANY_ALL)  # quyền write thường KHÔNG đủ
     with pytest.raises(PermissionDeniedError):
         wms.apply_remote_sync("NEW", "Đang đóng gói")
-    fake_frappe.conf["vita_remote_sync_token"] = "tok"  # noqa: S105
+    fake_frappe.conf["vita_remote_sync_token"] = "tok"
     fake_frappe.headers[wms.REMOTE_SYNC_TOKEN_HEADER] = "bad"
     with pytest.raises(PermissionDeniedError):
         wms._require_remote_sync_caller()

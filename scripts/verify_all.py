@@ -21,7 +21,9 @@ FRONTEND = ROOT / "frontend"
 PY = sys.executable
 VENV_SCRIPTS = Path(PY).parent
 if not any((VENV_SCRIPTS / n).exists() for n in ("ruff", "ruff.exe")):
-    VENV_SCRIPTS = VENV_SCRIPTS / "Scripts"  # Python hệ thống trên Windows: công cụ nằm ở Scripts/
+    VENV_SCRIPTS = (
+        VENV_SCRIPTS / "Scripts"
+    )  # Python hệ thống trên Windows: công cụ nằm ở Scripts/
 NPX = shutil.which("npx") or "npx"
 NPM = shutil.which("npm") or "npm"
 
@@ -117,11 +119,22 @@ def run_counted_tests(cmd: list[str], cwd: Path) -> Step:
 
     t = time.time()
     p = subprocess.run(  # noqa: S603
-        cmd, cwd=cwd, capture_output=True, text=True, env=os.environ.copy(), errors="replace", check=False
+        cmd,
+        cwd=cwd,
+        capture_output=True,
+        text=True,
+        env=os.environ.copy(),
+        errors="replace",
+        check=False,
     )
     out = p.stdout + p.stderr
     m = re.search(r"Ran (\d+) tests?", out)
-    code, detail = p.returncode, " | ".join(ln.strip() for ln in out.strip().splitlines()[-3:] if ln.strip())[:300]
+    code, detail = (
+        p.returncode,
+        " | ".join(ln.strip() for ln in out.strip().splitlines()[-3:] if ln.strip())[
+            :300
+        ],
+    )
     if code == 0 and (m is None or int(m.group(1)) == 0):
         code, detail = 1, "zero tests ran (không thấy 'Ran N tests' với N > 0)"
     return Step(" ".join(Path(c).name if i == 0 else c for i, c in enumerate(cmd)), code,
@@ -137,14 +150,22 @@ def gate_integration() -> Gate:
     site = os.environ.get("VITA_TEST_SITE")
     docker = shutil.which("docker")
     compose = ROOT / "deploy" / "test" / "docker-compose.frappe-test.yml"
-    ci_job = os.environ.get("VITA_GATE5_CI_JOB", "")  # kết quả job frappe-integration (needs.<job>.result) trong CI
+    ci_job = os.environ.get(
+        "VITA_GATE5_CI_JOB", ""
+    )  # kết quả job frappe-integration (needs.<job>.result) trong CI
     if ci_job:
         g.note = f"chạy ở CI job frappe-integration, kết quả: {ci_job}"
         if ci_job != "success":
-            g.steps.append(Step("ci job frappe-integration", 1, 0.0, f"job result = {ci_job}"))
+            g.steps.append(
+                Step("ci job frappe-integration", 1, 0.0, f"job result = {ci_job}")
+            )
     elif bench and site:
         bench_dir = Path(os.environ.get("VITA_BENCH_DIR", "."))
-        g.steps.append(run_counted_tests([bench, "--site", site, "run-tests", "--app", "vita_erp"], bench_dir))
+        g.steps.append(
+            run_counted_tests(
+                [bench, "--site", site, "run-tests", "--app", "vita_erp"], bench_dir
+            )
+        )
         g.note = f"bench site {site}"
     elif docker and compose.exists():
         # run-tests.sh trong container đã tự fail khi 0 test chạy; exit code của `tests` được truyền ra
@@ -165,7 +186,17 @@ def gate_build_e2e() -> Gate:
     g.steps.append(run([NPM, "run", "build"], FRONTEND))
     g.steps.append(run([NPX, "playwright", "test", "--reporter=dot"], FRONTEND))
     g.steps.append(
-        run([NPX, "playwright", "test", "-c", "playwright.parity.config.ts", "--reporter=dot"], FRONTEND)
+        run(
+            [
+                NPX,
+                "playwright",
+                "test",
+                "-c",
+                "playwright.parity.config.ts",
+                "--reporter=dot",
+            ],
+            FRONTEND,
+        )
     )
     return g
 
@@ -187,7 +218,9 @@ def main() -> int:
     a = ap.parse_args()
     import os
 
-    strict = a.strict if a.strict is not None else os.environ.get("CI", "").lower() == "true"
+    strict = (
+        a.strict if a.strict is not None else os.environ.get("CI", "").lower() == "true"
+    )
     sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[attr-defined]
     gates: list[Gate] = []
     for fn in (gate_static, gate_formal, gate_unit_property, lambda: gate_mutation(a.skip_mutation),
@@ -207,7 +240,11 @@ def main() -> int:
     complete = len(gates) == 6
     # strict: cổng 5 bị bỏ qua nghĩa là chưa chứng minh được gì ở Frappe thật => không được xanh
     strict_fail = strict and "5_integration_frappe" in skipped
-    verdict = "FAIL" if failed or strict_fail else ("PARTIAL" if skipped or not complete else "PASS")
+    verdict = (
+        "FAIL"
+        if failed or strict_fail
+        else ("PARTIAL" if skipped or not complete else "PASS")
+    )
     mut = ROOT / "reports" / "mutation.json"
     summary = {
         "verdict": verdict,

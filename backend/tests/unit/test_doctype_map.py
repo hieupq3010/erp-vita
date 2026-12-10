@@ -74,8 +74,12 @@ SYSTEM_MANAGER_ONLY = {
     "Vita HRM Settings",
     # Dữ liệu lương/sổ quỹ/hóa đơn: chỉ đi qua service, không mở REST trực tiếp cho Employee.
     "Vita Comp Rule", "Vita Comp Run", "Vita Timesheet Month", "Vita Policy Ack",
-    "Vita Cashbook", "Vita Cash Entry", "Vita Warehouse Cash Shift", "Vita Cash Handover",
+    "Vita Cashbook", "Vita Cash Entry", "Vita Cash Import Batch", "Vita Warehouse Cash Shift", "Vita Cash Handover",
     "Vita E-Invoice", "Vita E-Invoice Log",
+    # Tích hợp ngoài: token (Password) và lệnh PayOS chỉ đi qua service.
+    "Vita Integration Token", "Vita PayOS Link",
+    # Bán lẻ/CTV: hồ sơ (PII, tài khoản ngân hàng), sổ hoa hồng, lô chi, OTP đăng ký.
+    "Vita Partner", "Vita Commission Entry", "Vita Payout Batch", "Vita Partner Otp",
 }  # fmt: skip
 EMPLOYEE_ONLY_READ = {"read", "print", "export", "report"}
 WRITE_PTYPES = ("write", "create", "delete", "submit", "cancel", "amend", "import", "share")

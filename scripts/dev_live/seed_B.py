@@ -50,7 +50,9 @@ def seed_kho_master() -> None:
         if frappe.db.exists("Item", code):
             frappe.db.set_value("Item", code, "brand", brand)
             frappe.db.set_value("Item", code, "safety_stock", SAFETY.get(code, 0))
-            if not frappe.db.exists("UOM Conversion Detail", {"parent": code, "uom": "Thùng"}):
+            if not frappe.db.exists(
+                "UOM Conversion Detail", {"parent": code, "uom": "Thùng"}
+            ):
                 doc = frappe.get_doc("Item", code)
                 doc.append("uoms", {"uom": "Thùng", "conversion_factor": 12})
                 doc.save(ignore_permissions=True)
@@ -261,7 +263,9 @@ def seed_kho_jobs() -> None:
 
 def seed_kho_trip_wave() -> None:
     if frappe.db.count("Vita Inventory Op", {"op_type": "TRIP"}) == 0:
-        t = api(KEEPER, WMS + "create_trip", driver="Nguyễn Văn Hùng", plate="51C-123.45")
+        t = api(
+            KEEPER, WMS + "create_trip", driver="Nguyễn Văn Hùng", plate="51C-123.45"
+        )
         jobs = [
             r.name
             for r in frappe.get_all(
@@ -362,7 +366,12 @@ def seed_kho_inbound_cash() -> None:
 
 
 def run_kho() -> None:
-    for fn in (seed_kho_master, seed_kho_jobs, seed_kho_trip_wave, seed_kho_inbound_cash):
+    for fn in (
+        seed_kho_master,
+        seed_kho_jobs,
+        seed_kho_trip_wave,
+        seed_kho_inbound_cash,
+    ):
         frappe.set_user("Administrator")
         try:
             fn()
@@ -517,7 +526,16 @@ def seed_tender_pools() -> None:
                 230,
                 2.1,
             ),
-            ("BV Quận 2", "EXTERNAL_PARTNER", "PROPOSED", "NVM-KL-22G", 2500, 60_000_000, 190, 1.7),
+            (
+                "BV Quận 2",
+                "EXTERNAL_PARTNER",
+                "PROPOSED",
+                "NVM-KL-22G",
+                2500,
+                60_000_000,
+                190,
+                1.7,
+            ),
         ],
     }
     for p in pools:
@@ -602,7 +620,12 @@ def seed_tender_packages() -> None:
 
 
 def run_tender() -> None:
-    for fn in (seed_tender_contracts, seed_tender_minmax, seed_tender_pools, seed_tender_packages):
+    for fn in (
+        seed_tender_contracts,
+        seed_tender_minmax,
+        seed_tender_pools,
+        seed_tender_packages,
+    ):
         frappe.set_user("Administrator")
         try:
             fn()
@@ -634,7 +657,13 @@ def _comment_thread(n: str, who: str, assignee: str) -> None:
             text="Ok, nhớ kèm điều kiện thanh toán 30 ngày.",
         )
     api(assignee, PJ + "move_task", name=n, target="dang_lam")
-    api(assignee, PJ + "need_support", name=n, needed=1, note="Cần kế toán xác nhận giá vốn")
+    api(
+        assignee,
+        PJ + "need_support",
+        name=n,
+        needed=1,
+        note="Cần kế toán xác nhận giá vốn",
+    )
 
 
 def seed_viec_tasks() -> None:
@@ -675,7 +704,13 @@ def seed_viec_tasks() -> None:
     )
     for who, title, assignee, co, watch, days, cl in specs:
         files = (
-            [{"file_name": "ke-hoach.pdf", "content_type": "application/pdf", "content_b64": _PDF}]
+            [
+                {
+                    "file_name": "ke-hoach.pdf",
+                    "content_type": "application/pdf",
+                    "content_b64": _PDF,
+                }
+            ]
             if days == 2
             else []
         )
@@ -699,7 +734,12 @@ def seed_viec_tasks() -> None:
             _comment_thread(n, who, assignee)
         elif title.startswith("Đối chiếu"):
             api(assignee, PJ + "move_task", name=n, target="dang_lam")
-            api(assignee, PJ + "set_late_reason", name=n, reason="Chờ khách gửi sao kê đối chiếu")
+            api(
+                assignee,
+                PJ + "set_late_reason",
+                name=n,
+                reason="Chờ khách gửi sao kê đối chiếu",
+            )
             api(
                 assignee,
                 PJ + "request_extension",
@@ -710,7 +750,10 @@ def seed_viec_tasks() -> None:
         elif title.startswith("Chuẩn bị mẫu"):
             api(assignee, PJ + "move_task", name=n, target="dang_lam")
             api(
-                assignee, PJ + "record_result", name=n, result="Đã chọn lô GT-2601, đóng gói 20 mẫu"
+                assignee,
+                PJ + "record_result",
+                name=n,
+                result="Đã chọn lô GT-2601, đóng gói 20 mẫu",
             )
             api(assignee, PJ + "move_task", name=n, target="xong")
         elif title.startswith("Họp nhà cung cấp"):
@@ -730,7 +773,14 @@ def seed_viec_recurring() -> None:
     if frappe.db.count("Vita Recurring Task") > 0:
         return
     for who, title, freq, wd, md, cl in (
-        (SMGR, "Báo cáo doanh số tuần", "WEEKLY", "0", 0, ["Chốt số liệu", "Gửi ban giám đốc"]),
+        (
+            SMGR,
+            "Báo cáo doanh số tuần",
+            "WEEKLY",
+            "0",
+            0,
+            ["Chốt số liệu", "Gửi ban giám đốc"],
+        ),
         (SALES, "Kiểm tồn cuối ngày", "DAILY", "", 0, ["Đếm lô cận date", "Ghi sổ"]),
         (HR, "Chốt sổ quỹ đầu tháng", "MONTHLY", "", 1, ["Đối chiếu ngân hàng"]),
     ):

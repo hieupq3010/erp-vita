@@ -1,4 +1,3 @@
-# ruff: noqa: E501
 """Dịch vụ CRM (ORM Frappe): Lead, Deal, Khách 360, chuyển đổi idempotent.
 
 Mọi quyết định nghiệp vụ nằm ở `domain/` (hàm thuần); file này chỉ đọc/ghi và kiểm quyền server.
@@ -30,6 +29,7 @@ from ..domain import deal as dl
 from ..domain import lead as ld
 from ..domain.c360 import ProfileFields, aggregate_360
 from ..domain.party import Party, canonical_phone
+from . import customer_scope as cs
 
 MODULE = "mod_crm"
 LEAD = "Vita Lead"
@@ -232,8 +232,7 @@ def funnel(scope_all: bool = False) -> dict[str, Any]:
 # ---------------------------------------------------------------- Khách 360
 def customer_360(customer: str) -> dict[str, Any]:
     check(MODULE, "read")
-    if not frappe.db.exists("Customer", customer):
-        raise NotFoundError(f"customer {customer} not found")
+    cs.require_customer_visible(customer)  # 404 nếu không có, 403 nếu ngoài Data Scope
     req = requested_modules()
     c = frappe.get_doc("Customer", customer)
     orders = ports.orders_port(req)

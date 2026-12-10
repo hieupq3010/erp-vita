@@ -20,6 +20,8 @@ DEFAULTS: dict[str, Any] = {
     "vita_approval_sla_hours": 48,
     "vita_allow_ceo_post_approval": False,
     "vita_crm_deal_grace_days": 30,
+    # Tích hợp ngoài (Zalo/Meta/PayOS/Vietinvoice): SANDBOX (an toàn) | PRODUCTION. Khoá secret chỉ ở env/frappe.conf.
+    "vita_integration_mode": "SANDBOX",
     # Web Push: rỗng = tắt. Khoá riêng chỉ đặt trong frappe.conf (site_config), không vào DB.
     "vita_push_vapid_public_key": "",
     "vita_push_vapid_private_key": "",

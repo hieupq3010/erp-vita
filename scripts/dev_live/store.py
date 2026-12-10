@@ -22,7 +22,9 @@ from .util import _dict, cint, flt, get_datetime, getdate, now, sql_datetime
 def _conv_date(raw: bytes) -> Any:
     text = raw.decode("utf-8", "replace")
     try:
-        if len(text) > 10:  # vài cột khai Date nhưng code ghi cả giờ: giữ nguyên thành datetime
+        if (
+            len(text) > 10
+        ):  # vài cột khai Date nhưng code ghi cả giờ: giữ nguyên thành datetime
             return dt.datetime.fromisoformat(text)
         return dt.date.fromisoformat(text)
     except ValueError:
@@ -94,6 +96,7 @@ def translate(query: str, values: Any) -> tuple[str, list[Any]]:
         return q, []
     params: list[Any] = []
     if isinstance(values, dict):
+
         def repl_named(m: re.Match[str]) -> str:
             marks, items = _expand(values[m.group(1)])
             params.extend(items)
@@ -122,7 +125,9 @@ def coerce(fieldtype: str | None, value: Any) -> Any:
     if fieldtype == "Date":
         if value == "":
             return None
-        if isinstance(value, dt.datetime) or (isinstance(value, str) and len(value.strip()) > 10):
+        if isinstance(value, dt.datetime) or (
+            isinstance(value, str) and len(value.strip()) > 10
+        ):
             return sql_datetime(get_datetime(value))
         return getdate(value).isoformat()
     if fieldtype == "Datetime":
@@ -233,7 +238,8 @@ class Database:
             have = self.table_columns(doctype)
             if not have:
                 cols = ", ".join(
-                    f"`{c}` {t}" + (" PRIMARY KEY" if c == "name" else "") for c, t in want.items()
+                    f"`{c}` {t}" + (" PRIMARY KEY" if c == "name" else "")
+                    for c, t in want.items()
                 )
                 self.conn.execute(f"create table if not exists `tab{doctype}` ({cols})")
                 self.conn.execute(
@@ -243,7 +249,9 @@ class Database:
             known = self._known[doctype] = have
         for col in want:
             if col not in known:
-                self.conn.execute(f"alter table `tab{doctype}` add column `{col}` {want[col]}")
+                self.conn.execute(
+                    f"alter table `tab{doctype}` add column `{col}` {want[col]}"
+                )
                 known.add(col)
 
     def ensure_column(self, doctype: str, col: str, fieldtype: str = "Data") -> None:
@@ -256,7 +264,9 @@ class Database:
         if not meta.standard:
             raise OperationalError(f"Unknown column '{col}' in DocType {doctype}")
         meta.add_field({"fieldname": col, "fieldtype": fieldtype})
-        self.conn.execute(f"alter table `tab{doctype}` add column `{col}` {sql_type(fieldtype)}")
+        self.conn.execute(
+            f"alter table `tab{doctype}` add column `{col}` {sql_type(fieldtype)}"
+        )
         known.add(col)
 
     # ---- sql thô ----
@@ -311,7 +321,9 @@ class Database:
         return "'" + str(s).replace("'", "''") + "'"
 
     # ---- bộ lọc -> WHERE ----
-    def _cond(self, doctype: str, field: str, op: str, value: Any, out: list[Any]) -> str:
+    def _cond(
+        self, doctype: str, field: str, op: str, value: Any, out: list[Any]
+    ) -> str:
         col = _quote(f"tab{doctype}.{field}") if False else f"`tab{doctype}`.`{field}`"
         o = op.strip().lower()
         if o in ("=", "==") and value is None:
@@ -325,9 +337,11 @@ class Database:
             out.append(value)
             return f"{col} {o} ?"
         if o in ("in", "not in"):
-            items = list(value) if isinstance(value, (list, tuple, set, frozenset)) else [
-                v.strip() for v in str(value).split(",")
-            ]
+            items = (
+                list(value)
+                if isinstance(value, (list, tuple, set, frozenset))
+                else [v.strip() for v in str(value).split(",")]
+            )
             if not items:
                 return "1=0" if o == "in" else "1=1"
             out.extend(items)
@@ -354,8 +368,25 @@ class Database:
         if isinstance(filters, dict):
             out: list[tuple[str, str, Any]] = []
             for k, v in filters.items():
-                if isinstance(v, (list, tuple)) and len(v) == 2 and isinstance(v[0], str) and v[0].lower() in (
-                    "=", "!=", ">", "<", ">=", "<=", "in", "not in", "like", "not like", "between", "is",
+                if (
+                    isinstance(v, (list, tuple))
+                    and len(v) == 2
+                    and isinstance(v[0], str)
+                    and v[0].lower()
+                    in (
+                        "=",
+                        "!=",
+                        ">",
+                        "<",
+                        ">=",
+                        "<=",
+                        "in",
+                        "not in",
+                        "like",
+                        "not like",
+                        "between",
+                        "is",
+                    )
                 ):
                     out.append((k, v[0], v[1]))
                 else:
@@ -434,7 +465,9 @@ class Database:
                 continue
             plain = re.fullmatch(r"`?(\w+)`?", f)
             if plain:
-                self.ensure_column(doctype, plain.group(1), meta.coltype(plain.group(1)) or "Data")
+                self.ensure_column(
+                    doctype, plain.group(1), meta.coltype(plain.group(1)) or "Data"
+                )
                 sel.append(f"`tab{doctype}`.`{plain.group(1)}`")
             else:
                 sel.append(f)
@@ -442,8 +475,14 @@ class Database:
         sql = f"select {'distinct ' if distinct else ''}{', '.join(sel)} from `tab{doctype}`{where}"
         if group_by:
             sql += f" group by {group_by}"
-        sql += f" order by {order_by}" if order_by else (
-            "" if group_by else f" order by `tab{doctype}`.`modified` desc, `tab{doctype}`.rowid desc"
+        sql += (
+            f" order by {order_by}"
+            if order_by
+            else (
+                ""
+                if group_by
+                else f" order by `tab{doctype}`.`modified` desc, `tab{doctype}`.rowid desc"
+            )
         )
         if limit_page_length:
             sql += f" limit {int(limit_page_length)} offset {int(limit_start or 0)}"
@@ -488,14 +527,27 @@ class Database:
         if meta.issingle:
             single = self.read_single(doctype)
             if isinstance(fieldname, (list, tuple)):
-                return _dict({f: single.get(f) for f in fieldname}) if as_dict else tuple(single.get(f) for f in fieldname)
+                return (
+                    _dict({f: single.get(f) for f in fieldname})
+                    if as_dict
+                    else tuple(single.get(f) for f in fieldname)
+                )
             return single.get(fieldname)
         multi = isinstance(fieldname, (list, tuple))
         fields = list(fieldname) if multi else [fieldname]
-        if isinstance(filters, (list, tuple)) and filters and not isinstance(filters[0], (list, tuple)) and len(filters) not in (2, 3, 4):
+        if (
+            isinstance(filters, (list, tuple))
+            and filters
+            and not isinstance(filters[0], (list, tuple))
+            and len(filters) not in (2, 3, 4)
+        ):
             filters = None
         rows = self.get_all(
-            doctype, filters=filters, fields=fields, order_by=order_by, limit_page_length=1
+            doctype,
+            filters=filters,
+            fields=fields,
+            order_by=order_by,
+            limit_page_length=1,
         )
         if not rows:
             return None
@@ -519,7 +571,11 @@ class Database:
         self.ensure_table(doctype)
         where, params = self.build_where(doctype, filters)
         self.begin()
-        return int(self.conn.execute(f"select count(*) from `tab{doctype}`{where}", params).fetchone()[0])
+        return int(
+            self.conn.execute(
+                f"select count(*) from `tab{doctype}`{where}", params
+            ).fetchone()[0]
+        )
 
     # ---- ghi ----
     def insert_row(self, doctype: str, values: dict[str, Any]) -> None:
@@ -529,7 +585,15 @@ class Database:
         sql = f"insert into `tab{doctype}` ({', '.join(f'`{c}`' for c in cols)}) values ({', '.join('?' * len(cols))})"
         self.begin()
         try:
-            self.conn.execute(sql, [coerce(meta.coltype(c), values[c]) if c not in STANDARD_COLUMNS else _std(c, values[c]) for c in cols])
+            self.conn.execute(
+                sql,
+                [
+                    coerce(meta.coltype(c), values[c])
+                    if c not in STANDARD_COLUMNS
+                    else _std(c, values[c])
+                    for c in cols
+                ],
+            )
         except sqlite3.IntegrityError as e:
             raise DuplicateEntryError(doctype, values.get("name"), str(e)) from e
 
@@ -543,7 +607,12 @@ class Database:
         self.begin()
         self.conn.execute(
             sql,
-            [coerce(meta.coltype(c), values[c]) if c not in STANDARD_COLUMNS else _std(c, values[c]) for c in cols]
+            [
+                coerce(meta.coltype(c), values[c])
+                if c not in STANDARD_COLUMNS
+                else _std(c, values[c])
+                for c in cols
+            ]
             + [name],
         )
 
@@ -584,7 +653,9 @@ class Database:
         if isinstance(dn, str) or dn is None:
             names = [dn] if dn else []
         else:
-            names = [r["name"] for r in self.get_all(doctype, filters=dn, fields=["name"])]
+            names = [
+                r["name"] for r in self.get_all(doctype, filters=dn, fields=["name"])
+            ]
         for name in names:
             self.update_row(doctype, name, values)
 
@@ -592,7 +663,9 @@ class Database:
     def read_single(self, doctype: str) -> _dict:
         meta = get_meta(doctype)
         self.begin()
-        rows = self.conn.execute("select field, value from `tabSingles` where doctype = ?", [doctype]).fetchall()
+        rows = self.conn.execute(
+            "select field, value from `tabSingles` where doctype = ?", [doctype]
+        ).fetchall()
         stored = {r[0]: r[1] for r in rows}
         out = _dict()
         for f in meta.column_fields():
@@ -602,11 +675,19 @@ class Database:
             out.setdefault(k, v)
         return out
 
-    def get_single_value(self, doctype: str, fieldname: str, cache: bool = False) -> Any:
+    def get_single_value(
+        self, doctype: str, fieldname: str, cache: bool = False
+    ) -> Any:
         return self.read_single(doctype).get(fieldname)
 
     def set_single_value(
-        self, doctype: str, fieldname: Any, value: Any = None, *, update_modified: bool = True, **_kw: Any
+        self,
+        doctype: str,
+        fieldname: Any,
+        value: Any = None,
+        *,
+        update_modified: bool = True,
+        **_kw: Any,
     ) -> None:
         meta = get_meta(doctype)
         values = dict(fieldname) if isinstance(fieldname, dict) else {fieldname: value}

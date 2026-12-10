@@ -1,4 +1,3 @@
-# ruff: noqa: E501
 """Nạp dữ liệu GL/hóa đơn rồi giao cho domain/reports (hàm thuần). Chỉ đọc, không ghi DB."""
 
 from __future__ import annotations
@@ -34,7 +33,7 @@ def _report_to_dict(r: rp.Report) -> dict[str, Any]:
     }  # fmt: skip
 
 
-def build(name: str, company: str, start: str, end: str) -> rp.Report:
+def build(name: str, company: str, start: str, end: str, group: str = "item") -> rp.Report:
     s, e = _d(start), _d(end)
     if name in CASH_ACCOUNT_TYPE:
         accounts = frappe.get_all(
@@ -111,17 +110,146 @@ def build(name: str, company: str, start: str, end: str) -> rp.Report:
             s,
             e,
         )
+    if name == "payable":
+        return _payable(company, e)
+    if name == "sales_invoices":
+        return _sales_invoices(company, s, e)
+    if name == "sales_summary":
+        return _sales_summary(company, s, e, group)
+    if name == "stock_movement":
+        return _stock_movement(company, s, e)
     raise InvalidArgumentError("unknown report")
 
 
-def run(name: str, company: str, start: str, end: str) -> dict[str, Any]:
+def _dec(v: Any) -> D:
+    return D(str(v if v is not None else 0))
+
+
+def _payable(company: str, as_of: date) -> rp.Report:
+    pis = frappe.get_all(
+        "Purchase Invoice", filters={"company": company, "docstatus": 1, "posting_date": ["<=", as_of]},
+        fields=["name", "supplier", "supplier_name", "grand_total", "outstanding_amount"],
+    )  # fmt: skip
+    return rp.payable(
+        [
+            rp.PurchaseInvoiceLine(
+                x.supplier_name or x.supplier,
+                x.name,
+                _dec(x.grand_total),
+                _dec(x.outstanding_amount),
+            )
+            for x in pis
+        ],
+        as_of,
+    )
+
+
+def _sales_invoice_rows(company: str, s: date, e: date) -> list[Any]:
+    meta = frappe.get_meta("Sales Invoice")
+    fields = [
+        "name",
+        "posting_date",
+        "customer",
+        "customer_name",
+        "net_total",
+        "total_taxes_and_charges",
+        "grand_total",
+        "is_return",
+    ]
+    if meta.has_field("source"):
+        fields.append("source")
+    return frappe.get_all(
+        "Sales Invoice", filters={"company": company, "docstatus": 1, "posting_date": ["between", [s, e]]},
+        fields=fields, order_by="posting_date asc, name asc",
+    )  # fmt: skip
+
+
+def _einvoices(names: list[str]) -> dict[str, Any]:
+    if not names:
+        return {}
+    rows = frappe.get_all(
+        "Vita E-Invoice", filters={"source_doc": ["in", names]},
+        fields=["source_doc", "series", "number", "status", "customer_tax_code"], order_by="creation asc",
+    )  # fmt: skip
+    return {r.source_doc: r for r in rows}  # bản phát hành mới nhất thắng
+
+
+def _sales_invoices(company: str, s: date, e: date) -> rp.Report:
+    sis = _sales_invoice_rows(company, s, e)
+    ein = _einvoices([x.name for x in sis])
+    lines: list[rp.SalesInvoiceLine] = []
+    for x in sis:
+        ev = ein.get(x.name)
+        lines.append(
+            rp.SalesInvoiceLine(
+                x.posting_date, x.name,
+                f"{ev.series or ''} {ev.number or ''}".strip() if ev else "",
+                x.customer_name or x.customer, (ev.customer_tax_code or "") if ev else "",
+                _dec(x.net_total), _dec(x.total_taxes_and_charges), _dec(x.grand_total),
+                (ev.status or "") if ev else "", bool(x.is_return),
+            )
+        )  # fmt: skip
+    return rp.sales_invoices(lines, s, e)
+
+
+def _sales_summary(company: str, s: date, e: date, group: str) -> rp.Report:
+    if group not in rp.SUMMARY_GROUPS:
+        raise InvalidArgumentError("group must be item|day|channel")
+    sis = {x.name: x for x in _sales_invoice_rows(company, s, e)}
+    items = (
+        frappe.get_all(
+            "Sales Invoice Item", filters={"parent": ["in", list(sis)]},
+            fields=["parent", "item_code", "item_name", "qty", "net_amount", "amount"],
+            parent_doctype="Sales Invoice", limit_page_length=0,
+        )
+        if sis
+        else []
+    )  # fmt: skip
+    lines = [
+        rp.SalesItemLine(
+            sis[i.parent].posting_date, i.parent, (i.item_name or i.item_code or "").split(" – ")[0],
+            str(sis[i.parent].get("source") or ""), _dec(i.qty), _dec(i.net_amount), _dec(i.amount),
+        )
+        for i in items
+    ]  # fmt: skip
+    return rp.sales_summary(lines, s, e, group)
+
+
+def _stock_movement(company: str, s: date, e: date) -> rp.Report:
+    sle = frappe.get_all(
+        "Stock Ledger Entry",
+        filters={"company": company, "is_cancelled": 0, "posting_date": ["<=", e]},
+        fields=["posting_date", "item_code", "warehouse", "actual_qty", "stock_value_difference"],
+        limit_page_length=0,
+    )  # fmt: skip
+    codes = sorted({x.item_code for x in sle})
+    names = (
+        {i.name: i.item_name for i in frappe.get_all("Item", filters={"name": ["in", codes]}, fields=["name", "item_name"], limit_page_length=0)}
+        if codes
+        else {}
+    )  # fmt: skip
+    return rp.stock_movement(
+        [
+            rp.StockLedgerLine(
+                x.posting_date, (names.get(x.item_code) or x.item_code).split(" – ")[0],
+                (x.warehouse or "").rsplit(" - ", 1)[0], _dec(x.actual_qty), _dec(x.stock_value_difference),
+            )
+            for x in sle
+        ],
+        s, e,
+    )  # fmt: skip
+
+
+def run(name: str, company: str, start: str, end: str, group: str = "item") -> dict[str, Any]:
     check(M, "read")
-    return _report_to_dict(build(name, company, start, end))
+    return _report_to_dict(build(name, company, start, end, group))
 
 
-def export(name: str, company: str, start: str, end: str, fmt: str) -> dict[str, Any]:
+def export(
+    name: str, company: str, start: str, end: str, fmt: str, group: str = "item"
+) -> dict[str, Any]:
     check(M, "export")
-    r = build(name, company, start, end)
+    r = build(name, company, start, end, group)
     if fmt == "csv":
         return {"filename": f"{name}.csv", "content": ex.to_csv(r), "encoding": "utf-8"}
     if fmt == "xlsx":

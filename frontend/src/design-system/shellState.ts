@@ -1,4 +1,4 @@
-import { onBeforeUnmount, shallowRef } from 'vue'
+import { onBeforeUnmount, ref, shallowRef } from 'vue'
 
 interface PageAction {
   readonly label: string
@@ -13,4 +13,10 @@ export function usePageAction(action: PageAction | null): void {
   onBeforeUnmount(() => {
     if (pageAction.value === action) pageAction.value = null
   })
+}
+
+/** Trang (ví dụ Tổng quan) xin mở bảng Tìm nhanh (Ctrl+K) của khung ứng dụng; khung theo dõi bộ đếm này. */
+export const paletteRequest = ref(0)
+export function requestPalette(): void {
+  paletteRequest.value += 1
 }

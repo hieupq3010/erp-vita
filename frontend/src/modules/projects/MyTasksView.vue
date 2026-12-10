@@ -3,11 +3,12 @@ import { computed, ref, useId, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import ForbiddenView from '../../core/ForbiddenView.vue'
 import { formatDate } from '../../core/format'
-import { runAction, useAsync } from '../../core/useAsync'
-import BaseKanbanBoard, { type KanbanColumn } from '../../design-system/BaseKanbanBoard.vue'
+import { useAsync } from '../../core/useAsync'
+import BaseKanbanBoard, { type KanbanColumn, type KanbanMove } from '../../design-system/BaseKanbanBoard.vue'
 import BasePageHeader from '../../design-system/BasePageHeader.vue'
 import BaseStatusPill from '../../design-system/BaseStatusPill.vue'
 import { toastError, toastOk } from '../../design-system/toast'
+import { usePromiseGate } from '../../design-system/usePromiseGate'
 import DigestPanel from './DigestPanel.vue'
 import { moveTask, myTasks } from './tasksApi'
 import { COLUMNS, GROUPS, ROLE_LABEL, SORTS, STATUS_LABEL, TABS, canDragTask, groupTone, isColumn, needsReason } from './tasksLogic'
@@ -27,8 +28,8 @@ const q = ref('')
 const sort = ref<TaskSort>('due')
 const hideDone = ref(false)
 const mode = ref<Mode>('list')
-const busy = ref(false)
-const pendingReturn = ref<{ task: TaskRow; to: string } | null>(null)
+const returnGate = usePromiseGate<string>()
+const pendingReturn = ref<TaskRow | null>(null)
 const reason = ref('')
 
 const load = useAsync(() => myTasks(tab.value, q.value, sort.value, hideDone.value), 'Không tải được danh sách việc.')
@@ -48,33 +49,29 @@ function open(t: TaskRow): void {
   void router.push(`/vita/projects/task/${t.name}`)
 }
 
-async function doMove(t: TaskRow, to: string, why = ''): Promise<void> {
-  if (!isColumn(to)) return
-  busy.value = true
-  const ok = await runAction(() => moveTask(t.name, to, why), toastError)
-  busy.value = false
-  if (ok) toastOk('Đã chuyển việc')
-  await load.reload()
-}
-
-function onMove(t: TaskRow, to: string): void {
-  if (needsReason(t.column, to)) {
-    pendingReturn.value = { task: t, to }
+/** Kéo thả: optimistic ở BaseKanbanBoard; server từ chối thì ném lỗi để thẻ hoàn tác + toast lý do. */
+async function onMove(m: KanbanMove<TaskRow>): Promise<boolean> {
+  if (!isColumn(m.to)) return false
+  let why = ''
+  if (needsReason(m.from as TaskRow['column'], m.to)) {
+    pendingReturn.value = m.card
     reason.value = ''
-    return
+    const r = await returnGate.ask()
+    if (r === null) return false
+    why = r
   }
-  void doMove(t, to)
+  await moveTask(m.card.name, m.to, why)
+  toastOk('Đã chuyển việc')
+  await load.reload()
+  return true
 }
 
-async function confirmReturn(): Promise<void> {
-  const p = pendingReturn.value
-  if (p === null) return
+function confirmReturn(): void {
   if (reason.value.trim() === '') {
     toastError('Trả lại việc bắt buộc nhập lý do.')
     return
   }
-  pendingReturn.value = null
-  await doMove(p.task, p.to, reason.value.trim())
+  returnGate.answer(reason.value.trim())
 }
 
 const columnOf = (t: TaskRow): string | null => t.column
@@ -151,7 +148,7 @@ const columnOf = (t: TaskRow): string | null => t.column
       </section>
     </template>
 
-    <BaseKanbanBoard v-else :columns="kanbanCols" :cards="items" :card-key="(t: TaskRow) => t.name" :column-of="columnOf" :can-drag="(t: TaskRow) => canDragTask(t) && !busy" label="Việc theo trạng thái" empty-text="Không có việc" @open="open" @move="onMove">
+    <BaseKanbanBoard v-else :columns="kanbanCols" :cards="items" :card-key="(t: TaskRow) => t.name" :column-of="columnOf" :can-drag="canDragTask" :on-move="onMove" label="Việc theo trạng thái" empty-text="Không có việc" @open="open">
       <template #card="{ card }">
         <strong>{{ card.title }}</strong>
         <span class="muted">{{ ROLE_LABEL[card.role] }} · {{ card.assignee ?? 'chưa giao' }}</span>
@@ -160,17 +157,17 @@ const columnOf = (t: TaskRow): string | null => t.column
       </template>
     </BaseKanbanBoard>
 
-    <template v-if="pendingReturn">
-      <div class="bmodal-scrim" @click="pendingReturn = null" />
-      <div class="bmodal" role="dialog" aria-modal="true" :aria-labelledby="`${uid}-rt`" @keydown.esc="pendingReturn = null">
+    <template v-if="returnGate.isOpen.value">
+      <div class="bmodal-scrim" @click="returnGate.answer(null)" />
+      <div class="bmodal" role="dialog" aria-modal="true" :aria-labelledby="`${uid}-rt`" @keydown.esc="returnGate.answer(null)">
         <h2 :id="`${uid}-rt`">Trả lại việc</h2>
         <div class="bmodal-body">
-          <p>Việc "{{ pendingReturn.task.title }}" sẽ về cột Đang làm. Nhập lý do để người làm biết cần sửa gì.</p>
+          <p>Việc "{{ pendingReturn?.title }}" sẽ về cột Đang làm. Nhập lý do để người làm biết cần sửa gì.</p>
           <label class="bfield"><span class="blabel">Lý do</span><textarea v-model="reason" rows="3" required /></label>
         </div>
         <div class="bmodal-foot">
-          <button type="button" class="bbtn" @click="pendingReturn = null">Hủy</button>
-          <button type="button" class="bbtn primary" :disabled="busy" @click="confirmReturn">Trả lại</button>
+          <button type="button" class="bbtn" @click="returnGate.answer(null)">Hủy</button>
+          <button type="button" class="bbtn primary" @click="confirmReturn">Trả lại</button>
         </div>
       </div>
     </template>

@@ -1,4 +1,3 @@
-# ruff: noqa: E501
 """TenderPort: mọi thao tác dữ liệu gói thầu của kanban đi qua đây.
 
 Protocol riêng của module (KHÔNG import tender_moq). Module nguồn tắt (mod_tender_moq) -> null-object:

@@ -1,5 +1,6 @@
+import { fold } from '../../core/format'
 import { centsToString, stringToCents } from '../../core/money'
-import type { ReportName, ReportResult } from './types'
+import type { ReportName, ReportResult, SummaryGroup } from './types'
 
 export const REPORT_LABEL: Readonly<Record<ReportName, string>> = {
   cash_book: 'Sổ quỹ tiền mặt',
@@ -7,7 +8,18 @@ export const REPORT_LABEL: Readonly<Record<ReportName, string>> = {
   receivable: 'Công nợ phải thu',
   revenue_expense: 'Doanh thu - chi phí',
   cash_flow: 'Dòng tiền',
+  payable: 'Công nợ phải trả',
+  sales_invoices: 'Bảng kê hóa đơn bán ra',
+  sales_summary: 'Doanh thu bán hàng',
+  stock_movement: 'Nhập - xuất - tồn',
 }
+
+export const GROUP_LABEL: Readonly<Record<SummaryGroup, string>> = {
+  item: 'Theo sản phẩm',
+  day: 'Theo ngày',
+  channel: 'Theo kênh',
+}
+export const GROUPS = Object.keys(GROUP_LABEL) as SummaryGroup[]
 
 export const REPORT_NAMES = Object.keys(REPORT_LABEL) as ReportName[]
 
@@ -46,4 +58,28 @@ export function validateRange(start: string, end: string): string | null {
   if (!iso.test(start) || !iso.test(end)) return 'Chọn khoảng ngày hợp lệ.'
   if (end < start) return 'Ngày kết thúc phải sau ngày bắt đầu.'
   return null
+}
+
+const NUM = /^-?\d+(\.\d+)?$/
+
+/** Ô số (chuỗi thập phân do server trả) căn phải. */
+export function isNumericCell(value: string): boolean {
+  return NUM.test(value)
+}
+
+/** Số có dấu chấm nghìn, giữ nguyên phần thập phân; không dùng float. "1234567.50" -> "1.234.567,50". */
+export function formatCell(value: string): string {
+  if (!NUM.test(value)) return value
+  const neg = value.startsWith('-')
+  const [ip = '0', fp] = (neg ? value.slice(1) : value).split('.')
+  const whole = ip.replace(/\B(?=(\d{3})+(?!\d))/g, '.')
+  const frac = fp !== undefined && /[1-9]/.test(fp) ? `,${fp.replace(/0+$/, '')}` : ''
+  return `${neg ? '-' : ''}${whole}${frac}`
+}
+
+/** Lọc dòng theo ô chữ chứa từ khoá (không phân biệt dấu/hoa thường); dòng tổng luôn giữ nguyên. */
+export function filterRows(rows: readonly (readonly string[])[], query: string): string[][] {
+  const q = fold(query.trim())
+  if (q === '') return rows.map((r) => [...r])
+  return rows.filter((r) => r.some((c) => fold(c).includes(q))).map((r) => [...r])
 }

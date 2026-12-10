@@ -103,6 +103,14 @@ function canned(module: string, fn: string): unknown {
     case 'comp_rule_list':
     case 'policy_list':
     case 'policy_my_pending':
+    case 'policy_overview':
+    case 'policy_my_list':
+    case 'policy_position_options':
+    case 'comp_rule_versions':
+    case 'book_list':
+    case 'book_entries':
+    case 'statement_batches':
+    case 'list_invoices':
       return []
     default:
       return {}

@@ -1,0 +1,96 @@
+{
+	"doctype": "DocType",
+	"name": "Vita Payout Batch",
+	"module": "Vita Core",
+	"modified": "2026-12-09 00:00:00.000000",
+	"autoname": "hash",
+	"engine": "InnoDB",
+	"track_changes": 1,
+	"issingle": 0,
+	"is_submittable": 0,
+	"fields": [
+		{
+			"fieldname": "batch_type",
+			"fieldtype": "Select",
+			"label": "Batch Type",
+			"options": "WEEKLY\nMONTHLY",
+			"reqd": 1,
+			"in_list_view": 1
+		},
+		{
+			"fieldname": "period_from",
+			"fieldtype": "Date",
+			"label": "Period From"
+		},
+		{
+			"fieldname": "period_to",
+			"fieldtype": "Date",
+			"label": "Period To",
+			"reqd": 1
+		},
+		{
+			"fieldname": "status",
+			"fieldtype": "Select",
+			"label": "Status",
+			"options": "DRAFT\nAPPROVED\nPAID\nCANCELLED",
+			"default": "DRAFT",
+			"in_list_view": 1
+		},
+		{
+			"fieldname": "total_gross",
+			"fieldtype": "Currency",
+			"label": "Total Gross"
+		},
+		{
+			"fieldname": "total_pit",
+			"fieldtype": "Currency",
+			"label": "Total Pit"
+		},
+		{
+			"fieldname": "total_net",
+			"fieldtype": "Currency",
+			"label": "Total Net"
+		},
+		{
+			"fieldname": "lines_json",
+			"fieldtype": "Long Text",
+			"label": "Lines Json"
+		},
+		{
+			"fieldname": "notes",
+			"fieldtype": "Small Text",
+			"label": "Notes"
+		},
+		{
+			"fieldname": "approved_by",
+			"fieldtype": "Data",
+			"label": "Approved By"
+		},
+		{
+			"fieldname": "paid_on",
+			"fieldtype": "Datetime",
+			"label": "Paid On"
+		},
+		{
+			"fieldname": "department",
+			"fieldtype": "Link",
+			"label": "Phòng ban",
+			"options": "Department"
+		},
+		{
+			"fieldname": "branch",
+			"fieldtype": "Link",
+			"label": "Chi nhánh",
+			"options": "Branch"
+		}
+	],
+	"permissions": [
+		{
+			"role": "System Manager",
+			"read": 1,
+			"write": 1,
+			"create": 1,
+			"delete": 1
+		}
+	]
+}

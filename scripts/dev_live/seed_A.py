@@ -420,7 +420,9 @@ def seed_hrm_attendance_config() -> None:
         }
         for r in rows
     ]
-    if not any(g["module"] == "mod_hrm" and g["action"] == "manage_config" for g in grants):
+    if not any(
+        g["module"] == "mod_hrm" and g["action"] == "manage_config" for g in grants
+    ):
         grants.append(
             {"module": "mod_hrm", "action": "manage_config", "scopes": ["COMPANY_ALL"]}
         )

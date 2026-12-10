@@ -106,6 +106,26 @@ def comp_rule_list(on: str | None = None) -> list[dict[str, Any]]:
 @frappe.whitelist()
 @module_guard(M)
 @map_errors
+def comp_rule_versions() -> list[dict[str, Any]]:
+    return comp.rule_versions()
+
+
+@frappe.whitelist(methods=["POST"])
+@module_guard(M)
+@map_errors
+def comp_simulate_employee(
+    period: str, base_salary: Any, metrics: Any = None, position: str | None = None,
+    manual_lines: Any = None, pit: Any = 0, draft_rule: Any = None,
+) -> dict[str, Any]:  # fmt: skip
+    """Không ghi DB; quyền `view_cost_margin`."""
+    return comp.simulate_employee(
+        period, position, base_salary, _json(metrics), _json(manual_lines), pit, _json(draft_rule)
+    )
+
+
+@frappe.whitelist()
+@module_guard(M)
+@map_errors
 def comp_simulate_run(period: str, rows: Any, company_metrics: Any = None) -> dict[str, Any]:
     """Không ghi DB."""
     return comp.simulate_run(period, _json(rows), _json(company_metrics))
@@ -188,6 +208,41 @@ def policy_get(policy_code: str, version: int) -> dict[str, Any]:
 @map_errors
 def policy_acknowledge(policy_code: str, version: int) -> dict[str, Any]:
     return pol.acknowledge(policy_code, int(version))
+
+
+@frappe.whitelist(methods=["POST"])
+@module_guard(M)
+@map_errors
+def policy_discard_draft(policy_code: str, version: int) -> dict[str, Any]:
+    return pol.discard_draft(policy_code, int(version))
+
+
+@frappe.whitelist()
+@module_guard(M)
+@map_errors
+def policy_overview() -> list[dict[str, Any]]:
+    return pol.overview()
+
+
+@frappe.whitelist()
+@module_guard(M)
+@map_errors
+def policy_versions(policy_code: str) -> list[dict[str, Any]]:
+    return pol.versions(policy_code)
+
+
+@frappe.whitelist()
+@module_guard(M)
+@map_errors
+def policy_my_list() -> list[dict[str, Any]]:
+    return pol.my_list()
+
+
+@frappe.whitelist()
+@module_guard(M)
+@map_errors
+def policy_position_options() -> list[str]:
+    return pol.position_options()
 
 
 @frappe.whitelist()

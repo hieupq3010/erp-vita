@@ -398,7 +398,7 @@ def test_metrics_endpoint_auth(fake_frappe: Any) -> None:
     with pytest.raises(fake_frappe.PermissionError):
         api.metrics()
     # Token sai
-    fake_frappe.conf["vita_metrics_token"] = "s3cret-token"  # noqa: S105
+    fake_frappe.conf["vita_metrics_token"] = "s3cret-token"
     fake_frappe.headers["X-Vita-Metrics-Token"] = "wrong"
     with pytest.raises(fake_frappe.PermissionError):
         api.metrics()

@@ -23,7 +23,7 @@ jobs:
   verify:
     # Cổng 5 (tích hợp Frappe) chạy ở job frappe-integration; kết quả được chuyển qua VITA_GATE5_CI_JOB.
     # if: always() để vẫn có báo cáo 6 cổng kể cả khi job tích hợp hỏng (khi đó cổng 5 = FAIL).
-    needs: [frappe-integration]
+    needs: [frappe-integration, nginx-validate, tla]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     steps:
@@ -46,6 +46,26 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: eval-summary, path: reports/ }
+
+  nginx-validate:
+    # Render mẫu canary với biến mẫu rồi chạy `nginx -t` thật (ba mức: 0%, 10%, 100%).
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Cài nginx
+        run: sudo apt-get update && sudo apt-get install -y nginx-light || sudo apt-get install -y nginx
+      - name: Render và nginx -t
+        run: |
+          set -euo pipefail
+          nginx -v
+          for pct in 0 10 100; do
+            d="$RUNNER_TEMP/ngx-$pct"
+            python scripts/render_nginx_conf.py --out-dir "$d" --percent "$pct"
+            # -p: prefix riêng để không cần quyền ghi /var/log, /run; mẫu chỉ dùng IP literal nên không cần stub upstream/cert
+            nginx -t -p "$d" -c "$d/nginx.conf"
+          done
 
   mutation-crosscheck:
     # Chéo kiểm trên Linux: mutate.py là cổng thật (chặn khi dưới 80); mutmut (không chạy được trên Windows) chỉ để tham khảo.
@@ -202,7 +222,7 @@ jobs:
           if-no-files-found: warn
 
   canary-deploy:
-    needs: [verify, tla]
+    needs: [verify, tla, nginx-validate]
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
     runs-on: ubuntu-latest
     environment: production   # yêu cầu duyệt thủ công trước cutover

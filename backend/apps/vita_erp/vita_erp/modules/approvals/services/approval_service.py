@@ -136,7 +136,7 @@ def _assert_no_open_request(ref_doctype: str, ref_name: str) -> None:
     thời cùng chứng từ không cùng lọt qua (khoá khoảng của InnoDB chặn chèn dòng thứ hai)."""
     marks = ", ".join(["%s"] * len(OPEN_STATUSES))
     rows = frappe.db.sql(
-        f"select name from `tab{REQUEST}` where ref_doctype = %s and ref_name = %s "  # noqa: S608
+        f"select name from `tab{REQUEST}` where ref_doctype = %s and ref_name = %s "
         f"and status in ({marks}) order by name for update",
         (ref_doctype, ref_name, *OPEN_STATUSES),
     )

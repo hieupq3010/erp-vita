@@ -102,12 +102,14 @@ class _Row:
 class _Cache:
     def __init__(self) -> None:
         self.data: dict[str, Any] = {}
+        self.ttls: dict[str, Any] = {}  # expires_in_sec đã ghi theo khoá (kiểm hạn của bucket)
 
     def get_value(self, key: str) -> Any:
         return self.data.get(key)
 
-    def set_value(self, key: str, value: Any) -> None:
+    def set_value(self, key: str, value: Any, user: Any = None, expires_in_sec: Any = None) -> None:
         self.data[key] = value
+        self.ttls[key] = expires_in_sec
 
     def delete_value(self, key: str) -> None:
         self.data.pop(key, None)

@@ -1,4 +1,3 @@
-# ruff: noqa: E501, S107
 """Channel Adapter: Protocol tách biệt từng kênh + MockAdapter chạy offline.
 
 Adapter thật (HTTP) nằm ở services; ở đây chỉ phần thuần: verify chữ ký, parse payload, và cổng
@@ -183,7 +182,33 @@ class MetaAdapter:
                         ad_id=_s(ref.get("ad_id")),
                     )
                 )
+            out.extend(self._comments(entry))
         return tuple(out)
+
+    @staticmethod
+    def _comments(entry: dict[str, Any]) -> list[InboundMessage]:
+        """Webhook `feed`: bình luận mới của khách trên bài của Page (bỏ bình luận của chính Page)."""
+        page_id = _s(entry.get("id"))
+        found: list[InboundMessage] = []
+        for ch_raw in _list(entry.get("changes")):
+            ch = _obj(ch_raw)
+            val = _obj(ch.get("value"))
+            if (
+                ch.get("field") != "feed"
+                or val.get("item") != "comment"
+                or val.get("verb") != "add"
+            ):
+                continue
+            cid, uid = _s(val.get("comment_id")), _s(_obj(val.get("from")).get("id"))
+            if not cid or not uid or uid == page_id:
+                continue
+            found.append(
+                InboundMessage(
+                    FACEBOOK, page_id, uid, cid, _s(val.get("message"))[:TEXT_MAX],
+                    _int(val.get("created_time")), contact_name=_s(_obj(val.get("from")).get("name")),
+                )
+            )  # fmt: skip
+        return found
 
     def poll(self, since: int) -> Sequence[InboundMessage]:
         return ()

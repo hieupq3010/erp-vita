@@ -1,4 +1,3 @@
-# ruff: noqa: S310, S603
 """Smoke test dev-live: chạy server thật (tiến trình con, DB tạm), đăng nhập, bootstrap, bật/tắt module, lưu bền."""
 
 from __future__ import annotations

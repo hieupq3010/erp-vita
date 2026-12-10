@@ -67,6 +67,17 @@ server {
         proxy_pass http://$vita_upstream;
     }
 
+    # Service worker Web Push (frontend/public/sw.js): luôn kiểm bản mới để sửa lỗi đến máy người dùng ngay.
+    # Scope mặc định /assets/vita_erp/vita/ đủ cho push và notificationclick (worker không cần phủ /vita/),
+    # nên KHÔNG cần header Service-Worker-Allowed. add_header trong location làm mất phần kế thừa => lặp lại hai header.
+    location = /assets/vita_erp/vita/sw.js {
+        proxy_pass http://$vita_upstream;
+        proxy_hide_header Cache-Control;
+        add_header Cache-Control "no-cache" always;
+        add_header X-Request-ID $vita_request_id always;
+        add_header X-Vita-Upstream $vita_upstream always;
+    }
+
     location / {
         proxy_pass http://$vita_upstream;
     }

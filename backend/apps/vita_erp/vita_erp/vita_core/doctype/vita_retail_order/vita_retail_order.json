@@ -1,0 +1,152 @@
+{
+	"doctype": "DocType",
+	"name": "Vita Retail Order",
+	"module": "Vita Core",
+	"modified": "2026-12-09 00:00:00.000000",
+	"autoname": "hash",
+	"engine": "InnoDB",
+	"track_changes": 1,
+	"issingle": 0,
+	"is_submittable": 0,
+	"fields": [
+		{
+			"fieldname": "customer",
+			"fieldtype": "Data",
+			"label": "Customer",
+			"reqd": 1,
+			"in_list_view": 1
+		},
+		{
+			"fieldname": "partner",
+			"fieldtype": "Data",
+			"label": "Partner"
+		},
+		{
+			"fieldname": "stage",
+			"fieldtype": "Select",
+			"label": "Stage",
+			"options": "NEW\nCONFIRMED\nPACKING\nSHIPPING\nDELIVERED\nCANCELLED\nRETURNED",
+			"default": "NEW",
+			"in_list_view": 1
+		},
+		{
+			"fieldname": "payment_mode",
+			"fieldtype": "Select",
+			"label": "Payment Mode",
+			"options": "COD\nDEBT\nPREPAID",
+			"default": "COD"
+		},
+		{
+			"fieldname": "lines_json",
+			"fieldtype": "Long Text",
+			"label": "Lines Json"
+		},
+		{
+			"fieldname": "subtotal",
+			"fieldtype": "Currency",
+			"label": "Subtotal"
+		},
+		{
+			"fieldname": "shipping_fee",
+			"fieldtype": "Currency",
+			"label": "Shipping Fee"
+		},
+		{
+			"fieldname": "voucher_code",
+			"fieldtype": "Data",
+			"label": "Voucher Code"
+		},
+		{
+			"fieldname": "voucher_amount",
+			"fieldtype": "Currency",
+			"label": "Voucher Amount"
+		},
+		{
+			"fieldname": "total",
+			"fieldtype": "Currency",
+			"label": "Total",
+			"in_list_view": 1
+		},
+		{
+			"fieldname": "paid_amount",
+			"fieldtype": "Currency",
+			"label": "Paid Amount"
+		},
+		{
+			"fieldname": "debt_amount",
+			"fieldtype": "Currency",
+			"label": "Debt Amount"
+		},
+		{
+			"fieldname": "cancel_reason",
+			"fieldtype": "Data",
+			"label": "Cancel Reason"
+		},
+		{
+			"fieldname": "cancel_note",
+			"fieldtype": "Small Text",
+			"label": "Cancel Note"
+		},
+		{
+			"fieldname": "replaced_by",
+			"fieldtype": "Data",
+			"label": "Replaced By"
+		},
+		{
+			"fieldname": "replaces",
+			"fieldtype": "Data",
+			"label": "Replaces"
+		},
+		{
+			"fieldname": "edit_request_json",
+			"fieldtype": "Long Text",
+			"label": "Edit Request Json"
+		},
+		{
+			"fieldname": "edit_status",
+			"fieldtype": "Select",
+			"label": "Edit Status",
+			"options": "\nPENDING\nAPPROVED\nREJECTED"
+		},
+		{
+			"fieldname": "history_json",
+			"fieldtype": "Long Text",
+			"label": "History Json"
+		},
+		{
+			"fieldname": "source_key",
+			"fieldtype": "Data",
+			"label": "Source Key",
+			"unique": 1
+		},
+		{
+			"fieldname": "commission_done",
+			"fieldtype": "Check",
+			"label": "Commission Done"
+		},
+		{
+			"fieldname": "delivered_on",
+			"fieldtype": "Datetime",
+			"label": "Delivered On"
+		},
+		{
+			"fieldname": "department",
+			"fieldtype": "Link",
+			"label": "Phòng ban",
+			"options": "Department"
+		},
+		{
+			"fieldname": "branch",
+			"fieldtype": "Link",
+			"label": "Chi nhánh",
+			"options": "Branch"
+		}
+	],
+	"permissions": [
+		{
+			"role": "System Manager",
+			"read": 1,
+			"write": 1,
+			"create": 1,
+			"delete": 1
+	

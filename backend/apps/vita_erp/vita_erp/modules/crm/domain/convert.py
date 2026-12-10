@@ -1,4 +1,3 @@
-# ruff: noqa: E501
 """Chuyển đổi 1 chạm Lead -> Khách (+Liên hệ) -> Deal -> Báo giá/Hợp đồng.
 
 Thuần: `plan_conversion` quyết định sẽ ghi gì (cũng là `simulate_convert`, không ghi); `apply_plan`

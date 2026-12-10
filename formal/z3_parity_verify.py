@@ -21,7 +21,9 @@ import z3
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "backend" / "apps" / "vita_erp"))
 
+from vita_erp.modules.portal_miniapp.domain import errors as gw_errors  # noqa: E402
 from vita_erp.modules.portal_miniapp.domain import gateway as gw  # noqa: E402
+from vita_erp.modules.portal_miniapp.domain import zalo_auth as za  # noqa: E402
 from vita_erp.modules.treasury.domain import cash_import as ci  # noqa: E402
 from vita_erp.modules.treasury.domain import cashbook as cb  # noqa: E402
 from vita_erp.vita_core import parity_registry as pr  # noqa: E402
@@ -359,7 +361,7 @@ def proof3() -> list[Result]:
     wl_pairs = sorted({(d, a) for per in gw.WHITELIST.values() for d, acts in per.items() for a in acts})
     doctypes = sorted({d for d, _ in wl_pairs} | {"User", "Sales Invoice", "Vita Lead", "Vita Cash Entry",
                                                   "Vita Cashbook", "Vita E-Invoice", "Vita Customer Profile", ""})
-    actions = sorted({a for _, a in wl_pairs} | set(pr.PARITY_ACTIONS) | {"cancel", "print", "list", "*"})
+    actions = sorted({a for _, a in wl_pairs} | set(pr.PARITY_ACTIONS) | {"cancel", "print", "list", "comment", "*"})
     dt = {d: i for i, d in enumerate(doctypes)}
     ac = {a: i for i, a in enumerate(actions)}
     sc = {s: z3.Bool(f"scope_{i}") for i, s in enumerate(scopes)}
@@ -373,8 +375,8 @@ def proof3() -> list[Result]:
                 _unsat(*base, allowed, z3.Not(in_union))))
     out.append(("P3b token without any whitelisted scope is never allowed",
                 _unsat(*base, allowed, *[z3.Not(sc[s]) for s in gw.WHITELIST])))
-    dangerous = z3.Or(*[A == ac[a] for a in ("write", "delete", "submit", "cancel", "approve", "export", "manage_config")])
-    out.append(("P3c portal scopes never grant write/delete/submit/cancel/approve/export/manage_config",
+    dangerous = z3.Or(*[A == ac[a] for a in ("write", "delete", "submit", "cancel", "approve", "export", "manage_config", "comment")])
+    out.append(("P3c portal scopes never grant write/delete/submit/cancel/approve/export/manage_config/comment",
                 _unsat(*base, allowed, dangerous)))
     out.append(("P3d non-vacuous: some whitelisted pair is allowed", _sat(*base, allowed)))
     # Đối chiếu Python is_allowed trên toàn vũ trụ (mọi tập scope con).
@@ -402,6 +404,77 @@ def proof3() -> list[Result]:
     out.append(("P3h str scope / non-str args fail closed (is_allowed False)",
                 not gw.is_allowed("kb:read", "Vita KB Article", "read")  # type: ignore[arg-type]
                 and not gw.is_allowed([], "Vita KB Article", "read")))
+    out += _p3_zalo()
+    return out
+
+
+def _p3_zalo() -> list[Result]:
+    """P3i-P3k: không có danh tính Zalo đã xác minh thì không có JWT Mini App (và token gắn audience + hạn)."""
+    out: list[Result] = []
+    # Mô hình: JWT cấp <=> (đúng một cách xác thực) & (adapter Zalo xác nhận) & (zalo_id hợp lệ).
+    has_token, has_code, has_verifier = z3.Bools("has_token has_code has_verifier")
+    zalo_accepts, id_ok, raw_zalo_id_sent = z3.Bools("zalo_accepts id_ok raw_zalo_id_sent")
+    one_method = z3.Or(
+        z3.And(has_token, z3.Not(has_code), z3.Not(has_verifier)),
+        z3.And(z3.Not(has_token), has_code, has_verifier),
+    )
+    issued = z3.And(one_method, zalo_accepts, id_ok)
+    out.append(("P3i no Zalo-verified identity => no JWT issued (any inputs)",
+                _unsat(issued, z3.Not(zalo_accepts))))
+    out.append(("P3j a bare zalo_id (no token / no code+verifier) never yields a JWT",
+                _unsat(issued, raw_zalo_id_sent, z3.Not(has_token), z3.Not(z3.And(has_code, has_verifier)))))
+    out.append(("P3k non-vacuous: a JWT is issuable when Zalo verified the identity",
+                _sat(issued, zalo_accepts, id_ok, has_token, z3.Not(has_code), z3.Not(has_verifier))))
+    # Đối chiếu Python `authenticate` trên vũ trụ nhỏ: chỉ danh tính do adapter xác nhận mới ra được.
+    ident = za.ZaloIdentity("8800112233")
+    bad_ident = za.ZaloIdentity("không hợp lệ!")
+    verifier = "v" * 43
+    adapter = za.FakeZaloAuthAdapter(
+        {"good": ident, "badid": bad_ident}, {("code", verifier): ident}
+    )
+    tokens = ["", "good", "badid", "8800112233", "forged", " good "]
+    codes = ["", "code", "nope"]
+    verifiers = ["", verifier, "short", "w" * 43]
+    consistent = True
+    for t in tokens:
+        for c in codes:
+            for v in verifiers:
+                try:
+                    got = za.authenticate(adapter, zalo_access_token=t, oauth_code=c, code_verifier=v)
+                except gw_errors.InvalidTokenError:
+                    got = None
+                tt, cc, vv = t.strip(), c.strip(), v.strip()
+                if tt and (cc or vv):
+                    want = None
+                elif tt:
+                    want = ident if tt == "good" else None
+                elif cc and vv:
+                    want = ident if (cc, vv) == ("code", verifier) else None
+                else:
+                    want = None
+                consistent &= got == want
+    out.append(("P3l Python authenticate == model on full universe (token x code x verifier)", consistent))
+    # Token ký ra bị ràng audience + hạn: sai/thiếu audience hoặc quá hạn đều bị từ chối.
+    now = 1_000_000
+    tok = gw.sign_token("s3cret", za.token_subject(ident), [gw.SCOPE_CUSTOMER], now, za.TOKEN_TTL_SECONDS,
+                        audience=za.AUDIENCE)
+    ok = gw.verify_token("s3cret", tok, now + 1, za.AUDIENCE)
+    rejected = 0
+    for aud, at in (("portal_staff", now + 1), (za.AUDIENCE, now + za.TOKEN_TTL_SECONDS), (za.AUDIENCE, now + 10**6)):
+        try:
+            gw.verify_token("s3cret", tok, at, aud)
+        except gw_errors.InvalidTokenError:
+            rejected += 1
+    out.append(("P3m issued token carries audience miniapp_customer, exp <= 15 min, wrong aud/expired rejected",
+                ok.audience == za.AUDIENCE == "miniapp_customer" and ok.expires_at - now <= 900 and rejected == 3))
+    # Mini App token != token nhân viên: cùng khoá ký nhưng audience khác thì không dùng chéo được.
+    staff_aud = gw.sign_token("s3cret", "u1", [gw.SCOPE_CUSTOMER], now, 60, audience="portal_staff")
+    try:
+        gw.verify_token("s3cret", staff_aud, now + 1, za.AUDIENCE)
+        cross = False
+    except gw_errors.InvalidTokenError:
+        cross = True
+    out.append(("P3n token minted for another audience cannot be replayed as miniapp_customer", cross))
     return out
 
 

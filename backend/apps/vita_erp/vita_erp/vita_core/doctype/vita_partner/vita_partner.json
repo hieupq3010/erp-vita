@@ -1,0 +1,153 @@
+{
+	"doctype": "DocType",
+	"name": "Vita Partner",
+	"module": "Vita Core",
+	"modified": "2026-12-09 00:00:00.000000",
+	"autoname": "hash",
+	"engine": "InnoDB",
+	"track_changes": 1,
+	"issingle": 0,
+	"is_submittable": 0,
+	"fields": [
+		{
+			"fieldname": "full_name",
+			"fieldtype": "Data",
+			"label": "Full Name",
+			"reqd": 1,
+			"in_list_view": 1
+		},
+		{
+			"fieldname": "mobile",
+			"fieldtype": "Data",
+			"label": "Mobile",
+			"reqd": 1,
+			"in_list_view": 1
+		},
+		{
+			"fieldname": "partner_type",
+			"fieldtype": "Select",
+			"label": "Partner Type",
+			"options": "CTV\nSALE\nORDER_HANDLER",
+			"default": "CTV",
+			"in_list_view": 1
+		},
+		{
+			"fieldname": "status",
+			"fieldtype": "Select",
+			"label": "Status",
+			"options": "PENDING\nACTIVE\nREJECTED\nLOCKED",
+			"default": "PENDING",
+			"in_list_view": 1
+		},
+		{
+			"fieldname": "referral_code",
+			"fieldtype": "Data",
+			"label": "Referral Code",
+			"unique": 1
+		},
+		{
+			"fieldname": "referred_by",
+			"fieldtype": "Data",
+			"label": "Referred By"
+		},
+		{
+			"fieldname": "sale_owner",
+			"fieldtype": "Link",
+			"label": "Sale Owner",
+			"options": "User"
+		},
+		{
+			"fieldname": "bank_account_no",
+			"fieldtype": "Data",
+			"label": "Bank Account No"
+		},
+		{
+			"fieldname": "bank_name",
+			"fieldtype": "Data",
+			"label": "Bank Name"
+		},
+		{
+			"fieldname": "bank_account_holder",
+			"fieldtype": "Data",
+			"label": "Bank Account Holder"
+		},
+		{
+			"fieldname": "tax_id",
+			"fieldtype": "Data",
+			"label": "Tax Id"
+		},
+		{
+			"fieldname": "tax_commit_year",
+			"fieldtype": "Int",
+			"label": "Tax Commit Year"
+		},
+		{
+			"fieldname": "tax_commit_limit",
+			"fieldtype": "Currency",
+			"label": "Tax Commit Limit"
+		},
+		{
+			"fieldname": "pit_request",
+			"fieldtype": "Check",
+			"label": "Pit Request"
+		},
+		{
+			"fieldname": "payout_frequency",
+			"fieldtype": "Select",
+			"label": "Payout Frequency",
+			"options": "WEEKLY\nMONTHLY\nHOLD_UNTIL_MIN",
+			"default": "WEEKLY"
+		},
+		{
+			"fieldname": "payout_min_custom",
+			"fieldtype": "Currency",
+			"label": "Payout Min Custom"
+		},
+		{
+			"fieldname": "terms_agreed_at",
+			"fieldtype": "Datetime",
+			"label": "Terms Agreed At"
+		},
+		{
+			"fieldname": "approved_by",
+			"fieldtype": "Data",
+			"label": "Approved By"
+		},
+		{
+			"fieldname": "approved_on",
+			"fieldtype": "Datetime",
+			"label": "Approved On"
+		},
+		{
+			"fieldname": "reject_reason",
+			"fieldtype": "Small Text",
+			"label": "Reject Reason"
+		},
+		{
+			"fieldname": "customer",
+			"fieldtype": "Data",
+			"label": "Customer"
+		},
+		{
+			"fieldname": "department",
+			"fieldtype": "Link",
+			"label": "Phòng ban",
+			"options": "Department"
+		},
+		{
+			"fieldname": "branch",
+			"fieldtype": "Link",
+			"label": "Chi nhánh",
+			"options": "Branch"
+		}
+	],
+	"permissions": [
+		{
+			"role": "System Manager",
+			"read": 1,
+			"write": 1,
+			"create": 1,
+			"delete": 1
+		}
+	]
+}

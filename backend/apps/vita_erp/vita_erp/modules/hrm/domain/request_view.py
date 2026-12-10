@@ -1,4 +1,3 @@
-# ruff: noqa: E501
 """Đơn nghỉ phép: nhãn chuỗi duyệt, tiến trình duyệt, nút được phép theo trạng thái/vai trò. Hàm thuần."""
 
 from __future__ import annotations

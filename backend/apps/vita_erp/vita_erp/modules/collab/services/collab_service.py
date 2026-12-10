@@ -1,4 +1,3 @@
-# ruff: noqa: E501
 """Dịch vụ Chat/Họp/Lịch (ORM Frappe). Quyết định nghiệp vụ nằm ở `domain/`."""
 
 from __future__ import annotations
@@ -12,6 +11,7 @@ import frappe  # type: ignore[import-not-found]
 from vita_erp.vita_core import rbac
 from vita_erp.vita_core.errors import InvalidArgumentError, NotFoundError
 from vita_erp.vita_core.frappe_api import check, requested_modules, write_audit
+from vita_erp.vita_core.notify import notify
 
 from .. import ports
 from ..domain import calendar as cal
@@ -23,6 +23,7 @@ CHANNEL = "Vita Chat Channel"
 MESSAGE = "Vita Chat Message"
 MEETING = "Vita Meeting"
 EVENT = "Vita Calendar Event"
+_RSVP_LABEL = {"YES": "Tham dự", "MAYBE": "Có thể", "NO": "Không tham dự"}
 
 
 def _get(doctype: str, name: str, *, lock: bool = False) -> Any:
@@ -204,13 +205,33 @@ def mark_read(channel: str, seq: int) -> dict[str, Any]:
 
 # ------------------------------------------------------------ Họp
 def _meeting_record(doc: Any) -> rbac.Record:
-    """Người được mời coi như chủ bản ghi khi đọc: dữ liệu họp là của người tham dự, không theo phòng ban."""
-    me = frappe.session.user
-    invited = me in _jload(doc.participants_json, {})
+    """Bản ghi họp theo CHỦ thật (người tổ chức/người tạo): người được mời KHÔNG được coi là chủ."""
     return rbac.Record(
-        owner=me if invited else (doc.organizer or doc.owner),
+        owner=doc.organizer or doc.owner,
         department=getattr(doc, "department", None),
+        branch=getattr(doc, "branch", None),
     )
+
+
+def _check_meeting_read(doc: Any) -> None:
+    """Người tổ chức/người được mời đọc họp của mình (cần action `read` ở module, không xét phòng ban);
+    người khác phải nằm trong Data Scope của bản ghi."""
+    me = frappe.session.user
+    if me == doc.organizer or me in _jload(doc.participants_json, {}):
+        check(MODULE, "read")
+    else:
+        check(MODULE, "read", _meeting_record(doc))
+
+
+def _check_meeting_write(doc: Any) -> None:
+    """Chốt biên bản: người tổ chức theo scope bản ghi; chủ trì/thư ký (được mời) cần action `write` ở module,
+    còn quyền chốt do `mt.require_finalize` quyết (vai trò trong cuộc họp). Người được mời khác: theo scope."""
+    me = frappe.session.user
+    role = _jload(doc.participants_json, {}).get(me)
+    if me != doc.organizer and role in (mt.MeetingRole.CHAIR.value, mt.MeetingRole.SECRETARY.value):
+        check(MODULE, "write")
+    else:
+        check(MODULE, "write", _meeting_record(doc))
 
 
 def create_meeting(title: str, starts_at: str, ends_at: str, participants: dict[str, str] | None = None,
@@ -245,7 +266,7 @@ def simulate_finalize(
 ) -> dict[str, Any]:
     """Không ghi DB: cho biết việc nào sẽ được sinh."""
     doc = _get(MEETING, name)
-    check(MODULE, "read", _meeting_record(doc))
+    _check_meeting_read(doc)
     items = [mt.ActionItem(str(i["id"]), str(i["text"]), str(i["assignee"]),
                            date.fromisoformat(i["due"]) if i.get("due") else None) for i in action_items]  # fmt: skip
     state = _jload(doc.action_items_json, {"items": [], "created": {}})
@@ -256,7 +277,7 @@ def simulate_finalize(
 def finalize_minutes(name: str, minutes: str, action_items: list[dict[str, Any]]) -> dict[str, Any]:
     """Chốt biên bản + sinh việc qua WorkItemPort. Idempotent: gọi lại không sinh trùng."""
     doc = _get(MEETING, name, lock=True)
-    check(MODULE, "write", _meeting_record(doc))
+    _check_meeting_write(doc)
     roles = {u: mt.MeetingRole(r) for u, r in _jload(doc.participants_json, {}).items()}
     mt.require_finalize(frappe.session.user, doc.organizer, roles)
     items = [mt.ActionItem(str(i["id"]), str(i["text"]), str(i["assignee"]),
@@ -288,7 +309,7 @@ def finalize_minutes(name: str, minutes: str, action_items: list[dict[str, Any]]
 
 def get_meeting(name: str) -> dict[str, Any]:
     doc = _get(MEETING, name)
-    check(MODULE, "read", _meeting_record(doc))
+    _check_meeting_read(doc)
     state = _jload(doc.action_items_json, {"items": [], "created": {}})
     created = state.get("created", {})
     # Đồng bộ ngược trạng thái việc đã sinh (hoàn thành ở module Dự án -> hiện ở tab Theo dõi kết luận).
@@ -456,11 +477,11 @@ def _draft(
 
 def check_conflicts(
     starts_at: str, ends_at: str, attendees: list[str], room: str = ""
-) -> list[dict[str, str]]:
+) -> list[dict[str, Any]]:
     check(MODULE, "read")
     ev = _draft("x", starts_at, ends_at, "PUBLIC", attendees, room)
-    found = cal.find_conflicts(ev, _events_between(ev.start, ev.end))
-    return [{"kind": c.kind, "resource": c.resource, "other_id": c.other_id} for c in found]
+    existing = _events_between(ev.start, ev.end)
+    return cal.conflict_views(cal.find_conflicts(ev, existing), existing, frappe.session.user)
 
 
 def create_event(title: str, starts_at: str, ends_at: str, visibility: str = "PUBLIC", attendees: list[str] | None = None,
@@ -470,9 +491,13 @@ def create_event(title: str, starts_at: str, ends_at: str, visibility: str = "PU
     ev = _draft(title, starts_at, ends_at, visibility, attendees or [], room)
     until = _as_date(recur_until)
     cal.validate_recurrence(recurrence, ev.start, until)
-    found = cal.find_conflicts(ev, _events_between(ev.start, ev.end))
+    existing = _events_between(ev.start, ev.end)
+    found = cal.find_conflicts(ev, existing)
     if found and not force:
-        return {"created": False, "conflicts": [{"kind": c.kind, "resource": c.resource, "other_id": c.other_id} for c in found]}  # fmt: skip
+        return {
+            "created": False,
+            "conflicts": cal.conflict_views(found, existing, frappe.session.user),
+        }
     doc = frappe.get_doc({
         "doctype": EVENT, "title": title.strip()[:140], "organizer": frappe.session.user,
         "starts_at": ev.start, "ends_at": ev.end, "kind": kind, "visibility": visibility, "status": "CONFIRMED",
@@ -494,4 +519,12 @@ def rsvp(name: str, answer: str) -> dict[str, Any]:
     state[frappe.session.user] = ans
     doc.rsvp_json = json.dumps(state)
     doc.save()
+    notify(
+        [ev.organizer],
+        "calendar",
+        f"{frappe.session.user} trả lời lời mời: {_RSVP_LABEL.get(ans, ans)}",
+        ev.title,
+        "/vita/calendar",
+        dedupe_key=f"rsvp:{name}:{frappe.session.user}:{ans}",
+    )
     return {"name": name, "answer": ans}

@@ -495,10 +495,24 @@ test('2.7 ThauKanban: tạo gói, kéo thả thẻ sang cột khác, F5 giữ tr
   expect(pk.status).toBe('Mời thầu')
   const p = smgr.page
   await open(smgr, '/vita/tender/kanban')
-  const card = p.locator('[draggable="true"]', { hasText: `${TAG} gói thầu kéo thả` })
+  const card = p.locator('[data-testid="kanban-card"].can-drag', { hasText: `${TAG} gói thầu kéo thả` })
   await expect(card).toBeVisible()
   await expect(p.locator('[data-column="thong_bao"]', { hasText: TAG })).toBeVisible()
-  await card.dragTo(p.locator('[data-column="chuan_bi"]'))
+  // lọc theo tên gói để bảng gọn: thả vào cột không bị cuộn tự động của SortableJS làm lệch
+  await p.getByLabel('Tìm kiếm').fill(`${TAG} gói thầu kéo thả`)
+  await p.getByRole('button', { name: 'Lọc' }).click()
+  await expect(card).toBeVisible()
+  // SortableJS cần chuỗi sự kiện chuột nhiều bước (dragTo một bước không đủ để kích hoạt dragover)
+  await card.scrollIntoViewIfNeeded()
+  const from = (await card.boundingBox())!
+  await p.mouse.move(from.x + from.width / 2, from.y + 20)
+  await p.mouse.down()
+  await p.mouse.move(from.x + from.width / 2 + 8, from.y + 28, { steps: 4 })
+  await p.locator('[data-column="chuan_bi"]').scrollIntoViewIfNeeded()
+  const to = (await p.locator('[data-column="chuan_bi"]').boundingBox())!
+  await p.mouse.move(to.x + to.width / 2, to.y + Math.min(to.height / 2, 160), { steps: 24 })
+  await p.mouse.move(to.x + to.width / 2 + 1, to.y + Math.min(to.height / 2, 160) + 1, { steps: 3 })
+  await p.mouse.up()
   await expect(p.locator('[data-column="chuan_bi"]', { hasText: TAG })).toBeVisible({ timeout: 8000 })
   // server đã ghi: đọc lại độc lập với UI rồi F5
   await expect.poll(async () => (await ok(smgr, 'tender_kanban.api.package.package_detail', { name: pk.name })).column, { timeout: 8000 }).toBe('chuan_bi')

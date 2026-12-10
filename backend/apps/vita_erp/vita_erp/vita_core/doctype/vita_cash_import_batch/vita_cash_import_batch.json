@@ -1,0 +1,102 @@
+{
+ "doctype": "DocType",
+ "name": "Vita Cash Import Batch",
+ "module": "Vita Core",
+ "modified": "2026-12-09 00:00:00.000000",
+ "engine": "InnoDB",
+ "track_changes": 1,
+ "issingle": 0,
+ "istable": 0,
+ "fields": [
+  {
+   "fieldname": "book",
+   "fieldtype": "Link",
+   "label": "Book",
+   "options": "Vita Cashbook",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "file_name",
+   "fieldtype": "Data",
+   "label": "File Name"
+  },
+  {
+   "fieldname": "file_hash",
+   "fieldtype": "Data",
+   "label": "File Hash"
+  },
+  {
+   "fieldname": "rows_total",
+   "fieldtype": "Int",
+   "label": "Rows Total"
+  },
+  {
+   "fieldname": "rows_written",
+   "fieldtype": "Int",
+   "label": "Rows Written"
+  },
+  {
+   "fieldname": "rows_duplicate",
+   "fieldtype": "Int",
+   "label": "Rows Duplicate"
+  },
+  {
+   "fieldname": "rows_error",
+   "fieldtype": "Int",
+   "label": "Rows Error"
+  },
+  {
+   "fieldname": "total_in",
+   "fieldtype": "Currency",
+   "label": "Total In"
+  },
+  {
+   "fieldname": "total_out",
+   "fieldtype": "Currency",
+   "label": "Total Out"
+  },
+  {
+   "fieldname": "opening_balance",
+   "fieldtype": "Currency",
+   "label": "Opening Balance"
+  },
+  {
+   "fieldname": "closing_balance",
+   "fieldtype": "Currency",
+   "label": "Closing Balance"
+  },
+  {
+   "fieldname": "imported_by",
+   "fieldtype": "Data",
+   "label": "Imported By"
+  },
+  {
+   "fieldname": "imported_at",
+   "fieldtype": "Datetime",
+   "label": "Imported At"
+  },
+  {
+   "fieldname": "department",
+   "fieldtype": "Link",
+   "label": "Phòng ban",
+   "options": "Department"
+  },
+  {
+   "fieldname": "branch",
+   "fieldtype": "Link",
+   "label": "Chi nhánh",
+   "options": "Branch"
+  }
+ ],
+ "autoname": "hash",
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1
+  }
+ ]
+}

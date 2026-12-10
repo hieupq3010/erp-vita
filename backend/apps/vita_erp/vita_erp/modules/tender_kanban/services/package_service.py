@@ -4,7 +4,6 @@ Mọi đọc/ghi dữ liệu gói thầu đi qua `FrappeTenderPort` (kanban) và
 Việc con liên kết sang mod_projects qua `WorkItemPort` (vita_core.contracts), không import chéo.
 """
 
-# ruff: noqa: E501
 from __future__ import annotations
 
 from collections.abc import Sequence

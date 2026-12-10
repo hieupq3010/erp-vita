@@ -50,6 +50,58 @@
 			"read_only": 1
 		},
 		{
+			"fieldname": "contract_no",
+			"fieldtype": "Data",
+			"label": "Contract No"
+		},
+		{
+			"fieldname": "start_date",
+			"fieldtype": "Date",
+			"label": "Start Date"
+		},
+		{
+			"fieldname": "end_date",
+			"fieldtype": "Date",
+			"label": "End Date"
+		},
+		{
+			"fieldname": "contract_value",
+			"fieldtype": "Currency",
+			"label": "Contract Value"
+		},
+		{
+			"fieldname": "tender_type",
+			"fieldtype": "Select",
+			"label": "Tender Type",
+			"options": "\nFRAMEWORK\nLUMP_SUM\nEQUIPMENT_PLACEMENT"
+		},
+		{
+			"fieldname": "bid_decision_no",
+			"fieldtype": "Data",
+			"label": "Bid Decision No"
+		},
+		{
+			"fieldname": "min_shelf_life_months",
+			"fieldtype": "Float",
+			"label": "Min Shelf Life (months)"
+		},
+		{
+			"fieldname": "min_shelf_life_ratio",
+			"fieldtype": "Float",
+			"label": "Min Shelf Life Ratio (0-1)"
+		},
+		{
+			"fieldname": "require_full_compliance",
+			"fieldtype": "Check",
+			"label": "Require CO/CQ/Reg No",
+			"default": "1"
+		},
+		{
+			"fieldname": "delivery_sla_days",
+			"fieldtype": "Int",
+			"label": "Delivery SLA (days)"
+		},
+		{
 			"fieldname": "department",
 			"fieldtype": "Link",
 			"label": "Phòng ban",

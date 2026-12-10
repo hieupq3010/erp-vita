@@ -1,0 +1,79 @@
+{
+	"doctype": "DocType",
+	"name": "Vita Tender Document",
+	"module": "Vita Core",
+	"modified": "2026-12-09 00:00:00.000000",
+	"engine": "InnoDB",
+	"track_changes": 1,
+	"issingle": 0,
+	"istable": 0,
+	"autoname": "hash",
+	"fields": [
+		{
+			"fieldname": "tender",
+			"fieldtype": "Data",
+			"label": "Tender",
+			"reqd": 1
+		},
+		{
+			"fieldname": "doc_type",
+			"fieldtype": "Select",
+			"label": "Doc Type",
+			"options": "BID_DECISION\nCONTRACT\nANNEX\nAUTHORIZATION\nREGISTRATION\nGUARANTEE\nOTHER"
+		},
+		{
+			"fieldname": "title",
+			"fieldtype": "Data",
+			"label": "Title"
+		},
+		{
+			"fieldname": "ref_no",
+			"fieldtype": "Data",
+			"label": "Ref No"
+		},
+		{
+			"fieldname": "issued_on",
+			"fieldtype": "Date",
+			"label": "Issued On"
+		},
+		{
+			"fieldname": "expires_on",
+			"fieldtype": "Date",
+			"label": "Expires On"
+		},
+		{
+			"fieldname": "status",
+			"fieldtype": "Select",
+			"label": "Status",
+			"options": "VERIFIED\nPENDING\nMISSING"
+		},
+		{
+			"fieldname": "department",
+			"fieldtype": "Link",
+			"label": "Phòng ban",
+			"options": "Department"
+		},
+		{
+			"fieldname": "branch",
+			"fieldtype": "Link",
+			"label": "Chi nhánh",
+			"options": "Branch"
+		}
+	],
+	"permissions": [
+		{
+			"role": "System Manager",
+			"read": 1,
+			"write": 1,
+			"create": 1,
+			"delete": 1
+		},
+		{
+			"role": "Employee",
+			"read": 1,
+			"print": 1,
+			"export": 1,
+			"report": 1
+		}
+	]
+}

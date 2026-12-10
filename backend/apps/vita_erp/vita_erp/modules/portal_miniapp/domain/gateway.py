@@ -1,4 +1,3 @@
-# ruff: noqa: E501, S105
 """Mini App Gateway: token riêng ký HMAC (hết hạn, scope), whitelist, rate-limit, appsecret_proof.
 
 `is_allowed(token_scope, doctype, action)` là cổng DUY NHẤT: mặc định từ chối. Token portal KHÔNG
@@ -18,6 +17,9 @@ from typing import Any
 from .errors import InvalidTokenError, RateLimitedError, ScopeDeniedError
 
 PORTAL_KIND = "portal"
+AUD_MINIAPP_CUSTOMER = (
+    "miniapp_customer"  # audience duy nhất của token Mini App (JWT-like, ký HMAC)
+)
 SCOPE_KB = "kb:read"
 SCOPE_CUSTOMER = "miniapp:customer"
 
@@ -58,6 +60,7 @@ class TokenClaims:
     scope: tuple[str, ...]
     expires_at: int
     kind: str = PORTAL_KIND
+    audience: str = AUD_MINIAPP_CUSTOMER
 
 
 def _b64(raw: bytes) -> str:
@@ -72,16 +75,32 @@ def _mac(secret: str, payload: str) -> str:
     return _b64(hmac.new(secret.encode(), payload.encode(), hashlib.sha256).digest())
 
 
-def sign_token(secret: str, subject: str, scope: Collection[str], now: int, ttl: int) -> str:
-    if not secret or ttl <= 0:
-        raise InvalidTokenError("Thiếu secret hoặc ttl không hợp lệ")
-    body = {"sub": subject, "scp": sorted(set(scope)), "exp": now + ttl, "knd": PORTAL_KIND}
+def sign_token(
+    secret: str,
+    subject: str,
+    scope: Collection[str],
+    now: int,
+    ttl: int,
+    audience: str = AUD_MINIAPP_CUSTOMER,
+) -> str:
+    if not secret or ttl <= 0 or not audience:
+        raise InvalidTokenError("Thiếu secret/audience hoặc ttl không hợp lệ")
+    body = {
+        "sub": subject,
+        "scp": sorted(set(scope)),
+        "exp": now + ttl,
+        "iat": now,
+        "knd": PORTAL_KIND,
+        "aud": audience,
+    }
     payload = _b64(json.dumps(body, separators=(",", ":"), sort_keys=True).encode())
     return f"{payload}.{_mac(secret, payload)}"
 
 
-def verify_token(secret: str, token: str, now: int) -> TokenClaims:
-    """Sai chữ ký/định dạng/hết hạn/không phải token portal -> InvalidTokenError."""
+def verify_token(
+    secret: str, token: str, now: int, audience: str = AUD_MINIAPP_CUSTOMER
+) -> TokenClaims:
+    """Sai chữ ký/định dạng/hết hạn/audience/không phải token portal -> InvalidTokenError."""
     if not secret or not isinstance(token, str) or token.count(".") != 1:  # pyright: ignore[reportUnnecessaryIsInstance]
         raise InvalidTokenError("Token không hợp lệ")
     payload, sig = token.split(".")
@@ -94,13 +113,16 @@ def verify_token(secret: str, token: str, now: int) -> TokenClaims:
     if not isinstance(data, dict):
         raise InvalidTokenError("Token hỏng")
     exp, scp, sub, kind = data.get("exp"), data.get("scp"), data.get("sub"), data.get("knd")  # pyright: ignore[reportUnknownMemberType, reportUnknownVariableType]
+    aud = data.get("aud")  # pyright: ignore[reportUnknownMemberType, reportUnknownVariableType]
     if kind != PORTAL_KIND or not isinstance(exp, int) or not isinstance(sub, str):
         raise InvalidTokenError("Token không phải token portal")
+    if not isinstance(aud, str) or not hmac.compare_digest(aud.encode(), audience.encode()):
+        raise InvalidTokenError("Sai audience token")
     if not isinstance(scp, list) or not all(isinstance(s, str) for s in scp):  # pyright: ignore[reportUnknownVariableType]
         raise InvalidTokenError("Scope token hỏng")
     if now >= exp:
         raise InvalidTokenError("Token đã hết hạn")
-    return TokenClaims(sub, tuple(scp), exp)  # pyright: ignore[reportUnknownArgumentType]
+    return TokenClaims(sub, tuple(scp), exp, PORTAL_KIND, aud)  # pyright: ignore[reportUnknownArgumentType]
 
 
 def sliding_allow(

@@ -1,4 +1,3 @@
-# ruff: noqa: E501
 """Nhận dữ liệu máy chấm công: HR/quản lý có quyền ghi mod_hrm; idempotent theo (người, giờ, nguồn)."""
 
 from __future__ import annotations
