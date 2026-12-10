@@ -23,4 +23,14 @@ export const treasuryRoutes: RouteRecordRaw[] = [
     component: () => import('./HandoverView.vue'),
     meta: { module: MODULE, requires: 'read', title: 'Bàn giao tiền thủ kho' },
   },
+  {
+    path: '/vita/treasury/vouchers',
+    component: () => import('./PaymentsView.vue'),
+    meta: { module: MODULE, requires: 'read', title: 'Phiếu chi' },
+  },
+  {
+    path: '/vita/treasury/receipts',
+    component: () => import('./ReceiptsView.vue'),
+    meta: { module: MODULE, requires: 'read', title: 'Đối chiếu phiếu thu' },
+  },
 ]

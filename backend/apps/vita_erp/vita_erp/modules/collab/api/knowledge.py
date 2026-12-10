@@ -30,7 +30,9 @@ def get_article(name: str) -> dict[str, Any]:
 @frappe.whitelist(methods=["POST"])
 @module_guard(M)
 @map_errors
-def save_article(title: str, answer: str, name: str = "", category: str = "", tags: str = "") -> dict[str, Any]:
+def save_article(
+    title: str, answer: str, name: str = "", category: str = "", tags: str = ""
+) -> dict[str, Any]:
     return svc.save_article(name, title, answer, category, tags)
 
 
@@ -44,7 +46,9 @@ def submit_article(name: str) -> dict[str, Any]:
 @frappe.whitelist(methods=["POST"])
 @module_guard(M)
 @map_errors
-def review_article(name: str, decision: str, note: str = "", make_public: Any = 0) -> dict[str, Any]:
+def review_article(
+    name: str, decision: str, note: str = "", make_public: Any = 0
+) -> dict[str, Any]:
     return svc.review_article(name, decision, note, str(make_public).lower() in ("1", "true"))
 
 

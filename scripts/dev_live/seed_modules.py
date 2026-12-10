@@ -388,3 +388,6 @@ def run_all() -> None:
     run_more()
     __import__(f"{__package__}.seed_C", fromlist=["run_c"]).run_c()  # Agent C
     __import__(f"{__package__}.seed_g072", fromlist=["run_g072"]).run_g072()  # G072 Thầu/MOQ
+
+    __import__(f"{__package__}.seed_gapJ", fromlist=["run_gapJ"]).run_gapJ()  # gap J
+    __import__(f"{__package__}.seed_gapL", fromlist=["run_gapL"]).run_gapL()  # gap L

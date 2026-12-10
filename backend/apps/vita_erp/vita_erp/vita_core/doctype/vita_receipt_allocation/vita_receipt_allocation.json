@@ -2,7 +2,7 @@
  "doctype": "DocType",
  "name": "Vita Receipt Allocation",
  "module": "Vita Core",
- "modified": "2026-12-10 00:00:00.000000",
+ "modified": "2026-12-09 00:00:00.000000",
  "engine": "InnoDB",
  "track_changes": 1,
  "issingle": 0,

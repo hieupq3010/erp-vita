@@ -803,3 +803,4 @@ def run_more() -> None:
         f"{__package__}.seed_B", fromlist=["run_B"]
     ).run_B()  # Agent B: kho, thầu, việc
     __import__(f"{__package__}.seed_D", fromlist=["run_D"]).run_D()  # Agent D: chính sách, quy tắc lương, sao kê, HĐĐT
+    __import__(f"{__package__}.seed_K", fromlist=["run_K"]).run_K()  # Agent K: báo cáo kế toán, phiếu chi, đối chiếu, webhook ngân hàng

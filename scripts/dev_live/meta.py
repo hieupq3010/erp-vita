@@ -147,7 +147,8 @@ STANDARD: dict[str, dict[str, Any]] = {
         "fields": _fields(
             "item_code warehouse batch_no actual_qty:Float is_cancelled:Check posting_date:Date "
             "posting_datetime:Datetime voucher_type voucher_no serial_and_batch_bundle "
-            "incoming_rate:Currency valuation_rate:Currency stock_value:Currency company"
+            "incoming_rate:Currency valuation_rate:Currency stock_value:Currency company "
+            "stock_value_difference:Currency"
         ),
     },
     "Serial and Batch Bundle": {
@@ -189,6 +190,22 @@ STANDARD: dict[str, dict[str, Any]] = {
         "is_submittable": 1,
         "fields": _fields(
             "customer company posting_date:Date due_date:Date grand_total:Currency "
+            "outstanding_amount:Currency status customer_name net_total:Currency "
+            "total_taxes_and_charges:Currency is_return:Check source"
+        )
+        + [_f("items", "Table", "Sales Invoice Item")],
+    },
+    "Sales Invoice Item": {
+        "istable": 1,
+        "fields": _fields(
+            "item_code item_name qty:Float net_amount:Currency amount:Currency"
+        ),
+    },
+    "Purchase Invoice": {
+        "autoname": "series:ACC-PINV-.YYYY.-.#####",
+        "is_submittable": 1,
+        "fields": _fields(
+            "supplier supplier_name company posting_date:Date grand_total:Currency "
             "outstanding_amount:Currency status"
         ),
     },

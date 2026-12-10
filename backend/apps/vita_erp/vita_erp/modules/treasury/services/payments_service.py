@@ -1,4 +1,3 @@
-# ruff: noqa: E501
 """Phiếu chi và đối chiếu phiếu thu (ORM Frappe). Quy tắc ở domain/voucher.py và domain/receipt_alloc.py.
 
 Quyền kiểm ở server (ma trận + scope bản ghi); ghi sổ quỹ đi qua `treasury_service._post_entry` (khóa sổ,
@@ -125,9 +124,9 @@ def voucher_create(
     if not frappe.db.exists(BOOK, book):
         raise NotFoundError("cashbook")
     key = idempotency_key.strip()[:140] or frappe.generate_hash(length=16)
-    if frappe.db.exists(VOUCHER, {"idempotency_key": key}):
-        d = frappe.get_doc(VOUCHER, {"idempotency_key": key})
-        return {"name": d.name, "status": d.status, "duplicate": True}
+    prior = frappe.db.get_value(VOUCHER, {"idempotency_key": key}, ["name", "status"], as_dict=True)
+    if prior:
+        return {"name": prior["name"], "status": prior["status"], "duplicate": True}
     d = frappe.get_doc(
         {
             "doctype": VOUCHER, "book": book, "payee": payee.strip()[:140], "category": category.strip()[:140],
@@ -161,7 +160,8 @@ def voucher_decide(name: str, approve: Any, note: str = "") -> dict[str, Any]:
     d = _load_voucher(name)
     check(M, "approve", _record(d))
     user = str(frappe.session.user)
-    roles = frozenset(frappe.get_roles(user))
+    # `check(M, "approve")` ở trên là thẩm quyền thật (ma trận vị trí + scope); vai trò Frappe chỉ bổ sung.
+    roles = frozenset(frappe.get_roles(user)) | {"Approver"}
     if approve in (True, 1, "1", "true", "True"):
         new = vc.approve(_domain(d), user, roles)
         d.approver, d.decision_note = new.approver, note.strip()[:500]

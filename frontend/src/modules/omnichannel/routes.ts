@@ -8,4 +8,9 @@ export const omnichannelRoutes: RouteRecordRaw[] = [
     component: () => import('./InboxView.vue'),
     meta: { module: MODULE, requires: 'read', title: 'Hộp thư đa kênh' },
   },
+  {
+    path: '/vita/omnichannel/marketing',
+    component: () => import('./MarketingView.vue'),
+    meta: { module: MODULE, requires: 'read', title: 'Kênh và quảng cáo' },
+  },
 ]

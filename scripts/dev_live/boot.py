@@ -91,6 +91,10 @@ def init(db_path: Path | None = None) -> object:
             # Zalo mô phỏng (adapter thật thay bằng đường dẫn khác ở site_config production)
             "vita_zalo_miniapp_auth_adapter": "dev_live.zalo_sim.build_adapter",
             "omni_webchat_allowed_origins": WEBCHAT_ORIGINS,
+            "vita_retail_otp_echo": True,  # dev-live: trả mã OTP trong phản hồi (không gọi mạng gửi SMS)
+            # Webhook ngân hàng dev (khóa thử cục bộ, không phải khóa thật)
+            "vita_sepay_api_key": "dev-sepay-key",
+            "vita_casso_secret": "dev-casso-secret",
         }
     )
     for name in meta.vita_doctypes():

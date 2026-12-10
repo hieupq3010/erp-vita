@@ -117,3 +117,19 @@ export interface CreateEventResult {
   name?: string
   conflicts: Conflict[]
 }
+
+export type RsvpAnswer = 'YES' | 'MAYBE' | 'NO'
+
+export interface EventDetail {
+  name: string
+  title: string
+  organizer: string
+  start: string
+  end: string
+  room: string
+  kind: string
+  status: string
+  attendees: { user: string; answer: RsvpAnswer | '' }[]
+  my_answer: RsvpAnswer | ''
+  can_rsvp: boolean
+}

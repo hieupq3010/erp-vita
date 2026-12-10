@@ -11,6 +11,7 @@ import frappe  # type: ignore[import-not-found]
 
 from vita_erp.vita_core.errors import InvalidArgumentError, NotFoundError
 from vita_erp.vita_core.frappe_api import check, write_audit
+from vita_erp.vita_core.integration_http import IntegrationNotConfiguredError
 from vita_erp.vita_core.integration_runtime import load_config
 
 from ..domain import adapters as ad
@@ -24,6 +25,18 @@ SPEND = "Vita Ad Spend"
 POST = "Vita Omni Post"
 CONV = "Vita Omni Conversation"
 SYNC_PRESETS = ("today", "yesterday")
+
+
+def _meta() -> MetaGraphClient:
+    """Adapter Meta thật; thiếu khoá thì 503 ERR_INTEGRATION_NOT_CONFIGURED (liệt kê TÊN khoá thiếu)."""
+    cfg = load_config("meta")
+    if not cfg.configured:
+        raise IntegrationNotConfiguredError(
+            "Chưa cấu hình Meta, thiếu: " + ", ".join(cfg.missing), provider="meta"
+        )
+    return MetaGraphClient(cfg)
+
+
 _PROVIDER = {ad.ZALO: "zalo", ad.FACEBOOK: "meta", ad.FB_ADS: "meta"}
 
 
@@ -60,8 +73,8 @@ def channel_overview() -> dict[str, Any]:
 def save_channel_account(data: dict[str, Any], name: str = "") -> dict[str, Any]:
     check(M, "manage_config")
     clean = ops.clean_channel_account(data)
-    dup = frappe.db.exists(
-        ACCOUNT, {"channel": clean["channel"], "account_id": clean["account_id"]}
+    dup = frappe.db.get_value(
+        ACCOUNT, {"channel": clean["channel"], "account_id": clean["account_id"]}, "name"
     )
     if name:
         if not frappe.db.exists(ACCOUNT, name):
@@ -125,7 +138,7 @@ def list_ad_spend(date_from: str = "", date_to: str = "", channel: str = "") -> 
             "orders",
             "revenue",
             "source",
-        ],  # fmt: skip
+        ],
         order_by="spend_date desc, campaign_id asc",
         limit_page_length=2000,
     )
@@ -155,7 +168,7 @@ def _upsert_spend(row: AdSpendRow) -> tuple[str, bool]:
         "clicks": row.clicks, "leads": row.leads, "orders": row.orders, "revenue": str(row.revenue),
         "source": row.source,
     }  # fmt: skip
-    existing = frappe.db.exists(SPEND, key)
+    existing = frappe.db.get_value(SPEND, key, "name")
     if existing:
         frappe.db.set_value(SPEND, existing, values)
         return str(existing), False
@@ -189,7 +202,7 @@ def sync_ad_spend(date_preset: str = "yesterday") -> dict[str, Any]:
         raise InvalidArgumentError("Chỉ đồng bộ được 'today' hoặc 'yesterday'")
     ad.ensure_enabled(ad.FB_ADS, enabled_channels())
     created = updated = 0
-    for i in MetaGraphClient(load_config("meta")).insights(date_preset, "campaign"):
+    for i in _meta().insights(date_preset, "campaign"):
         day = date.fromisoformat(i.date_start[:10]) if i.date_start else date.today()
         key = {"spend_date": day, "channel": ad.FB_ADS, "campaign_id": i.campaign_id}
         old = frappe.db.get_value(SPEND, key, ["leads", "orders", "revenue"], as_dict=True) or {}
@@ -234,12 +247,12 @@ def sync_posts(limit: int = 25) -> dict[str, Any]:
     ad.ensure_enabled(ad.FACEBOOK, enabled_channels())
     created = updated = 0
     now = datetime.now().isoformat(timespec="seconds")
-    for p in MetaGraphClient(load_config("meta")).posts(max(1, min(int(limit), 100))):
+    for p in _meta().posts(max(1, min(int(limit), 100))):
         values = {
             "channel": ad.FACEBOOK, "message": p.message[:5000], "created_time": p.created_time,
             "permalink": p.permalink, "synced_at": now,
         }  # fmt: skip
-        existing = frappe.db.exists(POST, {"post_id": p.post_id})
+        existing = frappe.db.get_value(POST, {"post_id": p.post_id}, "name")
         if existing:
             frappe.db.set_value(POST, existing, values)
             updated += 1
@@ -276,5 +289,5 @@ def post_comments(post_id: str, limit: int = 50) -> list[dict[str, Any]]:
             "message": c.message,
             "created_time": c.created_time,
         }
-        for c in MetaGraphClient(load_config("meta")).comments(pid, max(1, min(int(limit), 100)))
+        for c in _meta().comments(pid, max(1, min(int(limit), 100)))
     ]

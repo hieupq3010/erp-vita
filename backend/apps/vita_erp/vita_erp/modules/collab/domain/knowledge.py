@@ -29,7 +29,13 @@ _TRANSITIONS: dict[str, frozenset[str]] = {
     "archive": frozenset({PUBLISHED}),
     "restore": frozenset({ARCHIVED}),
 }
-_RESULT = {"submit": PENDING, "approve": PUBLISHED, "reject": REJECTED, "archive": ARCHIVED, "restore": DRAFT}
+_RESULT = {
+    "submit": PENDING,
+    "approve": PUBLISHED,
+    "reject": REJECTED,
+    "archive": ARCHIVED,
+    "restore": DRAFT,
+}
 
 
 def fold(text: str) -> str:

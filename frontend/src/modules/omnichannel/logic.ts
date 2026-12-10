@@ -44,3 +44,42 @@ export function filterConversations(items: readonly Conversation[], f: ConvFilte
     .filter((c) => q === '' || c.contact_name.toLowerCase().includes(q) || c.phone.includes(q))
     .sort((a, b) => b.unread - a.unread)
 }
+
+type Tone = 'neutral' | 'info' | 'warning' | 'success' | 'danger'
+const STATUS_TONE: Record<ConvStatus, Tone> = { OPEN: 'info', WAITING_CUSTOMER: 'warning', DONE: 'success' }
+export const statusTone = (s: ConvStatus): Tone => STATUS_TONE[s]
+
+/** "vừa xong", "5 phút", "3 giờ", "2 ngày" tính từ `iso` đến `now`; không đọc được thì rỗng. */
+export function ago(iso: string, now: Date = new Date()): string {
+  const t = Date.parse(iso.replace(' ', 'T'))
+  if (Number.isNaN(t)) return ''
+  const min = Math.max(0, Math.floor((now.getTime() - t) / 60000))
+  if (min < 1) return 'vừa xong'
+  if (min < 60) return `${min} phút`
+  if (min < 1440) return `${Math.floor(min / 60)} giờ`
+  return `${Math.floor(min / 1440)} ngày`
+}
+
+/** Số tiền VND hợp lệ để tạo link thanh toán: số nguyên dương, tối đa 100 tỷ. */
+export function validAmount(raw: string): boolean {
+  const t = raw.trim()
+  return /^\d{1,12}$/.test(t) && Number(t) > 0 && Number(t) <= 100_000_000_000
+}
+
+const PAYMENT_NOT_CONFIGURED = 'ERR_OMNI_PAYMENT_NOT_CONFIGURED'
+const INTEGRATION_NOT_CONFIGURED = 'ERR_INTEGRATION_NOT_CONFIGURED'
+
+/** Thông báo trung thực khi cổng/kênh chưa cấu hình (thay vì mã lỗi thô). */
+export function notConfiguredText(code: string): string | null {
+  if (code === PAYMENT_NOT_CONFIGURED) return 'Chưa cấu hình cổng thanh toán (PayOS). Nhờ quản trị bật module Quỹ và nhập khoá PayOS trong Cài đặt tích hợp.'
+  if (code === INTEGRATION_NOT_CONFIGURED) return 'Kênh/dịch vụ này chưa được cấu hình khoá kết nối. Nhờ quản trị nhập khoá trong Cài đặt tích hợp.'
+  return null
+}
+
+/** Dòng tin cho chat: IN bên trái, OUT bên phải. */
+export const isOutbound = (d: 'IN' | 'OUT'): boolean => d === 'OUT'
+
+export function fmtVnd(raw: string | number): string {
+  const n = Number(raw)
+  return Number.isFinite(n) ? `${Math.round(n).toLocaleString('vi-VN')} ₫` : '—'
+}

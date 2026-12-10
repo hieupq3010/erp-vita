@@ -64,7 +64,7 @@ def list_inbox(
             "modified",
             "ad_id",
             "post_id",
-        ],  # fmt: skip
+        ],
         order_by="modified desc",
         limit_page_length=1000,
     )

@@ -78,6 +78,8 @@ SYSTEM_MANAGER_ONLY = {
     "Vita E-Invoice", "Vita E-Invoice Log",
     # Tích hợp ngoài: token (Password) và lệnh PayOS chỉ đi qua service.
     "Vita Integration Token", "Vita PayOS Link",
+    # Phiếu chi, đối chiếu phiếu thu, sự kiện webhook ngân hàng: chỉ qua service treasury.
+    "Vita Payment Voucher", "Vita Receipt Allocation", "Vita Bank Webhook Event",
     # Bán lẻ/CTV: hồ sơ (PII, tài khoản ngân hàng), sổ hoa hồng, lô chi, OTP đăng ký.
     "Vita Partner", "Vita Commission Entry", "Vita Payout Batch", "Vita Partner Otp",
 }  # fmt: skip

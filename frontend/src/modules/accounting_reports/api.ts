@@ -7,7 +7,7 @@ const p = (fn: string): string => methodPath('mod_accounting_reports', `reports.
 export const runReport = (name: ReportName, company: string, start: string, end: string, group: SummaryGroup = 'item'): Promise<ReportResult> =>
   callMethod<ReportResult>(p('run_report'), { name, company, start, end, group })
 
-export interface ReportFile {
+interface ReportFile {
   filename: string
   content: string
   encoding: 'utf-8' | 'base64'

@@ -151,8 +151,8 @@ class PayoutLine:
 
 @dataclass
 class PayoutPlan:
-    lines: list[PayoutLine] = field(default_factory=list)
-    skipped: list[str] = field(default_factory=list)
+    lines: list[PayoutLine] = field(default_factory=list[PayoutLine])
+    skipped: list[str] = field(default_factory=list[str])
 
     @property
     def total_gross(self) -> Decimal:
@@ -215,7 +215,8 @@ def evaluate_hold(
         return hold, ZERO, []
     if violation:
         return ZERO, hold, ["Vi phạm giá đã xác nhận: mất toàn bộ phần giữ lại"]
-    lost, reasons = Decimal(0), []
+    lost = Decimal(0)
+    reasons: list[str] = []
     if enforce_shares and shares < min_shares:
         lost += Decimal("0.5")
         reasons.append(f"Chỉ {shares}/{min_shares} lượt chia sẻ nội dung: mất 50%")

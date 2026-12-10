@@ -58,7 +58,9 @@ def list_articles(q: str = "", status: str = "") -> dict[str, Any]:
     rows = [r for r in rows if _visible(r, me, reviewer)]
     counts = {s: 0 for s in kn.STATUSES}
     for r in rows:
-        counts[(r.get("status") or kn.DRAFT).lower()] = counts.get((r.get("status") or kn.DRAFT).lower(), 0) + 1
+        counts[(r.get("status") or kn.DRAFT).lower()] = (
+            counts.get((r.get("status") or kn.DRAFT).lower(), 0) + 1
+        )
     by_name = {r["name"]: r for r in rows}
     arts = [
         kn.Article(r["name"], r["title"], r.get("answer") or "", r.get("tags") or "", r.get("category") or "",
@@ -87,7 +89,9 @@ def _taken_slugs(except_name: str = "") -> set[str]:
     return {r["slug"] for r in rows if r.get("slug") and r["name"] != except_name}
 
 
-def save_article(name: str, title: str, answer: str, category: str = "", tags: str = "") -> dict[str, Any]:
+def save_article(
+    name: str, title: str, answer: str, category: str = "", tags: str = ""
+) -> dict[str, Any]:
     """Tạo (name rỗng) hoặc sửa. Chỉ tác giả hoặc người duyệt được sửa; bài đã xuất bản sửa xong quay về nháp."""
     d = kn.clean_draft(title, answer, category, tags)
     me = frappe.session.user
@@ -109,7 +113,10 @@ def save_article(name: str, title: str, answer: str, category: str = "", tags: s
     if doc.status == kn.PENDING:
         raise InvalidArgumentError("Bài đang chờ duyệt, không sửa được")
     doc.title, doc.answer, doc.category, doc.tags = d.title, d.answer, d.category, d.tags
-    if doc.status in (kn.PUBLISHED, kn.ARCHIVED):  # nội dung mới chưa được duyệt: ra khỏi cổng công khai
+    if doc.status in (
+        kn.PUBLISHED,
+        kn.ARCHIVED,
+    ):  # nội dung mới chưa được duyệt: ra khỏi cổng công khai
         doc.status, doc.is_public, doc.audience = kn.DRAFT, 0, kn.AUDIENCE_INTERNAL
     doc.save(ignore_permissions=True)
     write_audit(KB, name, "update")
@@ -134,7 +141,9 @@ def submit_article(name: str) -> dict[str, Any]:
     return {"name": name, "status": doc.status}
 
 
-def review_article(name: str, decision: str, note: str = "", make_public: bool = False) -> dict[str, Any]:
+def review_article(
+    name: str, decision: str, note: str = "", make_public: bool = False
+) -> dict[str, Any]:
     """Duyệt (`approve`) hoặc từ chối (`reject`, cần lý do). Người soạn/gửi duyệt không tự duyệt."""
     if decision not in ("approve", "reject"):
         raise InvalidArgumentError("decision phải là approve hoặc reject")

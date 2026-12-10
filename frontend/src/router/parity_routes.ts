@@ -71,6 +71,7 @@ export const PARITY_NAV: readonly ParityNavItem[] = [
   { id: 'crm-import', label: 'Nhập lead', module: 'mod_crm', route: '/vita/crm/import', category: KD, requires: 'create' },
   { id: 'crm-360', label: 'Khách hàng 360', module: 'mod_crm', route: '/vita/crm/customer360', category: KD },
   { id: 'omnichannel', label: 'Hộp thư đa kênh', module: 'mod_omnichannel', route: '/vita/omnichannel', category: KD },
+  { id: 'omnichannel-marketing', label: 'Kênh và quảng cáo', module: 'mod_omnichannel', route: '/vita/omnichannel/marketing', category: KD },
   { id: 'portal-kb', label: 'Cổng tri thức', module: 'mod_portal_miniapp', route: '/vita/portal/kb', category: KD },
   { id: 'portal-miniapp', label: 'Mini App', module: 'mod_portal_miniapp', route: '/vita/portal/miniapp', category: KD },
   { id: 'treasury', label: 'Sổ quỹ', module: 'mod_treasury', route: '/vita/treasury', category: TC },
@@ -106,6 +107,7 @@ export const PARITY_NAV: readonly ParityNavItem[] = [
   { id: 'chat', label: 'Chat', module: 'mod_collab', route: '/vita/chat', category: NS },
   { id: 'meetings', label: 'Cuộc họp', module: 'mod_collab', route: '/vita/meetings', category: NS },
   { id: 'calendar', label: 'Lịch', module: 'mod_collab', route: '/vita/calendar', category: NS },
+  { id: 'knowledge', label: 'Tri thức nội bộ', module: 'mod_collab', route: '/vita/knowledge', category: NS },
   { id: 'ai', label: 'Trợ lý AI', module: 'mod_ai_copilot', route: '/vita/ai', category: NS },
 ]
 

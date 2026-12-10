@@ -207,7 +207,7 @@ def _sales_summary(company: str, s: date, e: date, group: str) -> rp.Report:
     )  # fmt: skip
     lines = [
         rp.SalesItemLine(
-            sis[i.parent].posting_date, i.parent, (i.item_name or i.item_code or "").split(" – ")[0],
+            sis[i.parent].posting_date, i.parent, (i.item_name or i.item_code or "").split(" 2013 ")[0],
             str(sis[i.parent].get("source") or ""), _dec(i.qty), _dec(i.net_amount), _dec(i.amount),
         )
         for i in items
@@ -231,7 +231,7 @@ def _stock_movement(company: str, s: date, e: date) -> rp.Report:
     return rp.stock_movement(
         [
             rp.StockLedgerLine(
-                x.posting_date, (names.get(x.item_code) or x.item_code).split(" – ")[0],
+                x.posting_date, (names.get(x.item_code) or x.item_code).split(" 2013 ")[0],
                 (x.warehouse or "").rsplit(" - ", 1)[0], _dec(x.actual_qty), _dec(x.stock_value_difference),
             )
             for x in sle

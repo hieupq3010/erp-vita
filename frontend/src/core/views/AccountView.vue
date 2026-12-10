@@ -153,7 +153,7 @@ onMounted(() => {
       <h3 class="blabel">Thông báo đẩy</h3>
       <div class="push-panel" data-testid="push-panel" :data-state="pushState.kind">
         <span class="push-icon" :class="`is-${pushState.kind}`"><BaseIcon :name="pushState.kind === 'on' ? 'bell' : 'bellOff'" :size="20" /></span>
-        <div class="push-main">
+        <div class="push-main" aria-live="polite">
           <p class="push-title">Thông báo đẩy trên máy này <BaseStatusPill :label="pushState.label" :tone="pushState.tone" data-testid="push-status" /></p>
           <p v-if="pushState.message" class="hint" data-testid="push-reason">{{ pushState.message }}</p>
           <p v-if="pushCfg && pushCfg.subscribed > 0" class="hint" data-testid="push-devices">Tài khoản đang nhận thông báo trên {{ pushCfg.subscribed }}{{ pushCfg.max_devices ? ` / ${pushCfg.max_devices}` : '' }} máy.</p>

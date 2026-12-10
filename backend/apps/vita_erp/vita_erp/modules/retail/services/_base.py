@@ -49,7 +49,9 @@ def scope_of() -> dict[str, Any]:
 
 def record_of_doc(doc: Any) -> rbac.Record:
     return rbac.Record(
-        owner=doc.owner, department=getattr(doc, "department", None), branch=getattr(doc, "branch", None)
+        owner=doc.owner,
+        department=getattr(doc, "department", None),
+        branch=getattr(doc, "branch", None),
     )
 
 

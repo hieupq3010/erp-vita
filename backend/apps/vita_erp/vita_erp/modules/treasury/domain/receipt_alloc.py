@@ -1,4 +1,3 @@
-# ruff: noqa: E501
 """Phiếu thu: đối chiếu từng khoản vào chứng từ, giữ phần dư, sửa/bỏ đối chiếu. Hàm thuần, Decimal.
 
 Trạng thái và dung sai 1đ lấy từ `allocation.py`; ở đây thêm quy tắc theo từng chứng từ đích và phần dư.

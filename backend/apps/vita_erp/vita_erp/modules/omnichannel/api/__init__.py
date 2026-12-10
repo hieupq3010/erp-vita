@@ -22,9 +22,11 @@ from ..services import (
     handle_webhook,
     meta_challenge,
 )
+from ..services import inbox_service as inbox
 from ..services import (
     list_conversations as _list,
 )
+from ..services import marketing_service as mkt
 from ..services import (
     send_message as _send_message,
 )
@@ -34,9 +36,6 @@ from ..services import (
 from ..services import (
     sync_channel as _sync_channel,
 )
-
-from ..services import inbox_service as inbox
-from ..services import marketing_service as mkt
 
 M = "mod_omnichannel"
 

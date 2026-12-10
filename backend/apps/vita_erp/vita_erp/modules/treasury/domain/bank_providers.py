@@ -1,4 +1,3 @@
-# ruff: noqa: E501
 """Chuẩn hóa webhook SePay / Casso thành `BankTxn` (thuần stdlib, Decimal, không I/O).
 
 - SePay: header `Authorization: Apikey <khóa>`; thân JSON {id, gateway, transactionDate, accountNumber,
@@ -58,7 +57,10 @@ def verify_casso(
     if not secret:
         raise SignatureError("missing secret")
     if signature:
-        parts = dict(p.strip().partition("=")[::2] for p in signature.split(","))
+        parts: dict[str, str] = {}
+        for chunk in signature.split(","):
+            key, _, value = chunk.strip().partition("=")
+            parts[key] = value
         t, v1 = parts.get("t", ""), parts.get("v1", "")
         if not t.isdigit() or not v1:
             raise SignatureError("bad signature header")
@@ -141,6 +143,6 @@ def parse_casso(raw_body: bytes) -> tuple[BankTxn, ...]:
                 amount,
                 str(d.get("description") or "")[:1000],
                 str(d.get("transactionDateTime") or d.get("when") or ""),
-            )  # fmt: skip
+            )
         )
     return tuple(out)

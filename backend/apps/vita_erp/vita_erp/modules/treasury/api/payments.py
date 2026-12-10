@@ -1,4 +1,3 @@
-# ruff: noqa: E501
 """Endpoint phiếu chi, đối chiếu phiếu thu và webhook SePay/Casso.
 
 guard module -> map_errors -> service (service tự `check` quyền; webhook công khai tự xác thực khóa).

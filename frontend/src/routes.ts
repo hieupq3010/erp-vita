@@ -58,6 +58,14 @@ export const routes: RouteRecordRaw[] = [
   { path: '/vita', redirect: HOME_PATH },
   { path: '/vita/', redirect: HOME_PATH },
   page(HOME_PATH, 'mod_core', 'Tổng quan', () => import('./core/views/HomeView.vue')),
+  // Bán lẻ/CTV (gap L): màn riêng đặt TRƯỚC route theo mẫu chứng từ để `/vita/retail/promotions` vào trình soạn.
+  page('/vita/retail/promotions', 'mod_retail', 'Khuyến mại', () => import('./modules/retail/PromotionsView.vue')),
+  page('/vita/retail/orders', 'mod_retail', 'Đơn bán lẻ', () => import('./modules/retail/RetailOrdersView.vue')),
+  page('/vita/retail/partners', 'mod_retail', 'Cộng tác viên', () => import('./modules/retail/PartnersView.vue')),
+  page('/vita/retail/payouts', 'mod_retail', 'Lô chi hoa hồng', () => import('./modules/retail/PayoutsView.vue'), 'approve'),
+  page('/vita/retail/vouchers', 'mod_retail', 'Voucher và thẻ quà tặng', () => import('./modules/retail/VouchersView.vue')),
+  page('/vita/retail/subscriptions', 'mod_retail', 'Gói định kỳ', () => import('./modules/retail/SubscriptionsView.vue')),
+  page('/vita/retail/products', 'mod_retail', 'Sản phẩm và giá niêm yết', () => import('./modules/retail/ProductPricesView.vue')),
   ...CONFIGS.filter((c) => c !== tenderConfig && c !== callOffConfig).flatMap((c) => docRoutes(c)),
   ...docRoutes(tenderConfig, '/vita/tender/contracts'),
   ...docRoutes(callOffConfig, () => import('./modules/tender/CallOffView.vue')),
@@ -82,6 +90,7 @@ export const routes: RouteRecordRaw[] = [
   { path: '/vita/admin/modules', component: ModuleAdmin, meta: { module: 'mod_core', requires: 'lock_unlock', title: 'Bật/Tắt module' } },
   // Tài khoản: mọi người dùng đăng nhập đều có, không phụ thuộc ma trận module.
   { path: '/vita/account', component: () => import('./core/views/AccountView.vue'), meta: { title: 'Tài khoản của tôi' } },
+  page('/vita/admin/integrations', 'mod_core', 'Tích hợp ngoài', () => import('./modules/admin/IntegrationsSettingsPanel.vue'), 'lock_unlock'),
   page('/vita/admin/menu', 'mod_core', 'Menu theo vị trí', () => import('./modules/admin/MenuConfigView.vue'), 'lock_unlock'),
   { path: '/vita/admin/rbac', component: RbacMatrix, meta: { module: 'mod_core', requires: 'lock_unlock', title: 'Phân quyền vị trí' } },
   ...parityRoutes,

@@ -124,7 +124,7 @@ describe('calendar logic', () => {
 
 describe('collabRoutes', () => {
   it('khai báo module và quyền', () => {
-    expect(collabRoutes.length).toBe(4)
+    expect(collabRoutes.length).toBe(5)
     for (const r of collabRoutes) {
       expect(r.meta?.module).toBe('mod_collab')
       expect(r.meta?.requires).toBe('read')

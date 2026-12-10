@@ -285,7 +285,11 @@ class MockAdapter:
     """Chạy offline cho test: xác thực Bearer nếu `signed`; ghi lại tin gửi ra."""
 
     def __init__(
-        self, channel: str = ZALO, *, signed: bool = True, token: str = "mock-token"
+        self,
+        channel: str = ZALO,
+        *,
+        signed: bool = True,
+        token: str = "mock-token",
     ) -> None:
         self.channel = channel
         self._signed = signed

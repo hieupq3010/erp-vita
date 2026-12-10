@@ -133,14 +133,24 @@ _SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,79}$")
 def kb_get(slug: str) -> dict[str, Any]:
     """Công khai (guest): một bài theo slug (hoặc mã bài cũ chưa có slug). Chỉ bài đủ điều kiện công khai;
     bài nháp/nội bộ trả 404 như không tồn tại."""
-    from vita_erp.vita_core.errors import NotFoundError  # noqa: PLC0415
+    from vita_erp.vita_core.errors import NotFoundError
 
     gw.require_allowed((gw.SCOPE_KB,), KB_DOCTYPE, "read")
     _kb_limiter.enforce(_ip(), _now())
     key = (slug or "").strip()
     if not key or len(key) > 140:
         raise InvalidArgumentError("slug không hợp lệ")
-    fields = ["name", "title", "answer", "status", "is_public", "audience", "tags", "category", "slug"]
+    fields = [
+        "name",
+        "title",
+        "answer",
+        "status",
+        "is_public",
+        "audience",
+        "tags",
+        "category",
+        "slug",
+    ]
     rows = frappe.get_all(
         KB_DOCTYPE,
         filters={"slug": key} if _SLUG_RE.match(key) else {"name": key},

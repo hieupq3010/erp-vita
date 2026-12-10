@@ -71,12 +71,20 @@ def send_event_reminders(now: datetime | None = None) -> dict[str, int]:
     sent_meetings = 0
     rows = frappe.get_all(
         cs.MEETING,
-        filters={"status": ["!=", "CANCELLED"], "starts_at": [">", at], "calendar_event": ["in", ["", None]]},
+        filters={
+            "status": ["!=", "CANCELLED"],
+            "starts_at": [">", at],
+            "calendar_event": ["in", ["", None]],
+        },
         fields=["name", "title", "organizer", "starts_at", "room", "participants_json"],
         limit_page_length=500,
     )
     for m in rows:
-        start = m["starts_at"] if isinstance(m["starts_at"], datetime) else datetime.fromisoformat(str(m["starts_at"]))
+        start = (
+            m["starts_at"]
+            if isinstance(m["starts_at"], datetime)
+            else datetime.fromisoformat(str(m["starts_at"]))
+        )
         if not cal.due_reminders([(m["name"], start, MEETING_REMIND_MIN)], at, JOB_WINDOW_MIN):
             continue
         people = [m["organizer"], *cs._jload(m["participants_json"], {})]

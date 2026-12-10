@@ -168,6 +168,6 @@ def rsvp(name: str, answer: str) -> dict[str, Any]:
 @module_guard(M)
 @map_errors
 def get_event(name: str) -> dict[str, Any]:
-    from ..services import reminder_service  # noqa: PLC0415
+    from ..services import reminder_service
 
     return reminder_service.get_event(name)

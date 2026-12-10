@@ -1,4 +1,3 @@
-# ruff: noqa: E501
 """Webhook ngân hàng SePay / Casso: xác thực -> chuẩn hóa -> ghi sổ idempotent (ORM Frappe).
 
 Công khai (khách ngoài gọi) nên: thiếu/sai khóa = 400 và KHÔNG ghi gì; mỗi giao dịch có sự kiện

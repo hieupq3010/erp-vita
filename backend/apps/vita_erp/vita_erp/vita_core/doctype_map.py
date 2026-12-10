@@ -25,6 +25,7 @@ DOCTYPE_MODULE: dict[str, str] = {
     "Vita Customer Birthday": "mod_retail",
     "Vita Retail Order": "mod_retail",
     "Vita Subscription Plan": "mod_retail",
+    "Vita Price History": "mod_retail",
     "Vita Leave Request": "mod_hrm",
     "Vita Leave Balance": "mod_hrm",
     "Vita Checkin": "mod_hrm",
