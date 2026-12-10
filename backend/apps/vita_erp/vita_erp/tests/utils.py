@@ -391,6 +391,8 @@ def ensure_stock_settings() -> None:
         ("valuation_method", "FIFO"),
         ("stock_uom", "Nos"),
         ("item_naming_by", "Item Code"),
+        # ERPNext v16: Item.has_batch_no chỉ bật được khi công tắc này bật (v15 không có field này)
+        ("enable_serial_and_batch_no_for_item", 1),
     ):
         if meta.has_field(field) and not frappe.db.get_single_value("Stock Settings", field):
             frappe.db.set_single_value("Stock Settings", field, default)
