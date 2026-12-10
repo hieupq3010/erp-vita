@@ -24,10 +24,14 @@ from decimal import Decimal
 from typing import Any
 
 import frappe
-from frappe.tests.utils import FrappeTestCase
 
 from vita_erp.setup.custom_fields import ensure_custom_fields
 from vita_erp.vita_core import frappe_api, rbac, registry
+
+try:  # Frappe v16: FrappeTestCase đã deprecated, dùng IntegrationTestCase; v15 vẫn dùng FrappeTestCase
+    from frappe.tests import IntegrationTestCase as FrappeTestCase
+except ImportError:  # pragma: no cover - chỉ chạy trên Frappe v15
+    from frappe.tests.utils import FrappeTestCase
 
 MODULE_CONFIG_DT = "Vita Module Config"
 MATRIX_DT = "Vita Position Role Matrix"

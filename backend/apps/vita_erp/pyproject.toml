@@ -1,7 +1,7 @@
 [project]
 name = "vita_erp"
 authors = [{ name = "Novamed IT" }]
-description = "Vita ERP v2 - modular monolith tren Frappe v15"
+description = "Vita ERP v2 - modular monolith tren Frappe v16"
 requires-python = ">=3.11"
 dynamic = ["version"]
 

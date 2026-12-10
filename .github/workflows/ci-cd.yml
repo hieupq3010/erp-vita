@@ -113,7 +113,7 @@ jobs:
     timeout-minutes: 60
     services:
       mariadb:
-        image: mariadb:10.6
+        image: mariadb:11.8
         env:
           MARIADB_ROOT_PASSWORD: ci_root_pw
         ports: ["3306:3306"]
@@ -136,16 +136,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
-        with: { python-version: "3.11" }   # Frappe v15 chạy tốt nhất với 3.11; vita_erp yêu cầu >= 3.11
+        with: { python-version: "3.14" }   # Frappe v16 yêu cầu Python >=3.14,<3.15; vita_erp yêu cầu >= 3.11
       - uses: actions/setup-node@v4
-        with: { node-version: "20" }       # Frappe v15 cần Node 18/20
+        with: { node-version: "24" }       # Frappe v16 cần Node 24
       - name: Cache pip và yarn
         uses: actions/cache@v4
         with:
           path: |
             ~/.cache/pip
             ~/.cache/yarn
-          key: frappe15-deps-${{ runner.os }}-py311-node20-v1
+          key: frappe16-deps-${{ runner.os }}-py314-node24-v1
       - name: Gói hệ thống
         run: |
           sudo apt-get update
@@ -159,7 +159,7 @@ jobs:
           mysql --skip-ssl --host 127.0.0.1 --port 3306 -u root -p"$DB_ROOT_PASSWORD" -e "SET GLOBAL character_set_server='utf8mb4'; SET GLOBAL collation_server='utf8mb4_unicode_ci';"
       - name: Cài bench
         run: pip install frappe-bench
-      - name: Dựng bench + site (frappe v15, erpnext v15, vita_erp qua symlink)
+      - name: Dựng bench + site (frappe v16, erpnext v16, vita_erp qua symlink)
         run: bash deploy/test/run-tests.sh setup
       - name: Test FrappeTestCase (fail nếu 0 test chạy)
         run: bash deploy/test/run-tests.sh test
