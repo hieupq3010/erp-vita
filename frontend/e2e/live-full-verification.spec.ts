@@ -11,7 +11,7 @@ const TAG = `E2E${Date.now().toString(36).toUpperCase()}`
 /** Mỗi lần chạy dùng ngày riêng (cách hôm nay 100-399 ngày) để chạy lại trên cùng DB không đụng phiếu/sự kiện cũ. */
 const RUN_DAY = 100 + (Date.now() % 300)
 const PASSWORDS = new Map<string, string>(
-  (JSON.parse(readFileSync(resolve(process.cwd(), '../.local/dev_users.json'), 'utf8')) as { users: { user: string; password: string }[] }).users.map((u) => [u.user, u.password]),
+  (JSON.parse(readFileSync(resolve(process.env['VITA_DEV_LIVE_DIR'] ?? resolve(process.cwd(), '../.local'), 'dev_users.json'), 'utf8')) as { users: { user: string; password: string }[] }).users.map((u) => [u.user, u.password]),
 )
 
 const ADMIN = 'Administrator'
@@ -509,7 +509,7 @@ test('2.7 ThauKanban: tạo gói, kéo thả thẻ sang cột khác, F5 giữ tr
   await expect(p.locator('[data-column="thong_bao"]', { hasText: TAG })).toBeVisible()
   // lọc theo tên gói để bảng gọn: thả vào cột không bị cuộn tự động của SortableJS làm lệch
   await p.getByLabel('Tìm kiếm').fill(`${TAG} gói thầu kéo thả`)
-  await p.getByRole('button', { name: 'Lọc' }).click()
+  await p.getByRole('button', { name: 'Lọc', exact: true }).click()
   await expect(card).toBeVisible()
   // SortableJS cần chuỗi sự kiện chuột nhiều bước (dragTo một bước không đủ để kích hoạt dragover)
   await card.scrollIntoViewIfNeeded()

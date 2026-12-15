@@ -8,7 +8,7 @@ import { join, resolve } from 'node:path'
 const BASE = process.env['BASE'] ?? 'http://127.0.0.1:5210'
 const PROOF_DIR = resolve(process.cwd(), '../reports/live_visual_proof')
 const PASSWORDS = new Map<string, string>(
-  (JSON.parse(readFileSync(resolve(process.cwd(), '../.local/dev_users.json'), 'utf8')) as { users: { user: string; password: string }[] }).users.map((u) => [u.user, u.password]),
+  (JSON.parse(readFileSync(resolve(process.env['VITA_DEV_LIVE_DIR'] ?? resolve(process.cwd(), '../.local'), 'dev_users.json'), 'utf8')) as { users: { user: string; password: string }[] }).users.map((u) => [u.user, u.password]),
 )
 const ADMIN = 'Administrator'
 const SALES = 'sales@vita.local'

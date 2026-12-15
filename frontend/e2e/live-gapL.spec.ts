@@ -11,7 +11,7 @@ const PROOF_DIR = resolve(process.cwd(), '../reports/live_visual_proof')
 const TAG = `GL${Date.now().toString(36).toUpperCase()}`
 const CODE_TAG = TAG.slice(0, 8) // tiền tố mã voucher bị cắt còn 8 ký tự
 const PASSWORDS = new Map<string, string>(
-  (JSON.parse(readFileSync(resolve(process.cwd(), '../.local/dev_users.json'), 'utf8')) as { users: { user: string; password: string }[] }).users.map((u) => [u.user, u.password]),
+  (JSON.parse(readFileSync(resolve(process.env['VITA_DEV_LIVE_DIR'] ?? resolve(process.cwd(), '../.local'), 'dev_users.json'), 'utf8')) as { users: { user: string; password: string }[] }).users.map((u) => [u.user, u.password]),
 )
 const CEO = 'ceo@vita.local'
 const SMGR = 'sales.mgr@vita.local'
