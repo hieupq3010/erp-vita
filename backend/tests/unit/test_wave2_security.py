@@ -941,6 +941,35 @@ def test_projects_comment_apis_need_comment_action(core: Any, fake_frappe: Any) 
     assert not fake_frappe.store.get("Comment")
 
 
+def _work_item(fake_frappe: Any, name: str, **over: Any) -> Any:
+    vals: dict[str, Any] = dict(title="t", owner="admin@x", assigned_by="admin@x", assignee="", co_workers_json="[]",
+                                watchers_json="[]", department="D1", branch=None, status="Open", project=None)  # fmt: skip
+    vals.update(over)
+    fake_frappe.put("Vita Work Item", name, **vals)
+    return fake_frappe.get_doc("Vita Work Item", name)
+
+
+@pytest.mark.parametrize(
+    "over", [{"assignee": "me@x"}, {"assigned_by": "me@x"}, {"co_workers_json": '["me@x"]'}]
+)
+def test_project_move_scope_covers_assigner_assignee_and_coworker(
+    core: Any, fake_frappe: Any, over: dict[str, Any]
+) -> None:
+    """OWN_ONLY: người giao/nhận/hỗ trợ việc không phải `owner` bản ghi vẫn qua kiểm quyền ghi (move_item)."""
+    grant(core, "mod_projects", "write", S.OWN_ONLY)
+    ps = svc("projects.services.project_service")
+    doc = _work_item(fake_frappe, "WI-9", **over)
+    ps.check("mod_projects", "write", ps._record(doc))  # không ném
+
+
+def test_project_move_scope_denies_unrelated_user(core: Any, fake_frappe: Any) -> None:
+    grant(core, "mod_projects", "write", S.OWN_ONLY)
+    ps = svc("projects.services.project_service")
+    doc = _work_item(fake_frappe, "WI-10", assignee="other@x", co_workers_json='["x@x"]')
+    with pytest.raises(PermissionDeniedError):
+        ps.check("mod_projects", "write", ps._record(doc))
+
+
 # ---------------------------------------------------------------------------- vá ma trận khi thêm `comment`
 def _pr(pos: str, mod: str, act: str, scopes: str) -> ma.PositionRow:
     return ma.PositionRow(pos, mod, act, scopes)

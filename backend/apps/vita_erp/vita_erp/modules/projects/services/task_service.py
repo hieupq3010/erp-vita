@@ -27,17 +27,8 @@ _LIST_FIELDS = [*ps._FIELDS, "creation", "need_support", "late_reason"]
 
 
 def _record(doc: Any) -> Any:
-    """Người làm/hỗ trợ/theo dõi được coi là "của mình" để phạm vi OWN_ONLY áp dụng cho việc được giao."""
-    from vita_erp.vita_core import rbac
-
-    owner, user = doc.owner, frappe.session.user
-    if user != owner and (
-        user == getattr(doc, "assignee", None)
-        or user in ps._set(getattr(doc, "co_workers_json", None))
-        or user in ps._set(getattr(doc, "watchers_json", None))
-    ):
-        owner = user
-    return rbac.Record(owner=owner, department=getattr(doc, "department", None), branch=None)
+    """Dùng chung với project_service: người giao/nhận/hỗ trợ/theo dõi được coi là "của mình" (OWN_ONLY)."""
+    return ps._record(doc)
 
 
 def _today() -> date:
