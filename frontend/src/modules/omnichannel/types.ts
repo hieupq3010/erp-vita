@@ -56,6 +56,7 @@ export interface ConversationDetail {
   ad_id: string
   post_id: string
   note: string
+  lead: string
   messages: ChatMsg[]
 }
 

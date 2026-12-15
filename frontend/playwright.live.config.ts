@@ -4,7 +4,7 @@ import { defineConfig } from '@playwright/test'
 // Chạy: cd frontend && BASE=http://127.0.0.1:5210 npx playwright test -c playwright.live.config.ts
 export default defineConfig({
   testDir: 'e2e',
-  testMatch: /live-(full-verification|kanban-dnd|shell-icons|wave3-ui|g072|push|integrations|gapK|gapJ|gapL|gapM)\.spec\.ts$/,
+  testMatch: /live-(full-verification|kanban-dnd|shell-icons|wave3-ui|g072|push|integrations|gapK|gapJ|gapL|gapM|wave2-a3)\.spec\.ts$/,
   fullyParallel: false,
   workers: 1,
   retries: 0,

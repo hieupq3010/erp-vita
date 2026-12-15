@@ -211,6 +211,14 @@ def create_customer_inline(fields: Any, force: Any = 0) -> dict[str, Any]:
     return cust.create_customer(_json(fields, {}), _flag(force))
 
 
+@frappe.whitelist()
+@module_guard(M)
+@map_errors
+def list_provinces() -> list[str]:
+    """34 tỉnh, thành sau sáp nhập (chọn khi tạo khách mới trong form deal)."""
+    return cust.list_provinces()
+
+
 # ---------------------------------------------------------------- phiếu kỹ thuật
 @frappe.whitelist(methods=["POST"])
 @module_guard(M)

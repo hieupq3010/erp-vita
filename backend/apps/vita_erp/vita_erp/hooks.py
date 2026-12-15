@@ -47,8 +47,14 @@ doc_events = {
         # Đơn bán đã duyệt -> việc kho (hook tự kiểm cờ mod_inventory_ops)
         "on_submit": "vita_erp.modules.inventory_ops.services.wms_service.on_sales_order_submit",
     },
+    # status <-> giai_doan gói thầu luôn khớp ở mọi đường sửa (hook tự kiểm cờ mod_tender_kanban)
+    "Vita Tender Package": {
+        "validate": "vita_erp.modules.tender_kanban.services.package_hooks.reconcile_stage",
+    },
     "Vita Sales Quotation": {
         "on_cancel": "vita_erp.modules.inventory.services.reservation_hooks.on_document_cancel",
+        # Đơn bán VITA = báo giá đã xác nhận -> việc kho; huỷ đơn -> huỷ việc (hook tự kiểm cờ mod_inventory_ops)
+        "on_update": "vita_erp.modules.inventory_ops.services.wms_service.on_quotation_update",
     },
 }
 

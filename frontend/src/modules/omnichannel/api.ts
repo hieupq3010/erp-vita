@@ -31,6 +31,9 @@ export const getConversation = (conv: string): Promise<ConversationDetail> => ca
 
 export const sendReply = (conv: string, text: string): Promise<{ name: string; external_id: string }> => callMethod(p('send_reply'), { conv, text })
 
+export const createLeadFromConversation = (conv: string): Promise<{ name: string; lead: string; created: boolean; lead_owner?: string }> =>
+  callMethod(p('create_lead_from_conversation'), { conv })
+
 export const updateContact = (conv: string, patch: ContactPatch): Promise<Record<string, string>> => callMethod(p('update_contact'), { conv, ...patch })
 
 export const tagAttribution = (conv: string, adId: string, postId: string): Promise<{ ad_id: string; post_id: string }> =>

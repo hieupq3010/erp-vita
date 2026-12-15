@@ -15,7 +15,7 @@ from vita_erp.vita_core.frappe_api import can, check, requested_modules, write_a
 
 from ..domain import inbox_ops as ops
 from ..domain.inbox import STATUSES
-from ..ports import payment_link_port
+from ..ports import crm_port, payment_link_port
 from . import CONV, MSG, M, send_message
 
 SNIPPET = 90
@@ -133,6 +133,7 @@ def get_conversation(conv: str, limit: int = 100) -> dict[str, Any]:
         "ad_id": doc.ad_id or "",
         "post_id": doc.post_id or "",
         "note": doc.note or "",
+        "lead": getattr(doc, "lead", "") or "",
         "messages": [
             {
                 "name": m["name"],
@@ -202,3 +203,20 @@ def send_payment_link(conv: str, amount: str, order_ref: str = "") -> dict[str, 
         CONV, conv, "send_payment_link", {"order_code": link.order_code, "amount": str(amt)}
     )
     return {"name": conv, "order_code": link.order_code, "checkout_url": link.url, **sent}
+
+
+def create_lead_from_conversation(conv: str) -> dict[str, Any]:
+    """Tạo lead CRM từ hội thoại (Port, không import module CRM). Đã gắn lead thì trả lead cũ; cùng SĐT với lead
+    đang mở thì dùng lại. CRM tắt hoặc người gọi không có quyền tạo lead -> lỗi thật (409/403)."""
+    check(M, "write")
+    doc = _conv(conv)
+    have = str(doc.get("lead") or "")
+    if have:
+        return {"name": conv, "lead": have, "created": False}
+    name, phone = str(doc.contact_name or "").strip(), str(doc.phone or "").strip()
+    if not name and not phone:
+        raise InvalidArgumentError("Hội thoại chưa có tên hoặc số điện thoại: cập nhật liên hệ trước khi tạo lead")
+    ref = crm_port(requested_modules()).ensure_lead(source=ops.lead_source(str(doc.channel)), phone=phone, name=name)
+    frappe.db.set_value(CONV, conv, "lead", ref.name)
+    write_audit(CONV, conv, "create_lead", {"lead": ref.name, "created": ref.created})
+    return {"name": conv, "lead": ref.name, "created": ref.created, "lead_owner": ref.owner}

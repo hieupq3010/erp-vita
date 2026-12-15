@@ -747,6 +747,31 @@ def _enabled() -> bool:
     return bool(effective_state(requested_modules()).get(MODULE, False))
 
 
+def _create_order_job(order: str, recipient: str, warehouse: str, lines: list[dict[str, Any]]) -> None:
+    """Tạo việc kho cho một đơn bán (idempotent theo mã đơn)."""
+    if not lines:
+        return
+    payload = {
+        **ops._job_payload(jobmod.Job(job_id=_job_id(order), recipient=recipient)),
+        "warehouse": warehouse, "owner": "", "lines": _lines_json(lines), "order_ref": order,
+    }  # fmt: skip
+    ops._create("JOB", jobmod.Stage.NEED_PICK.value, payload, f"job:{_job_id(order)}", system=True)
+
+
+def _cancel_order_job(order: str) -> None:
+    """Huỷ việc kho của đơn nếu còn huỷ được; việc đang giao/đã xong giữ nguyên (ghi nhật ký)."""
+    name = frappe.db.get_value(DOCTYPE, {"idempotency_key": f"job:{_job_id(order)}"}, "name")
+    if not name:
+        return
+    d, p = _load(name, "JOB", lock=True)
+    try:
+        nj = jobmod.cancel(ops._job_from(p, d.status))
+    except InvalidTransitionError:
+        write_audit(DOCTYPE, name, "so_cancel_ignored", {"stage": d.status})
+        return
+    ops._save(d, nj.stage.value, {**p, **ops._job_payload(nj)})
+
+
 def on_sales_order_submit(doc: Any, _method: str | None = None) -> None:
     """Hook doc_events Sales Order.on_submit: tạo việc kho (idempotent theo mã đơn); tự kiểm cờ module."""
     if not _enabled():
@@ -760,11 +785,28 @@ def on_sales_order_submit(doc: Any, _method: str | None = None) -> None:
     if not lines:
         return
     wh = doc.get("set_warehouse") or (doc.get("items") or [None])[0].get("warehouse") or ""
-    payload = {
-        **ops._job_payload(jobmod.Job(job_id=_job_id(doc.name), recipient=doc.get("customer_name") or doc.get("customer") or "")),
-        "warehouse": wh, "owner": "", "lines": _lines_json(lines), "order_ref": doc.name,
-    }  # fmt: skip
-    ops._create("JOB", jobmod.Stage.NEED_PICK.value, payload, f"job:{_job_id(doc.name)}")
+    _create_order_job(doc.name, doc.get("customer_name") or doc.get("customer") or "", wh, lines)
+
+
+def on_quotation_update(doc: Any, _method: str | None = None) -> None:
+    """Hook doc_events "Vita Sales Quotation".on_update: đơn bán VITA là báo giá đã xác nhận. Xác nhận -> việc kho
+    "Cần soạn" (idempotent theo mã đơn); huỷ đơn -> huỷ việc nếu còn huỷ được. Tự kiểm cờ module."""
+    if not _enabled():
+        return
+    status = str(doc.get("status") or "")
+    if status == "Cancelled":
+        _cancel_order_job(doc.name)
+        return
+    if status != "Confirmed":
+        return
+    rows = json.loads(doc.get("lines_json") or "[]")
+    lines = [
+        {"item": str(r["item"]), "qty": str(r["qty"]), "lot": "", "deadline": ""}
+        for r in rows
+        if r.get("item") and Decimal(str(r.get("qty") or 0)) > 0
+    ]  # fmt: skip
+    wh = next((str(r["warehouse"]) for r in rows if r.get("warehouse")), "")
+    _create_order_job(doc.name, str(doc.get("customer") or ""), wh, lines)
 
 
 def _job_id(order: str) -> str:
@@ -775,16 +817,7 @@ def on_sales_order_cancel(doc: Any, _method: str | None = None) -> None:
     """Hook Sales Order.on_cancel: huỷ việc kho nếu còn huỷ được; việc đang giao/đã xong giữ nguyên."""
     if not _enabled():
         return
-    name = frappe.db.get_value(DOCTYPE, {"idempotency_key": f"job:{_job_id(doc.name)}"}, "name")
-    if not name:
-        return
-    d, p = _load(name, "JOB", lock=True)
-    try:
-        nj = jobmod.cancel(ops._job_from(p, d.status))
-    except InvalidTransitionError:
-        write_audit(DOCTYPE, name, "so_cancel_ignored", {"stage": d.status})
-        return
-    ops._save(d, nj.stage.value, {**p, **ops._job_payload(nj)})
+    _cancel_order_job(doc.name)
 
 
 def purge_expired_pii() -> int:
