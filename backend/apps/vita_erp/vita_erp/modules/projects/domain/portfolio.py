@@ -199,7 +199,9 @@ def suggest_milestone_shift(
         return None
     n_late = max(late) if late else 0
     reason = (
-        f"{len(late)} việc con chậm tối đa {n_late} ngày" if late else "Hạn việc con muộn hơn hạn mốc"
+        f"{len(late)} việc con chậm tối đa {n_late} ngày"
+        if late
+        else "Hạn việc con muộn hơn hạn mốc"
     )
     return MilestoneSuggestion(new_due, len(late), n_late, reason)
 

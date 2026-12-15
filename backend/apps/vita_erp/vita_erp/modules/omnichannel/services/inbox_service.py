@@ -215,8 +215,12 @@ def create_lead_from_conversation(conv: str) -> dict[str, Any]:
         return {"name": conv, "lead": have, "created": False}
     name, phone = str(doc.contact_name or "").strip(), str(doc.phone or "").strip()
     if not name and not phone:
-        raise InvalidArgumentError("Hội thoại chưa có tên hoặc số điện thoại: cập nhật liên hệ trước khi tạo lead")
-    ref = crm_port(requested_modules()).ensure_lead(source=ops.lead_source(str(doc.channel)), phone=phone, name=name)
+        raise InvalidArgumentError(
+            "Hội thoại chưa có tên hoặc số điện thoại: cập nhật liên hệ trước khi tạo lead"
+        )
+    ref = crm_port(requested_modules()).ensure_lead(
+        source=ops.lead_source(str(doc.channel)), phone=phone, name=name
+    )
     frappe.db.set_value(CONV, conv, "lead", ref.name)
     write_audit(CONV, conv, "create_lead", {"lead": ref.name, "created": ref.created})
     return {"name": conv, "lead": ref.name, "created": ref.created, "lead_owner": ref.owner}

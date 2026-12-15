@@ -75,6 +75,13 @@ export function isoDate(days: number): string {
   return new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10)
 }
 
+/** Ngày làm việc (T2-T6) gần nhất kể từ hôm nay + `days`; tránh cuối tuần làm đơn nghỉ không có ngày công. */
+export function isoWorkday(days: number): string {
+  const d = new Date(Date.now() + days * 86_400_000)
+  while (d.getUTCDay() === 0 || d.getUTCDay() === 6) d.setUTCDate(d.getUTCDate() + 1)
+  return d.toISOString().slice(0, 10)
+}
+
 const status = (page: Page) => page.getByTestId('doc-detail').getByTestId('status-badge').first()
 
 export async function expectStatus(page: Page, text: string): Promise<void> {

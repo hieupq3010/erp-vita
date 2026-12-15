@@ -216,7 +216,11 @@ def create_task(title: str, assignee: str = "", co_workers: Any = None, watchers
     if description.strip():
         frappe.db.set_value(ITEM, res["name"], "description", description.strip()[:5000])
     if link_doctype.strip():
-        frappe.db.set_value(ITEM, res["name"], {"link_doctype": link_doctype.strip()[:140], "link_name": link_name.strip()[:140]})
+        frappe.db.set_value(
+            ITEM,
+            res["name"],
+            {"link_doctype": link_doctype.strip()[:140], "link_name": link_name.strip()[:140]},
+        )
     for a in attachments or []:
         add_attachment(
             res["name"],
@@ -233,7 +237,17 @@ def linked_tasks(link_doctype: str, link_name: str) -> list[dict[str, Any]]:
     rows = frappe.get_all(
         ITEM,
         filters={"link_doctype": link_doctype, "link_name": link_name},
-        fields=["name", "title", "status", "assignee", "due_date", "assigned_by", "owner", "co_workers_json", "watchers_json"],
+        fields=[
+            "name",
+            "title",
+            "status",
+            "assignee",
+            "due_date",
+            "assigned_by",
+            "owner",
+            "co_workers_json",
+            "watchers_json",
+        ],
         order_by="modified desc",
         limit_page_length=100,
     )

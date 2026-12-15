@@ -1199,7 +1199,9 @@ def _client_get_count(doctype: str, filters: Any = None, **_kw: Any) -> int:
 
 
 # ---------------------------------------------------------------- xác thực (phiên + mật khẩu) do server dev-live cấp
-AUTH_BACKEND: Any = None  # server.App tự gắn vào (check_password/set_password/clear_sessions)
+AUTH_BACKEND: Any = (
+    None  # server.App tự gắn vào (check_password/set_password/clear_sessions)
+)
 
 
 def clear_sessions(

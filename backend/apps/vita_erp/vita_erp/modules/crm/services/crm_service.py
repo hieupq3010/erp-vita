@@ -140,10 +140,24 @@ def ensure_channel_lead(source: str, phone: str, name: str) -> dict[str, Any]:
     if not label:
         raise InvalidArgumentError("Cần tên hoặc số điện thoại của khách để tạo lead")
     if canon:
-        for r in frappe.get_all(LEAD, fields=["name", "mobile_no", "status", "lead_owner", "is_deleted"], limit_page_length=5000):
-            if not r.get("is_deleted") and ld.is_open(str(r.get("status") or "")) and canonical_phone(str(r.get("mobile_no") or "")) == canon:
-                return {"name": r["name"], "created": False, "lead_owner": r.get("lead_owner") or ""}
-    res = create_lead({"lead_name": label, "mobile_no": canon or "", "source": source}, auto_assign=True)
+        for r in frappe.get_all(
+            LEAD,
+            fields=["name", "mobile_no", "status", "lead_owner", "is_deleted"],
+            limit_page_length=5000,
+        ):
+            if (
+                not r.get("is_deleted")
+                and ld.is_open(str(r.get("status") or ""))
+                and canonical_phone(str(r.get("mobile_no") or "")) == canon
+            ):
+                return {
+                    "name": r["name"],
+                    "created": False,
+                    "lead_owner": r.get("lead_owner") or "",
+                }
+    res = create_lead(
+        {"lead_name": label, "mobile_no": canon or "", "source": source}, auto_assign=True
+    )
     owner = str(res["lead_owner"])
     if owner and owner != frappe.session.user:
         notify.notify([owner], "lead.channel", f"Khách mới nhắn qua {source}: {label}", "Mở lead để trả lời.",

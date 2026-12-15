@@ -225,7 +225,10 @@ def clean_channel_account(data: Mapping[str, Any]) -> dict[str, Any]:
 
 
 LEAD_SOURCE_BY_CHANNEL: dict[str, str] = {
-    "zalo": "Zalo", "facebook": "Facebook Ads", "webchat": "Webchat", "telephony": "Khác",
+    "zalo": "Zalo",
+    "facebook": "Facebook Ads",
+    "webchat": "Webchat",
+    "telephony": "Khác",
 }  # nhãn khớp `crm.domain.lead.LEAD_SOURCES` (không import module khác)
 
 

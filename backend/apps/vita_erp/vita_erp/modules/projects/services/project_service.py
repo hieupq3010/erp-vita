@@ -113,7 +113,9 @@ _PROJECT_FIELDS = [
 
 def involved_users(p: dict[str, Any]) -> frozenset[str]:
     """Người thuộc phạm vi dự án: quản lý, người bảo trợ, thành viên (nguồn: quyền dự án theo người tham gia/bảo trợ)."""
-    return frozenset(u for u in (p.get("manager"), p.get("sponsor"), *_set(p.get("members_json"))) if u)
+    return frozenset(
+        u for u in (p.get("manager"), p.get("sponsor"), *_set(p.get("members_json"))) if u
+    )
 
 
 def visible_projects() -> list[dict[str, Any]]:
@@ -200,7 +202,11 @@ def _view(
 
 # ------------------------------------------------------------ Dự án
 def create_project(
-    title: str, manager: str = "", due_date: str = "", link_doctype: str = "", link_name: str = "",
+    title: str,
+    manager: str = "",
+    due_date: str = "",
+    link_doctype: str = "",
+    link_name: str = "",
     sponsor: str = "",
 ) -> dict[str, Any]:
     check(MODULE, "create")
@@ -395,12 +401,23 @@ def _new_comment_tasks(names: list[str], user: str) -> int:
         return 0
     cm = frappe.get_all(
         "Comment",
-        filters={"reference_doctype": ITEM, "comment_type": "Comment", "reference_name": ["in", names]},
+        filters={
+            "reference_doctype": ITEM,
+            "comment_type": "Comment",
+            "reference_name": ["in", names],
+        },
         fields=["reference_name", "owner", "creation"],
         limit_page_length=5000,
     )
-    seen_rows = frappe.get_all(ITEM, filters={"name": ["in", names]}, fields=["name", "seen_json"], limit_page_length=len(names))
-    seen = {r["name"]: (json.loads(r["seen_json"]) if r.get("seen_json") else {}) for r in seen_rows}
+    seen_rows = frappe.get_all(
+        ITEM,
+        filters={"name": ["in", names]},
+        fields=["name", "seen_json"],
+        limit_page_length=len(names),
+    )
+    seen = {
+        r["name"]: (json.loads(r["seen_json"]) if r.get("seen_json") else {}) for r in seen_rows
+    }
     return dl.count_tasks_with_new_comments(
         [(c["reference_name"], c["owner"], str(c["creation"])) for c in cm], seen, user
     )

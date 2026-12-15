@@ -71,9 +71,12 @@ def overview() -> dict[str, Any]:
         ]
         rk = [(r.get("status") or "Open", int(r.get("score") or 0)) for r in _risk_rows(p["name"])]
         doc_members = _members(frappe.db.get_value(PROJECT, p["name"], "members_json"))
-        involved = user in (p.get("manager"), p.get("sponsor"), p.get("owner"), *doc_members) or any(
-            user in (r.get("assignee"), r.get("assigned_by")) for r in mine
-        )
+        involved = user in (
+            p.get("manager"),
+            p.get("sponsor"),
+            p.get("owner"),
+            *doc_members,
+        ) or any(user in (r.get("assignee"), r.get("assigned_by")) for r in mine)
         cards.append({
             "name": p["name"], "title": p["title"], "manager": p.get("manager"),
             "status": p["status"], "due_date": str(p["due_date"]) if p.get("due_date") else None,
@@ -95,7 +98,9 @@ def overview() -> dict[str, Any]:
 def project_detail(name: str) -> dict[str, Any]:
     doc = base._get(PROJECT, name)
     if frappe.session.user in base.involved_users(doc.as_dict()):
-        check(MODULE, "read")  # quản lý/bảo trợ/thành viên đọc dự án của mình (không xét phạm vi chủ)
+        check(
+            MODULE, "read"
+        )  # quản lý/bảo trợ/thành viên đọc dự án của mình (không xét phạm vi chủ)
     else:
         check(
             MODULE,
@@ -122,11 +127,19 @@ def project_detail(name: str) -> dict[str, Any]:
         if not r.get("is_milestone"):
             continue
         late, soon = pf.milestone_flags(_d(r.get("due_date")), r["status"], today)
-        sug = pf.suggest_milestone_shift(
-            _d(r.get("due_date")),
-            [(_d(k.get("due_date")), k["status"]) for k in rows.values() if k.get("parent_item") == r["name"]],
-            today,
-        ) if r["status"] not in ("Completed", "Cancelled") else None
+        sug = (
+            pf.suggest_milestone_shift(
+                _d(r.get("due_date")),
+                [
+                    (_d(k.get("due_date")), k["status"])
+                    for k in rows.values()
+                    if k.get("parent_item") == r["name"]
+                ],
+                today,
+            )
+            if r["status"] not in ("Completed", "Cancelled")
+            else None
+        )
         milestones.append({
             "name": r["name"], "title": r["title"], "due_date": str(r["due_date"]) if r.get("due_date") else None,
             "status": r["status"], "late": late, "soon": soon, "assignee": r.get("assignee"),

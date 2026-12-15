@@ -98,7 +98,14 @@ def get_meeting(name: str) -> dict[str, Any]:
 @map_errors
 def create_meeting(title: str, starts_at: str, ends_at: str, participants: Any = None, agenda: Any = None, room: str = "", meeting_link: str = "", remind_minutes: Any = 15) -> dict[str, Any]:  # fmt: skip
     return svc.create_meeting(
-        title, starts_at, ends_at, _json(participants, {}), _json(agenda, []), room, meeting_link, int(remind_minutes)
+        title,
+        starts_at,
+        ends_at,
+        _json(participants, {}),
+        _json(agenda, []),
+        room,
+        meeting_link,
+        int(remind_minutes),
     )
 
 

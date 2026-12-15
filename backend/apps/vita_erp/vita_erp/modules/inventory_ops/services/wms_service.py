@@ -747,7 +747,9 @@ def _enabled() -> bool:
     return bool(effective_state(requested_modules()).get(MODULE, False))
 
 
-def _create_order_job(order: str, recipient: str, warehouse: str, lines: list[dict[str, Any]]) -> None:
+def _create_order_job(
+    order: str, recipient: str, warehouse: str, lines: list[dict[str, Any]]
+) -> None:
     """Tạo việc kho cho một đơn bán (idempotent theo mã đơn)."""
     if not lines:
         return
