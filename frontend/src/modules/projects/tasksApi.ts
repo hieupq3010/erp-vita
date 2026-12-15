@@ -5,6 +5,7 @@ import type {
   AttachmentIn,
   Frequency,
   LatestDigest,
+  LinkedTask,
   MyDigest,
   MyTasks,
   NewTask,
@@ -32,7 +33,12 @@ export const createTask = (n: NewTask): Promise<{ name: string }> =>
     start_date: n.start_date,
     checklist: js(n.checklist),
     attachments: js(n.attachments),
+    link_doctype: n.link_doctype ?? '',
+    link_name: n.link_name ?? '',
   })
+
+export const linkedTasks = (linkDoctype: string, linkName: string): Promise<LinkedTask[]> =>
+  callMethod<LinkedTask[]>(t('linked_tasks'), { link_doctype: linkDoctype, link_name: linkName })
 
 export const moveTask = (name: string, target: ColumnId, reason = ''): Promise<unknown> => callMethod(t('move_task'), { name, target, reason })
 export const toggleCheck = (name: string, index: number, done: boolean): Promise<unknown> => callMethod(t('toggle_check'), { name, index, done: done ? 1 : 0 })

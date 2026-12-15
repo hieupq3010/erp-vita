@@ -7,11 +7,13 @@ import type {
   ChatMessage,
   Conflict,
   CreateEventResult,
+  CreateMeetingResult,
   EventDetail,
   EventReminder,
   FinalizeResult,
   MeetingDetail,
   MeetingRole,
+  MeetingRoom,
   MeetingSummary,
   RsvpAnswer,
   ThreadItem,
@@ -56,10 +58,19 @@ export function createMeeting(m: {
   startsAt: string
   endsAt: string
   room: string
+  meetingLink: string
+  remindMinutes: number
   participants: Record<string, MeetingRole>
   agenda: { title: string; presenter: string; minutes: number; conclusion: string }[]
-}): Promise<{ name: string }> {
-  return callMethod(p('create_meeting'), { title: m.title, starts_at: m.startsAt, ends_at: m.endsAt, room: m.room, participants: m.participants, agenda: m.agenda })
+}): Promise<CreateMeetingResult> {
+  return callMethod(p('create_meeting'), {
+    title: m.title, starts_at: m.startsAt, ends_at: m.endsAt, room: m.room, meeting_link: m.meetingLink,
+    remind_minutes: m.remindMinutes, participants: m.participants, agenda: m.agenda,
+  })
+}
+
+export function listRooms(): Promise<MeetingRoom[]> {
+  return callMethod<MeetingRoom[]>(p('list_rooms'), {})
 }
 
 export function getMeeting(name: string): Promise<MeetingDetail> {

@@ -26,6 +26,17 @@ def _record(doc: Any) -> rbac.Record:
     return rbac.Record(owner=doc.owner, department=getattr(doc, "department", None), branch=None)
 
 
+def _involved_record(doc: Any) -> rbac.Record:
+    """Người được giao/cùng làm/quản lý của việc thì thuộc phạm vi bản ghi dù không phải chủ tạo.
+
+    Chỉ nới phạm vi bản ghi; quyền hành động (`write`) vẫn do `check` kiểm như thường.
+    """
+    me = frappe.session.user
+    if _role(doc, me) in (wf.Role.ASSIGNER, wf.Role.ASSIGNEE, wf.Role.CO_WORKER):
+        return rbac.Record(owner=me, department=getattr(doc, "department", None), branch=None)
+    return _record(doc)
+
+
 def _get(doctype: str, name: str, *, lock: bool = False) -> Any:
     try:
         return frappe.get_doc(doctype, name, for_update=lock)
@@ -50,8 +61,8 @@ def _checklist(raw: Any) -> list[dict[str, Any]]:
 def _role(doc: Any, user: str) -> wf.Role:
     managers: frozenset[str] = frozenset()
     if doc.project:
-        mgr = frappe.db.get_value(PROJECT, doc.project, "manager")
-        managers = frozenset({mgr}) if mgr else frozenset()
+        row = frappe.db.get_value(PROJECT, doc.project, ["manager", "sponsor"], as_dict=True) or {}
+        managers = frozenset(u for u in (row.get("manager"), row.get("sponsor")) if u)
     return wf.role_of(
         user, assigner=doc.assigned_by or doc.owner, assignee=doc.assignee or "",
         co_workers=_set(doc.co_workers_json), watchers=_set(doc.watchers_json), managers=managers,
@@ -96,7 +107,13 @@ _PROJECT_FIELDS = [
     "department",
     "branch",
     "members_json",
+    "sponsor",
 ]
+
+
+def involved_users(p: dict[str, Any]) -> frozenset[str]:
+    """Người thuộc phạm vi dự án: quản lý, người bảo trợ, thành viên (nguồn: quyền dự án theo người tham gia/bảo trợ)."""
+    return frozenset(u for u in (p.get("manager"), p.get("sponsor"), *_set(p.get("members_json"))) if u)
 
 
 def visible_projects() -> list[dict[str, Any]]:
@@ -109,7 +126,7 @@ def visible_projects() -> list[dict[str, Any]]:
     return [
         r
         for r in rows
-        if user in (r.get("manager"), *_set(r.get("members_json")))
+        if user in involved_users(r)
         or allowed(
             rbac.Record(
                 owner=r.get("owner") or "", department=r.get("department"), branch=r.get("branch")
@@ -127,7 +144,7 @@ def visible_items(
     mine = {
         p["name"]
         for p in (projects if projects is not None else visible_projects())
-        if user in (p.get("manager"), *_set(p.get("members_json")))
+        if user in involved_users(p)
     }
     out: dict[str, Any] = {}
     for n, r in rows.items():
@@ -183,7 +200,8 @@ def _view(
 
 # ------------------------------------------------------------ Dự án
 def create_project(
-    title: str, manager: str = "", due_date: str = "", link_doctype: str = "", link_name: str = ""
+    title: str, manager: str = "", due_date: str = "", link_doctype: str = "", link_name: str = "",
+    sponsor: str = "",
 ) -> dict[str, Any]:
     check(MODULE, "create")
     if not title.strip():
@@ -191,7 +209,7 @@ def create_project(
     ref = links.parse_link(link_doctype, link_name)
     doc = frappe.get_doc({
         "doctype": PROJECT, "title": title.strip()[:140], "manager": manager or frappe.session.user,
-        "due_date": due_date or None, "status": "Open",
+        "due_date": due_date or None, "status": "Open", "sponsor": sponsor.strip(),
         "link_doctype": ref.doctype if ref else "", "link_name": ref.name if ref else "",
     })  # fmt: skip
     doc.insert()
@@ -317,7 +335,7 @@ def set_due(name: str, new_due: str) -> dict[str, Any]:
 
 def request_extension(name: str, new_due: str, reason: str) -> dict[str, Any]:
     doc = _get(ITEM, name, lock=True)
-    check(MODULE, "write", _record(doc))
+    check(MODULE, "write", _involved_record(doc))
     req = dl.validate_extension(
         _role(doc, frappe.session.user), doc.due_date, date.fromisoformat(new_due), reason
     )
@@ -329,7 +347,7 @@ def request_extension(name: str, new_due: str, reason: str) -> dict[str, Any]:
 
 def decide_extension(name: str, approve: bool) -> dict[str, Any]:
     doc = _get(ITEM, name, lock=True)
-    check(MODULE, "write", _record(doc))
+    check(MODULE, "write", _involved_record(doc))
     if not dl.can_decide_extension(_role(doc, frappe.session.user)):
         raise PermissionDeniedError(wf.ERR_DENIED)
     if not doc.deadline_request_json:
@@ -348,10 +366,17 @@ def counters() -> dict[str, int]:
     rows = visible_items(_fetch_items(None))
     user = frappe.session.user
     data = []
+    req_rows: list[tuple[bool, wf.Role]] = []
+    mine_names: list[str] = []
     for r in rows.values():
         role = wf.role_of(user, assigner=r.get("assigned_by") or r["owner"], assignee=r.get("assignee") or "",
                           co_workers=_set(r.get("co_workers_json")), watchers=_set(r.get("watchers_json")))  # fmt: skip
-        if role in (wf.Role.OTHER, wf.Role.WATCHER):
+        if role is wf.Role.OTHER:
+            continue
+        mine_names.append(r["name"])
+        if wf.Status(r["status"]) not in (wf.Status.COMPLETED, wf.Status.CANCELLED):
+            req_rows.append((bool(r.get("deadline_request_json")), role))
+        if role is wf.Role.WATCHER:
             continue
         data.append((wf.Status(r["status"]), r.get("due_date"), role))
     c = dl.counters(data, date.today())
@@ -360,4 +385,22 @@ def counters() -> dict[str, int]:
         "overdue": c.overdue,
         "due_today": c.due_today,
         "waiting_my_review": c.waiting_my_review,
+        "deadline_requests": dl.count_deadline_requests(req_rows),
+        "tasks_with_new_comments": _new_comment_tasks(mine_names, user),
     }
+
+
+def _new_comment_tasks(names: list[str], user: str) -> int:
+    if not names:
+        return 0
+    cm = frappe.get_all(
+        "Comment",
+        filters={"reference_doctype": ITEM, "comment_type": "Comment", "reference_name": ["in", names]},
+        fields=["reference_name", "owner", "creation"],
+        limit_page_length=5000,
+    )
+    seen_rows = frappe.get_all(ITEM, filters={"name": ["in", names]}, fields=["name", "seen_json"], limit_page_length=len(names))
+    seen = {r["name"]: (json.loads(r["seen_json"]) if r.get("seen_json") else {}) for r in seen_rows}
+    return dl.count_tasks_with_new_comments(
+        [(c["reference_name"], c["owner"], str(c["creation"])) for c in cm], seen, user
+    )

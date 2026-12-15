@@ -75,6 +75,16 @@
    "fieldtype": "Link",
    "label": "Chi nhánh",
    "options": "Branch"
+  },
+  {
+   "fieldname": "meeting_link",
+   "fieldtype": "Data",
+   "label": "Link họp"
+  },
+  {
+   "fieldname": "remind_minutes",
+   "fieldtype": "Int",
+   "label": "Nhắc trước (phút)"
   }
  ],
  "permissions": [

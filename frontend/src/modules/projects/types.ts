@@ -41,6 +41,8 @@ export interface Counters {
   overdue: number
   due_today: number
   waiting_my_review: number
+  deadline_requests: number
+  tasks_with_new_comments: number
 }
 
 export interface MoveResult {

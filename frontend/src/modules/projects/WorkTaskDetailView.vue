@@ -183,7 +183,7 @@ async function savePeople(): Promise<void> {
           <dt>Hỗ trợ</dt><dd>{{ t.co_workers.join(', ') || '—' }}</dd>
           <dt>Theo dõi</dt><dd>{{ t.watchers.join(', ') || '—' }}</dd>
           <dt>Bắt đầu</dt><dd>{{ formatDate(t.start_date) }}</dd>
-          <dt v-if="t.link">Liên kết</dt><dd v-if="t.link">{{ t.link.doctype }} {{ t.link.name }}</dd>
+          <dt v-if="t.link">Liên kết</dt><dd v-if="t.link" data-testid="task-link"><router-link v-if="t.link.doctype === 'Vita Meeting'" to="/vita/meetings">{{ t.link.doctype }} {{ t.link.name }}</router-link><template v-else>{{ t.link.doctype }} {{ t.link.name }}</template></dd>
         </dl>
         <form v-if="peopleOpen" class="bform" @submit.prevent="savePeople">
           <label class="bfield"><span class="blabel">Người làm chính</span><input v-model="pAssignee" list="task-users" /></label>

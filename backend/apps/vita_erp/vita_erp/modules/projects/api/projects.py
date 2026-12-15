@@ -30,8 +30,8 @@ def list_projects() -> list[dict[str, Any]]:
 @frappe.whitelist(methods=["POST"])
 @module_guard(M)
 @map_errors
-def create_project(title: str, manager: str = "", due_date: str = "", link_doctype: str = "", link_name: str = "") -> dict[str, Any]:  # fmt: skip
-    return svc.create_project(title, manager, due_date, link_doctype, link_name)
+def create_project(title: str, manager: str = "", due_date: str = "", link_doctype: str = "", link_name: str = "", sponsor: str = "") -> dict[str, Any]:  # fmt: skip
+    return svc.create_project(title, manager, due_date, link_doctype, link_name, sponsor)
 
 
 @frappe.whitelist()
@@ -133,10 +133,19 @@ def create_from_template(
     description: str = "",
     members: Any = None,
     start_date: str = "",
+    sponsor: str = "",
 ) -> dict[str, Any]:
     return portfolio.create_from_template(
-        title, template, manager, due_date, description, _json(members, []), start_date
+        title, template, manager, due_date, description, _json(members, []), start_date, sponsor
     )
+
+
+@frappe.whitelist(methods=["POST"])
+@module_guard(M)
+@map_errors
+def open_project_channel(project: str) -> dict[str, Any]:
+    """Kênh chat riêng của dự án (tạo lần đầu, đồng bộ thành viên các lần sau)."""
+    return portfolio.open_project_channel(project)
 
 
 @frappe.whitelist(methods=["POST"])

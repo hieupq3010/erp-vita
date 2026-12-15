@@ -10,9 +10,12 @@ import BaseStatusPill from '../../design-system/BaseStatusPill.vue'
 import { toastError, toastOk } from '../../design-system/toast'
 import { usePromiseGate } from '../../design-system/usePromiseGate'
 import DigestPanel from './DigestPanel.vue'
+import { session } from '../../core/session'
+import { counters as loadCounters } from './api'
 import { moveTask, myTasks } from './tasksApi'
 import { COLUMNS, GROUPS, ROLE_LABEL, SORTS, STATUS_LABEL, TABS, canDragTask, groupTone, isColumn, needsReason } from './tasksLogic'
 import type { TaskRow, TaskSort, TaskTab } from './tasksTypes'
+import type { Counters } from './types'
 
 type Mode = 'list' | 'group' | 'kanban'
 const MODES: readonly { key: Mode; label: string }[] = [
@@ -23,11 +26,43 @@ const MODES: readonly { key: Mode; label: string }[] = [
 
 const router = useRouter()
 const uid = useId()
+type Sub = 'all' | 'open' | 'overdue' | 'today' | 'week' | 'review' | 'done'
+const SUBS: readonly { key: Sub; label: string }[] = [
+  { key: 'all', label: 'Tất cả' }, { key: 'open', label: 'Đang mở' }, { key: 'overdue', label: 'Quá hạn' }, { key: 'today', label: 'Hôm nay' },
+  { key: 'week', label: 'Tuần này' }, { key: 'review', label: 'Chờ tôi duyệt' }, { key: 'done', label: 'Đã xong' },
+]
+// Nhớ cách xem, kiểu sắp xếp và bộ lọc phụ của từng người dùng trên máy này.
+const PREF_KEY = 'vita.mytasks.prefs'
+function readPrefs(): { mode?: Mode; sort?: TaskSort; sub?: Sub } {
+  try {
+    return JSON.parse(localStorage.getItem(PREF_KEY) ?? '{}') as { mode?: Mode; sort?: TaskSort; sub?: Sub }
+  } catch {
+    return {}
+  }
+}
+const prefs = readPrefs()
 const tab = ref<TaskTab>('mine')
 const q = ref('')
-const sort = ref<TaskSort>('due')
+const sort = ref<TaskSort>(prefs.sort ?? 'due')
 const hideDone = ref(false)
-const mode = ref<Mode>('list')
+const mode = ref<Mode>(prefs.mode ?? 'list')
+const sub = ref<Sub>(prefs.sub ?? 'all')
+watch([mode, sort, sub], () => localStorage.setItem(PREF_KEY, JSON.stringify({ mode: mode.value, sort: sort.value, sub: sub.value })))
+const me = computed(() => session.data?.user ?? '')
+const strip = ref<Counters | null>(null)
+void loadCounters().then((c) => (strip.value = c)).catch(() => (strip.value = null))
+const finished = (t: TaskRow): boolean => t.status === 'Completed' || t.status === 'Cancelled'
+function matchesSub(t: TaskRow, f: Sub): boolean {
+  switch (f) {
+    case 'open': return !finished(t)
+    case 'overdue': return t.overdue
+    case 'today': return t.group === 'today'
+    case 'week': return t.group === 'today' || t.group === 'tomorrow' || t.group === 'week'
+    case 'review': return t.status === 'Pending Review' && t.assigned_by === me.value
+    case 'done': return t.status === 'Completed'
+    default: return true
+  }
+}
 const returnGate = usePromiseGate<string>()
 const pendingReturn = ref<TaskRow | null>(null)
 const reason = ref('')
@@ -41,9 +76,11 @@ watch(q, () => {
 })
 
 const counts = computed(() => load.data.value?.counts)
-const items = computed(() => load.data.value?.items ?? [])
+const allItems = computed(() => load.data.value?.items ?? [])
+const items = computed(() => allItems.value.filter((t) => matchesSub(t, sub.value)))
+const subCount = (f: Sub): number => allItems.value.filter((t) => matchesSub(t, f)).length
 const kanbanCols = computed<KanbanColumn[]>(() => COLUMNS.map((c) => ({ key: c.key, label: c.label })))
-const groupRows = computed(() => GROUPS.map((g) => ({ ...g, rows: load.data.value?.groups[g.key] ?? [] })).filter((g) => g.rows.length > 0))
+const groupRows = computed(() => GROUPS.map((g) => ({ ...g, rows: items.value.filter((t) => t.group === g.key) })).filter((g) => g.rows.length > 0))
 
 function open(t: TaskRow): void {
   void router.push(`/vita/projects/task/${t.name}`)
@@ -87,6 +124,10 @@ const columnOf = (t: TaskRow): string | null => t.column
       </template>
     </BasePageHeader>
     <DigestPanel />
+    <p v-if="strip" class="strip" data-testid="task-counters">
+      <span>Đang mở <b>{{ strip.open }}</b></span><span>Quá hạn <b>{{ strip.overdue }}</b></span><span>Hôm nay <b>{{ strip.due_today }}</b></span>
+      <span>Chờ tôi duyệt <b>{{ strip.waiting_my_review }}</b></span><span>Yêu cầu lùi hạn <b>{{ strip.deadline_requests }}</b></span><span>Có bình luận mới <b>{{ strip.tasks_with_new_comments }}</b></span>
+    </p>
     <div class="btabs" role="tablist" aria-label="Vai của tôi">
       <button v-for="t in TABS" :key="t.key" type="button" role="tab" class="btab" :aria-selected="tab === t.key" :data-testid="`tab-${t.key}`" @click="tab = t.key">
         {{ t.label }} <span class="cnt">{{ counts?.[t.key] ?? 0 }}</span>
@@ -103,6 +144,9 @@ const columnOf = (t: TaskRow): string | null => t.column
       </label>
       <div class="bchips" role="group" aria-label="Cách xem">
         <button v-for="m in MODES" :key="m.key" type="button" class="bchip" :aria-pressed="mode === m.key" @click="mode = m.key">{{ m.label }}</button>
+      </div>
+      <div class="bchips" role="group" aria-label="Lọc phụ" data-testid="sub-filters">
+        <button v-for="s in SUBS" :key="s.key" type="button" class="bchip" :aria-pressed="sub === s.key" :data-testid="`sub-${s.key}`" @click="sub = s.key">{{ s.label }} {{ subCount(s.key) }}</button>
       </div>
       <label class="bcheck"><input :id="`${uid}-hd`" v-model="hideDone" type="checkbox" /> Ẩn việc đã xong</label>
     </div>
@@ -175,6 +219,8 @@ const columnOf = (t: TaskRow): string | null => t.column
 </template>
 
 <style scoped>
+.strip { display: flex; flex-wrap: wrap; gap: var(--space-4) var(--space-16); margin: 0 0 var(--space-12); font-size: var(--font-size-13); color: var(--color-text-subtle); }
+.strip b { color: var(--color-text-strong); font-variant-numeric: tabular-nums; }
 .cnt { font-variant-numeric: tabular-nums; color: var(--color-text-muted); }
 .filters { display: flex; flex-wrap: wrap; gap: var(--space-12); align-items: flex-end; margin-bottom: var(--space-12); }
 .filters .grow { flex: 1 1 220px; }

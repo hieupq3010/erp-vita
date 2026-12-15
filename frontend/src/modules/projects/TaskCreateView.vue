@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { reactive, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { runAction } from '../../core/useAsync'
 import BasePageHeader from '../../design-system/BasePageHeader.vue'
 import { toastError, toastOk } from '../../design-system/toast'
@@ -9,6 +9,10 @@ import { MAX_ATTACH_COUNT, attachmentError, formatSize, parseList, readFileB64 }
 import type { AttachmentIn } from './tasksTypes'
 
 const router = useRouter()
+const route = useRoute()
+// Việc gắn chứng từ (Deal, cuộc họp...): đường dẫn /vita/projects/new?link_doctype=...&link_name=...
+const linkDoctype = String(route.query['link_doctype'] ?? '')
+const linkName = String(route.query['link_name'] ?? '')
 const users = ref<string[]>([])
 void loadUsers().then((u) => (users.value = u))
 const busy = ref(false)
@@ -54,6 +58,8 @@ async function submit(): Promise<void> {
         start_date: f.start,
         checklist: f.checklist.split('\n').map((x) => x.trim()).filter((x) => x !== ''),
         attachments: files.value.map((x) => ({ file_name: x.file_name, content_type: x.content_type, content_b64: x.content_b64 })),
+        link_doctype: linkDoctype,
+        link_name: linkName,
       })
       created = r.name
     },
@@ -72,6 +78,7 @@ async function submit(): Promise<void> {
       <template #actions><router-link class="bbtn" to="/vita/projects/my">Hủy</router-link></template>
     </BasePageHeader>
     <p v-if="error" class="bnote error" role="alert">{{ error }}</p>
+    <p v-if="linkName" class="bnote" data-testid="task-link-note">Việc sẽ gắn với {{ linkDoctype }} {{ linkName }}.</p>
     <form class="bform" novalidate @submit.prevent="submit">
       <label class="bfield full"><span class="blabel">Tên việc</span><input v-model="f.title" maxlength="140" required /></label>
       <label class="bfield full"><span class="blabel">Mô tả</span><textarea v-model="f.description" rows="3" /></label>

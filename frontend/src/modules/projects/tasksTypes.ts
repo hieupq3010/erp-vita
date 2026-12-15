@@ -94,6 +94,16 @@ export interface NewTask {
   start_date: string
   checklist: string[]
   attachments: AttachmentIn[]
+  link_doctype?: string
+  link_name?: string
+}
+
+export interface LinkedTask {
+  name: string
+  title: string
+  status: string
+  assignee: string | null
+  due_date: string | null
 }
 
 export type Frequency = 'DAILY' | 'WEEKLY' | 'MONTHLY'

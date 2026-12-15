@@ -68,6 +68,7 @@ export interface Milestone {
   assignee: string | null
   deadline_request: DeadlineRequest | null
   can_decide: boolean
+  suggestion: { new_due: string; late_children: number; max_late_days: number; reason: string } | null
 }
 
 export type RiskLevel = 'high' | 'medium' | 'low'
@@ -91,6 +92,8 @@ export interface ProjectDetail {
     name: string
     title: string
     manager: string | null
+    sponsor: string
+    chat_channel: string
     status: string
     due_date: string | null
     description: string
@@ -118,6 +121,7 @@ export interface NewProject {
   due_date: string
   description: string
   members: string[]
+  sponsor: string
 }
 
 export const fetchOverview = (): Promise<ProjectOverview> => callMethod<ProjectOverview>(p('overview'), {})
@@ -126,6 +130,8 @@ export async function fetchTemplates(): Promise<WizardTemplate[]> {
   return (await callMethod<{ templates: WizardTemplate[] }>(p('wizard_options'), {})).templates
 }
 export const createProject = (v: NewProject): Promise<{ name: string; items: number }> => callMethod<{ name: string; items: number }>(p('create_from_template'), { ...v })
+export const openProjectChannel = (project: string): Promise<{ channel: string; members: string[] }> =>
+  callMethod<{ channel: string; members: string[] }>(p('open_project_channel'), { project })
 export const addRisk = (project: string, title: string, probability: number, impact: number, mitigation: string): Promise<{ name: string }> =>
   callMethod<{ name: string }>(p('add_risk'), { project, title, probability, impact, mitigation })
 export const setRiskStatus = (name: string, status: string): Promise<{ name: string }> => callMethod<{ name: string }>(p('set_risk_status'), { name, status })

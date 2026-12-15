@@ -10,8 +10,9 @@ import frappe  # type: ignore[import-not-found]
 
 from vita_erp.vita_core import rbac
 from vita_erp.vita_core.errors import InvalidArgumentError, NotFoundError
-from vita_erp.vita_core.frappe_api import check, record_of, write_audit
+from vita_erp.vita_core.frappe_api import check, record_of, requested_modules, write_audit
 
+from .. import ports
 from ..domain import portfolio as pf
 from . import project_service as base
 
@@ -70,7 +71,7 @@ def overview() -> dict[str, Any]:
         ]
         rk = [(r.get("status") or "Open", int(r.get("score") or 0)) for r in _risk_rows(p["name"])]
         doc_members = _members(frappe.db.get_value(PROJECT, p["name"], "members_json"))
-        involved = user in (p.get("manager"), p.get("owner"), *doc_members) or any(
+        involved = user in (p.get("manager"), p.get("sponsor"), p.get("owner"), *doc_members) or any(
             user in (r.get("assignee"), r.get("assigned_by")) for r in mine
         )
         cards.append({
@@ -93,11 +94,14 @@ def overview() -> dict[str, Any]:
 
 def project_detail(name: str) -> dict[str, Any]:
     doc = base._get(PROJECT, name)
-    check(
-        MODULE,
-        "read",
-        rbac.Record(owner=doc.owner, department=getattr(doc, "department", None), branch=None),
-    )
+    if frappe.session.user in base.involved_users(doc.as_dict()):
+        check(MODULE, "read")  # quản lý/bảo trợ/thành viên đọc dự án của mình (không xét phạm vi chủ)
+    else:
+        check(
+            MODULE,
+            "read",
+            rbac.Record(owner=doc.owner, department=getattr(doc, "department", None), branch=None),
+        )
     today = date.today()
     rows = base._fetch_items(name)
     kids = base._children_map(rows)
@@ -118,16 +122,27 @@ def project_detail(name: str) -> dict[str, Any]:
         if not r.get("is_milestone"):
             continue
         late, soon = pf.milestone_flags(_d(r.get("due_date")), r["status"], today)
+        sug = pf.suggest_milestone_shift(
+            _d(r.get("due_date")),
+            [(_d(k.get("due_date")), k["status"]) for k in rows.values() if k.get("parent_item") == r["name"]],
+            today,
+        ) if r["status"] not in ("Completed", "Cancelled") else None
         milestones.append({
             "name": r["name"], "title": r["title"], "due_date": str(r["due_date"]) if r.get("due_date") else None,
             "status": r["status"], "late": late, "soon": soon, "assignee": r.get("assignee"),
             "deadline_request": json.loads(r["deadline_request_json"]) if r.get("deadline_request_json") else None,
-            "can_decide": user in (r.get("assigned_by"), r.get("owner"), doc.manager),
+            "can_decide": user in (r.get("assigned_by"), r.get("owner"), doc.manager, getattr(doc, "sponsor", None)),
+            "suggestion": (
+                {"new_due": sug.new_due.isoformat(), "late_children": sug.late_children,
+                 "max_late_days": sug.max_late_days, "reason": sug.reason}
+                if sug else None
+            ),
         })  # fmt: skip
     milestones.sort(key=lambda m: m["due_date"] or "9999")
     return {
         "project": {
             "name": doc.name, "title": doc.title, "manager": doc.manager, "status": doc.status,
+            "sponsor": getattr(doc, "sponsor", None) or "", "chat_channel": getattr(doc, "chat_channel", None) or "",
             "due_date": str(doc.due_date) if doc.due_date else None,
             "description": getattr(doc, "description", "") or "",
             "members": _members(getattr(doc, "members_json", None)),
@@ -189,11 +204,11 @@ def wizard_options() -> dict[str, Any]:
 
 def create_from_template(title: str, template: str = "blank", manager: str = "", due_date: str = "",
                          description: str = "", members: list[str] | None = None,
-                         start_date: str = "") -> dict[str, Any]:  # fmt: skip
+                         start_date: str = "", sponsor: str = "") -> dict[str, Any]:  # fmt: skip
     check(MODULE, "create")
     if template not in pf.WBS_TEMPLATES:
         raise InvalidArgumentError("Mẫu cấu trúc việc không hợp lệ.")
-    created = base.create_project(title, manager, due_date)
+    created = base.create_project(title, manager, due_date, sponsor=sponsor)
     name = created["name"]
     frappe.db.set_value(PROJECT, name, {
         "description": description.strip(), "members_json": json.dumps(members or []),
@@ -215,3 +230,25 @@ def create_from_template(title: str, template: str = "blank", manager: str = "",
                              due_date=g_due.isoformat())  # fmt: skip
             count += 1
     return {"name": name, "items": count}
+
+
+# ------------------------------------------------------------ Kênh chat dự án
+def open_project_channel(project: str) -> dict[str, Any]:
+    """Kênh chat riêng của dự án: người quản lý/bảo trợ/thành viên (hoặc người đọc được dự án) mở; thành viên được đồng bộ."""
+    doc = base._get(PROJECT, project)
+    user = frappe.session.user
+    d = doc.as_dict()
+    if user in base.involved_users(d):
+        check(MODULE, "read")
+    else:
+        check(MODULE, "read", record_of(PROJECT, project))
+    members = sorted(base.involved_users(d))
+    channel = ports.project_channel_port(requested_modules()).ensure_channel(
+        project, str(doc.title), members, str(getattr(doc, "chat_channel", "") or "")
+    )
+    if not channel:
+        raise InvalidArgumentError("Chat nội bộ đang tắt: không có kênh dự án.")
+    if channel != (getattr(doc, "chat_channel", "") or ""):
+        frappe.db.set_value(PROJECT, project, "chat_channel", channel)
+        write_audit(PROJECT, project, "chat_channel", {"channel": channel})
+    return {"channel": channel, "members": members}

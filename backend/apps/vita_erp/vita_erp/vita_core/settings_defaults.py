@@ -34,6 +34,8 @@ DEFAULTS: dict[str, Any] = {
     "vita_retail_birthday_lead_days": 7,
     # Tích hợp ngoài (Zalo/Meta/PayOS/Vietinvoice): SANDBOX (an toàn) | PRODUCTION. Khoá secret chỉ ở env/frappe.conf.
     "vita_integration_mode": "SANDBOX",
+    # Phòng họp {tên: sức chứa}; quá sức chứa chỉ cảnh báo. Sửa ở Vita ERP Settings hoặc site_config.
+    "vita_meeting_rooms": {"Phòng họp 1": 8, "Phòng họp 2": 12, "Phòng họp lớn": 30},
     # Web Push: rỗng = tắt. Khoá riêng chỉ đặt trong frappe.conf (site_config), không vào DB.
     "vita_push_vapid_public_key": "",
     "vita_push_vapid_private_key": "",

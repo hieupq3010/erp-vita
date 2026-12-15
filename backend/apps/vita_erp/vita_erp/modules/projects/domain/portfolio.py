@@ -172,6 +172,38 @@ def milestone_flags(due: date | None, status: str, today: date) -> tuple[bool, b
     return (due < today, 0 <= (due - today).days <= MILESTONE_SOON_DAYS)
 
 
+@dataclass(frozen=True)
+class MilestoneSuggestion:
+    new_due: date
+    late_children: int
+    max_late_days: int
+    reason: str
+
+
+def suggest_milestone_shift(
+    milestone_due: date | None, children: Sequence[tuple[date | None, str]], today: date
+) -> MilestoneSuggestion | None:
+    """Gợi ý đổi mốc khi việc con chưa xong bị chậm: dời mốc đúng số ngày chậm lớn nhất (hoặc tới hạn việc con muộn nhất
+    nếu vượt mốc). Mốc không có hạn, hoặc không có việc con chậm/vượt mốc thì không gợi ý."""
+    if milestone_due is None:
+        return None
+    open_kids = [d for d, st in children if d is not None and st not in ("Completed", "Cancelled")]
+    late = [(today - d).days for d in open_kids if d < today]
+    beyond = [d for d in open_kids if d > milestone_due]
+    if not late and not beyond:
+        return None
+    latest_beyond = max(beyond) if beyond else milestone_due
+    shifted = milestone_due.fromordinal(milestone_due.toordinal() + (max(late) if late else 0))
+    new_due = max(latest_beyond, shifted)
+    if new_due <= milestone_due:
+        return None
+    n_late = max(late) if late else 0
+    reason = (
+        f"{len(late)} việc con chậm tối đa {n_late} ngày" if late else "Hạn việc con muộn hơn hạn mốc"
+    )
+    return MilestoneSuggestion(new_due, len(late), n_late, reason)
+
+
 def project_card(
     *,
     milestones: Sequence[tuple[str, date | None, str]],
