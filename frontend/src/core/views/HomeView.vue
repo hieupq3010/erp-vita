@@ -10,7 +10,8 @@ import { buildKpiCards, KPI_DEFS } from '../kpi'
 import { formatVnd } from '../money'
 import { notices, openNotice } from '../notifications'
 import { session } from '../session'
-import { accountProfile, getPins, homeBlocks, setPins, type AccountProfile, type HomeAction, type HomeBlock } from '../shellApi'
+import { loadPins, pinsStore, savePins } from '../pinsStore'
+import { accountProfile, homeBlocks, type AccountProfile, type HomeAction, type HomeBlock } from '../shellApi'
 import StatusBadge from '../components/StatusBadge.vue'
 import BaseIcon from '../../design-system/BaseIcon.vue'
 import BaseSlideOverDrawer from '../../design-system/BaseSlideOverDrawer.vue'
@@ -111,7 +112,7 @@ const badgeOf = (id: string): number => (ATTENTION.has(id) ? (counts.value[id] ?
 
 const appSearch = ref('')
 const category = ref('all')
-const pinned = ref<string[]>([])
+const pinned = computed(() => pinsStore.ids)
 const categories = computed(() => [...new Set(apps.value.map((a) => a.category))])
 const shownApps = computed(() => {
   const n = fold(appSearch.value.trim())
@@ -131,16 +132,9 @@ watch(
 async function togglePin(id: string): Promise<void> {
   const next = pinned.value.includes(id) ? pinned.value.filter((p) => p !== id) : [...pinned.value, id]
   try {
-    pinned.value = (await setPins(next)).pinned
+    await savePins(next)
   } catch (e) {
     toastError(describeError(e, 'Không lưu được ghim.'))
-  }
-}
-async function loadPins(): Promise<void> {
-  try {
-    pinned.value = (await getPins()).pinned
-  } catch {
-    pinned.value = []
   }
 }
 

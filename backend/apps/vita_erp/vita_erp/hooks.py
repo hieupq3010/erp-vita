@@ -64,6 +64,7 @@ vita_approval_handlers = [
     "vita_erp.modules.purchase.services.approval_handler.on_approval_result",
     "vita_erp.modules.sales.services.approval_handler.on_approval_result",
     "vita_erp.modules.hrm.services.approval_handler.on_approval_result",
+    "vita_erp.modules.approvals.services.exception_service.on_approval_result",
 ]
 
 # Custom Field trên Sales Order/Batch (idempotent); sau cài: hàng cấu hình module + cache cờ module.

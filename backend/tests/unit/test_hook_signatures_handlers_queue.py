@@ -96,9 +96,7 @@ def test_parallel_t5_state_waits_for_ceo_only_when_others_done() -> None:
 
 def test_hooks_register_approval_handlers_and_trash_hook() -> None:
     assert hooks.vita_approval_handlers
-    assert all(
-        h.endswith(".approval_handler.on_approval_result") for h in hooks.vita_approval_handlers
-    )
+    assert all(h.endswith(".on_approval_result") for h in hooks.vita_approval_handlers)
     assert hooks.doc_events["Vita Module Config"]["on_trash"].endswith("on_module_config_trash")
 
 

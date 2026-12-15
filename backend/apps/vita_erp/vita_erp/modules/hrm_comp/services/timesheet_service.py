@@ -109,6 +109,35 @@ def month_sheet(employee: str, period: str) -> dict[str, Any]:
     return {"state": state.value, "summary": _summary_dict(s, with_days=True), "frozen": False}
 
 
+def my_month(period: str) -> dict[str, Any]:
+    """Bảng công cá nhân của người đang đăng nhập (lưới tháng): thêm mã nhân viên vào kết quả."""
+    me = c.current_employee()
+    if me is None:
+        raise InvalidArgumentError("NO_EMPLOYEE_FOR_USER")
+    out = month_sheet(me, period)
+    out["employee"] = me
+    out["employee_name"] = str(c.employee_row(me).employee_name or me)
+    return out
+
+
+def day_punches(employee: str, day: str) -> dict[str, Any]:
+    """Các lần chấm trong một ngày (giờ do server ghi) để bấm vào xem chi tiết."""
+    _assert_can_view(employee)
+    try:
+        d = datetime.fromisoformat(day[:10]).date()
+    except ValueError as e:
+        raise InvalidArgumentError("day phải có dạng YYYY-MM-DD") from e
+    got = c.ports().attendance.checkins(employee, d, d).get(d, ())
+    return {
+        "employee": employee,
+        "day": d.isoformat(),
+        "punches": [
+            {"time": f"{p.minute // 60:02d}:{p.minute % 60:02d}", "outside": bool(p.outside)}
+            for p in got
+        ],
+    }
+
+
 def _visible_employees() -> list[str]:
     everyone = [
         str(n) for n in frappe.get_all("Employee", filters={"status": "Active"}, pluck="name")

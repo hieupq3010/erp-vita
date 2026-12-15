@@ -1198,6 +1198,34 @@ def _client_get_count(doctype: str, filters: Any = None, **_kw: Any) -> int:
     return db().count(doctype, filters)
 
 
+# ---------------------------------------------------------------- xác thực (phiên + mật khẩu) do server dev-live cấp
+AUTH_BACKEND: Any = None  # server.App tự gắn vào (check_password/set_password/clear_sessions)
+
+
+def clear_sessions(
+    user: str | None = None, keep_current: bool = False, force: bool = False, **_kw: Any
+) -> None:
+    """Như frappe.sessions.clear_sessions: xoá phiên của `user`, giữ phiên hiện tại nếu keep_current."""
+    if AUTH_BACKEND is None:
+        raise RuntimeError("dev-live: chưa có AUTH_BACKEND")
+    AUTH_BACKEND.clear_sessions(
+        user or LOCAL.session.user, LOCAL.session.sid if keep_current else None
+    )
+
+
+def check_password(user: str, pwd: str, **_kw: Any) -> str:
+    """Như frappe.utils.password.check_password: sai thì AuthenticationError."""
+    if AUTH_BACKEND is None or not AUTH_BACKEND.check_password(user, pwd):
+        raise _exc.AuthenticationError("Incorrect password")
+    return user
+
+
+def update_password(user: str, pwd: str, **_kw: Any) -> None:
+    if AUTH_BACKEND is None:
+        raise RuntimeError("dev-live: chưa có AUTH_BACKEND")
+    AUTH_BACKEND.set_password(user, pwd)
+
+
 # ---------------------------------------------------------------- lắp ráp module `frappe`
 def _make_module(name: str, **attrs: Any) -> types.ModuleType:
     mod = types.ModuleType(name)
@@ -1288,6 +1316,11 @@ def install(database: Database) -> _FrappeModule:
         cint=_util.cint,
         cstr=_util.cstr,
     )
+    _make_module(
+        "frappe.utils.password",
+        check_password=check_password,
+        update_password=update_password,
+    )
     _make_module("frappe.model")
     _make_module("frappe.model.document", Document=Document)
     _make_module("frappe.custom")
@@ -1297,7 +1330,9 @@ def install(database: Database) -> _FrappeModule:
         "frappe.custom.doctype.custom_field.custom_field",
         create_custom_fields=create_custom_fields,
     )
-    _make_module("frappe.sessions", get_csrf_token=get_csrf_token)
+    _make_module(
+        "frappe.sessions", get_csrf_token=get_csrf_token, clear_sessions=clear_sessions
+    )
     _make_module("frappe.integrations")
     _make_module("frappe.integrations.utils", make_get_request=make_get_request)
     _make_module("frappe.auth", get_logged_user=get_logged_user)

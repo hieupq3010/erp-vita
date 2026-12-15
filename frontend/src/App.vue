@@ -5,6 +5,7 @@ import { can } from './core/access'
 import { APPS, appForPath, visibleApps, visibleMenu } from './core/apps'
 import { logout } from './core/api'
 import { menuConfig, reloadMenuConfig } from './core/menuConfig'
+import { loadPins, pinsStore } from './core/pinsStore'
 import { notices, openNotice, refreshNotices } from './core/notifications'
 import { globalSearch } from './core/shellApi'
 import { session } from './core/session'
@@ -40,6 +41,13 @@ const searchItems = computed<ShellSearchItem[]>(() => {
   return APPS.flatMap((a) => visibleMenu(a, b, menuConfig.items).flatMap((g) => g.items.map((i) => ({ label: i.label, route: i.route, group: a.label }))))
 })
 const bottomNav = computed<ShellMenuItem[]>(() => {
+  // Ưu tiên ứng dụng người dùng tự ghim ở Trang chủ (tối đa 4 ô trên thanh dưới).
+  const mine = pinsStore.ids
+    .map((id) => apps.value.find((a) => a.id === id))
+    .filter((a): a is NonNullable<typeof a> => a !== undefined)
+    .slice(0, 4)
+    .map((a) => ({ label: a.label, route: a.entry, icon: a.icon }))
+  if (mine.length > 0) return mine
   const pins = menuConfig.mobilePins
     .map((r) => APPS.flatMap((a) => (session.data ? visibleMenu(a, session.data, menuConfig.items) : []).flatMap((g) => g.items)).find((i) => i.route === r))
     .filter((i): i is NonNullable<typeof i> => i !== undefined)
@@ -61,6 +69,7 @@ async function doLogout(): Promise<void> {
 let timer: ReturnType<typeof setInterval> | undefined
 onMounted(() => {
   if (!session.needsLogin) void reloadMenuConfig()
+  if (!session.needsLogin) void loadPins()
   void refreshNotices()
   timer = setInterval(() => void refreshNotices(), 60000)
 })

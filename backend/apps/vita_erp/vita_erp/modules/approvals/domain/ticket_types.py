@@ -56,6 +56,9 @@ REF_RULES: dict[str, RefRule] = {
         "mod_sales", "total", "Pending Approval", "vita_default_approval_levels"
     ),
     "Vita Leave Request": RefRule("mod_hrm", "days", "Pending Approval", "vita_leave_chain"),
+    "Vita Exception Request": RefRule(
+        "mod_approvals", "amount", "Pending Approval", "vita_default_approval_levels"
+    ),
 }
 
 
@@ -71,3 +74,24 @@ def parse_trip_ref(ref_name: str) -> tuple[str, date, date]:
         raise ApprovalError("invalid business trip reference") from e
     validate_trip_range(trip_from, trip_to)
     return user, trip_from, trip_to
+
+
+EXCEPTION_TYPES: tuple[str, ...] = (
+    "Gọi hàng vượt hợp đồng", "Giá khác hợp đồng", "Hàng ngoài hợp đồng", "Hợp đồng hết hạn",
+    "Hạn dùng không đạt", "Công nợ quá hạn", "Sửa hoặc hủy chứng từ đã duyệt", "Khác",
+)  # fmt: skip
+
+
+def clean_exception(
+    exception_type: str, ref_doctype: str, ref_name: str, detail: str, reason: str
+) -> tuple[str, str, str, str, str]:
+    """Chuẩn hoá đề nghị ngoại lệ (thuần); thiếu/sai -> ApprovalError."""
+    if exception_type not in EXCEPTION_TYPES:
+        raise ApprovalError("exception_type is not allowed")
+    dt, nm = " ".join((ref_doctype or "").split()), " ".join((ref_name or "").split())
+    d, r = (detail or "").strip(), (reason or "").strip()
+    if not (dt and nm):
+        raise ApprovalError("reference required")
+    if len(d) < 3 or len(r) < 3:
+        raise ApprovalError("detail and reason required")
+    return exception_type, dt[:140], nm[:140], d[:1000], r[:1000]

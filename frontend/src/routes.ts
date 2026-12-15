@@ -70,6 +70,7 @@ export const routes: RouteRecordRaw[] = [
   ...docRoutes(tenderConfig, '/vita/tender/contracts'),
   ...docRoutes(callOffConfig, () => import('./modules/tender/CallOffView.vue')),
   ...docRoutes(poolConfig, '/vita/tender/moq-pooling'),
+  page('/vita/approvals/exceptions', 'mod_approvals', 'Duyệt ngoại lệ', () => import('./modules/approvals/ExceptionsView.vue')),
   page('/vita/approvals/delegation', 'mod_approvals', 'Ủy quyền duyệt', () => import('./modules/approvals/DelegationView.vue'), 'create'),
   page('/vita/accounting/payments', 'mod_accounting', 'Phân bổ thanh toán', () => import('./modules/accounting/PaymentAllocationView.vue')),
   page('/vita/retail/pricing', 'mod_retail', 'Tính giá đơn hàng', () => import('./modules/retail/PricingView.vue')),

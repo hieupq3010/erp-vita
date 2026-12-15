@@ -183,3 +183,15 @@ export function canEditVersion(status: PolicyStatus): boolean {
 export function needsAck(pending: readonly { policy_code: string; version: number }[], code: string, version: number): boolean {
   return pending.some((p) => p.policy_code === code && p.version === version)
 }
+
+/** Gom các ngày của kỳ thành tuần (thứ Hai đầu tuần) để hiển thị lưới tháng cá nhân. */
+export function groupByWeek<T extends { day: string }>(days: readonly T[]): T[][] {
+  const weeks: T[][] = []
+  for (const d of days) {
+    const dow = new Date(`${d.day}T00:00:00Z`).getUTCDay()
+    const last = weeks[weeks.length - 1]
+    if (last === undefined || dow === 1) weeks.push([d])
+    else last.push(d)
+  }
+  return weeks
+}
