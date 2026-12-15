@@ -111,3 +111,11 @@ Chạy song song nhiều agent (sở hữu file riêng). Số liệu dưới đ�
 - CI: thêm job `nginx-validate` (render template canary + `nginx -t`), `verify` phụ thuộc `tla` và `nginx-validate`. Chưa chạy được ở local.
 - Kiểm local: pytest toàn backend 0 lỗi, vitest 391, Playwright mock + parity qua, live 21/21 (`live-full-verification`) và các spec gap J/K/L/M, g072, wave3-ui, integrations, push, kanban pass; `verify_all --skip-mutation`: VERDICT PARTIAL (failed=[], bỏ qua mutation đầy đủ và Frappe integration, chạy ở CI).
 - Parity (`reports/PARITY_NOVAMED_HYNOZEN_100.md`): CHƯA 100%. Novamed 61/137 VERIFIED_LIVE, Hynozen 53/131; còn gap cần khoá ngoài/chưa làm (cổng CTV, PayOS thật, HĐĐT job, kênh Zalo/Meta thật...).
+
+## Checkpoint 8 (2026-12-15): CHECKLIST_MASTER 40 mục, kiểm tươi
+- `CHECKLIST_MASTER.md` là nguồn trạng thái nghiệm thu (bằng chứng từng mục ở cuối file); `ARCHITECTURE_LOCK.md` khoá ranh giới; `reports/DECISIONS_LOG.md` ghi quyết định tự chọn.
+- Local: `verify_all --keep-going` PARTIAL (failed=[], bỏ qua cổng 5 Frappe), mutation 87.5%; Live E2E API 8010 + Vite 5210 (DB riêng `VITA_DEV_LIVE_DIR=.local/w0`) 103/103 pass, crawl 139/141 route 0 lỗi.
+- Sửa: SeenChip gọi `mark_seen` 400 trên Batch (cherry-pick từ wave2); spec live đọc `VITA_DEV_LIVE_DIR`, selector `Lọc` exact.
+- CI trên HEAD 191cac6 (PR #2): `tla`, `frappe-integration`, `nginx-validate`, `mutation-crosscheck`, `verify` strict đều pass.
+- Chạy live cô lập: `VITA_DEV_LIVE_DIR=<dir> python scripts/dev_live_server.py --port 8010 --reset --seed`; copy `.local/vapid_dev.env` vào dir; `VITE_API_TARGET=http://127.0.0.1:8010 npx vite --port 5210`; test: `VITA_DEV_LIVE_DIR=<dir> BASE=http://127.0.0.1:5210 npx playwright test -c playwright.live.config.ts`.
+- Mở: MOQ Pooling không kéo-thả (D-007), ADVERSARIAL_AUDIT, chưa deploy production.
