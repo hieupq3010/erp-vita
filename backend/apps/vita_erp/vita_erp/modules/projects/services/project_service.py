@@ -23,7 +23,17 @@ ITEM = "Vita Work Item"
 
 
 def _record(doc: Any) -> rbac.Record:
-    return rbac.Record(owner=doc.owner, department=getattr(doc, "department", None), branch=None)
+    """Người giao/nhận/hỗ trợ/theo dõi việc được coi là "của mình" để phạm vi OWN_ONLY áp dụng cho việc liên quan
+    (người nhận không phải `owner` bản ghi vẫn phải chuyển cột được). Quyền thao tác cụ thể do `_role` + workflow quyết."""
+    owner, user = doc.owner, frappe.session.user
+    if user != owner and (
+        user == getattr(doc, "assigned_by", None)
+        or user == getattr(doc, "assignee", None)
+        or user in _set(getattr(doc, "co_workers_json", None))
+        or user in _set(getattr(doc, "watchers_json", None))
+    ):
+        owner = user
+    return rbac.Record(owner=owner, department=getattr(doc, "department", None), branch=None)
 
 
 def _get(doctype: str, name: str, *, lock: bool = False) -> Any:
