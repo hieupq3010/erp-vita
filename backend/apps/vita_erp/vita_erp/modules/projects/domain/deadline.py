@@ -99,3 +99,20 @@ def counters(rows: list[tuple[Status, date | None, Role]], today: date) -> Count
         if status is Status.PENDING_REVIEW and role is Role.ASSIGNER:
             wr += 1
     return Counters(o, od, dt, wr)
+
+
+def count_deadline_requests(rows: list[tuple[bool, Role]]) -> int:
+    """Số yêu cầu lùi hạn đang chờ chính người này quyết định (chỉ người giao quyết)."""
+    return sum(1 for has_request, role in rows if has_request and can_decide_extension(role))
+
+
+def count_tasks_with_new_comments(
+    comments: list[tuple[str, str, str]], seen: dict[str, dict[str, str]], me: str
+) -> int:
+    """Số việc có bình luận của người khác mới hơn lần `me` mở việc gần nhất (hoặc chưa từng mở).
+    `comments`: (mã việc, người viết, thời điểm ISO); `seen`: mã việc -> {người: thời điểm mở ISO}."""
+    latest: dict[str, str] = {}
+    for task, author, at in comments:
+        if author != me and at > latest.get(task, ""):
+            latest[task] = at
+    return sum(1 for task, at in latest.items() if at > seen.get(task, {}).get(me, ""))

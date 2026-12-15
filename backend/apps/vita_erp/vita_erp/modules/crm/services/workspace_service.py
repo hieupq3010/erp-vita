@@ -398,5 +398,6 @@ def purge(kind: str, name: str) -> dict[str, Any]:
     if not getattr(doc, "is_deleted", 0):
         raise InvalidArgumentError("Chỉ xoá hẳn được bản ghi trong thùng rác")
     write_audit(doctype, name, "purge", {})
-    frappe.delete_doc(doctype, name, ignore_missing=False)
+    # quyền "delete" đã kiểm ở trên theo ma trận Vita (record-level); DocPerm Employee không có delete nên phải bỏ qua kiểm Frappe
+    frappe.delete_doc(doctype, name, ignore_permissions=True, ignore_missing=False)
     return {"name": name, "purged": True}

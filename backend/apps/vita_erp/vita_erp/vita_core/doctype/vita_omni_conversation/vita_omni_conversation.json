@@ -83,6 +83,12 @@
    "fieldname": "note",
    "fieldtype": "Data",
    "label": "Ghi chú"
+  },
+  {
+   "fieldname": "lead",
+   "fieldtype": "Data",
+   "label": "Lead đã tạo",
+   "read_only": 1
   }
  ],
  "autoname": "Prompt",

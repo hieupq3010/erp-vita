@@ -75,8 +75,8 @@ export function isoDate(days: number): string {
   return new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10)
 }
 
-/** Như isoDate nhưng lùi tới Thứ Hai nếu rơi vào cuối tuần (đơn nghỉ cần ít nhất một ngày làm việc). */
-export function workdayAfter(days: number): string {
+/** Ngày làm việc (T2-T6) gần nhất kể từ hôm nay + `days`; tránh cuối tuần làm đơn nghỉ không có ngày công. */
+export function isoWorkday(days: number): string {
   const d = new Date(Date.now() + days * 86_400_000)
   while (d.getUTCDay() === 0 || d.getUTCDay() === 6) d.setUTCDate(d.getUTCDate() + 1)
   return d.toISOString().slice(0, 10)

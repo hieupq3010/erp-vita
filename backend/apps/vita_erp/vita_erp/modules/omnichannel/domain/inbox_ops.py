@@ -222,3 +222,16 @@ def clean_channel_account(data: Mapping[str, Any]) -> dict[str, Any]:
         "enabled": 1 if str(data.get("enabled", "1")) not in ("0", "False", "false", "") else 0,
         "note": str(data.get("note", "")).strip()[:NOTE_MAX],
     }
+
+
+LEAD_SOURCE_BY_CHANNEL: dict[str, str] = {
+    "zalo": "Zalo",
+    "facebook": "Facebook Ads",
+    "webchat": "Webchat",
+    "telephony": "Khác",
+}  # nhãn khớp `crm.domain.lead.LEAD_SOURCES` (không import module khác)
+
+
+def lead_source(channel: str) -> str:
+    """Nguồn lead theo kênh chat; kênh lạ -> 'Khác'."""
+    return LEAD_SOURCE_BY_CHANNEL.get(channel.lower(), "Khác")

@@ -2,6 +2,7 @@
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { describeError, isForbidden } from '../../core/apiError'
+import SeenChip from '../../core/components/SeenChip.vue'
 import ForbiddenView from '../../core/ForbiddenView.vue'
 import BaseConfirmModal from '../../design-system/BaseConfirmModal.vue'
 import BasePageHeader from '../../design-system/BasePageHeader.vue'
@@ -90,6 +91,7 @@ const remove = (): Promise<void> => run(async () => { await deleteDraft(name.val
 
     <template v-else-if="req">
       <div class="ld-top"><BaseStatusPill :label="STATUS_LABEL[req.status] ?? req.status" :tone="STATUS_TONE[req.status] ?? 'neutral'" /></div>
+      <SeenChip ref-doctype="Vita Leave Request" :ref-name="name" />
 
       <dl v-if="!editing" class="ld-dl">
         <div><dt>Người nghỉ</dt><dd>{{ req.employee_name }}</dd></div>

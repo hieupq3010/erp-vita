@@ -8,6 +8,7 @@ import frappe  # type: ignore[import-not-found]
 
 from vita_erp.vita_core.frappe_api import map_errors, module_guard
 
+from ..services import announcement_service as ann
 from ..services import comp_service as comp
 from ..services import policy_service as pol
 from ..services import timesheet_service as ts
@@ -27,6 +28,20 @@ def _json(v: Any) -> Any:
 @map_errors
 def timesheet_month(employee: str, period: str) -> dict[str, Any]:
     return ts.month_sheet(employee, period)
+
+
+@frappe.whitelist()
+@module_guard(M)
+@map_errors
+def timesheet_my_month(period: str) -> dict[str, Any]:
+    return ts.my_month(period)
+
+
+@frappe.whitelist()
+@module_guard(M)
+@map_errors
+def timesheet_day_punches(employee: str, day: str) -> dict[str, Any]:
+    return ts.day_punches(employee, day)
 
 
 @frappe.whitelist()
@@ -257,3 +272,50 @@ def policy_my_pending() -> list[dict[str, Any]]:
 @map_errors
 def policy_unread_report(policy_code: str, version: int) -> dict[str, Any]:
     return pol.unread_report(policy_code, int(version))
+
+
+# ---- Thông báo nội bộ ----
+
+
+@frappe.whitelist(methods=["POST"])
+@module_guard(M)
+@map_errors
+def announcement_create(
+    title: str, content: str, require_ack: Any = 1, audience: str = ""
+) -> dict[str, Any]:
+    return ann.create(title, content, require_ack, audience)
+
+
+@frappe.whitelist(methods=["POST"])
+@module_guard(M)
+@map_errors
+def announcement_publish(name: str) -> dict[str, Any]:
+    return ann.publish(name)
+
+
+@frappe.whitelist()
+@module_guard(M)
+@map_errors
+def announcement_my_list() -> list[dict[str, Any]]:
+    return ann.list_mine()
+
+
+@frappe.whitelist()
+@module_guard(M)
+@map_errors
+def announcement_manage_list() -> list[dict[str, Any]]:
+    return ann.list_manage()
+
+
+@frappe.whitelist(methods=["POST"])
+@module_guard(M)
+@map_errors
+def announcement_ack(name: str) -> dict[str, Any]:
+    return ann.acknowledge(name)
+
+
+@frappe.whitelist()
+@module_guard(M)
+@map_errors
+def announcement_unread_report(name: str) -> dict[str, Any]:
+    return ann.unread_report(name)

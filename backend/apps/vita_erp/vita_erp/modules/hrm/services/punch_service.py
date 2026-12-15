@@ -17,7 +17,7 @@ CHECKIN = "Vita Checkin"
 
 
 def import_punches(rows: list[dict[str, Any]], source: str = pi.DEFAULT_SOURCE) -> dict[str, Any]:
-    check(MODULE, "write")
+    check(MODULE, "approve")
     src = (source or pi.DEFAULT_SOURCE).strip()[:40]
     emps = {r.get("employee") for r in rows if r.get("employee")}
     known = frozenset(

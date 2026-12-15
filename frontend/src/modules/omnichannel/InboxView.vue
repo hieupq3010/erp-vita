@@ -9,7 +9,7 @@ import BaseAvatar from '../../design-system/BaseAvatar.vue'
 import BasePageHeader from '../../design-system/BasePageHeader.vue'
 import BaseStatusPill from '../../design-system/BaseStatusPill.vue'
 import { toastError, toastOk } from '../../design-system/toast'
-import { fetchInbox, getConversation, sendPaymentLink, sendReply, setConversationStatus, tagAttribution, updateContact, assignConversation } from './api'
+import { createLeadFromConversation, fetchInbox, getConversation, sendPaymentLink, sendReply, setConversationStatus, tagAttribution, updateContact, assignConversation } from './api'
 import { CHANNELS, ago, channelLabel, notConfiguredText, statusLabel, statusTone, validAmount } from './logic'
 import type { Channel, ConvStatus, ConversationDetail, InboxItem, InboxList, InboxQuery } from './types'
 
@@ -166,6 +166,20 @@ async function saveContact(): Promise<void> {
   }
 }
 
+async function makeLead(): Promise<void> {
+  if (active.value === null) return
+  creatingLead.value = true
+  try {
+    const r = await createLeadFromConversation(active.value)
+    toastOk(r.created ? `Đã tạo lead ${r.lead} và giao cho người đang trực.` : `Đã gắn với lead đang mở ${r.lead}.`)
+    await refreshDetail()
+  } catch (e) {
+    toastError(describeError(e, 'Không tạo được lead từ hội thoại.'))
+  } finally {
+    creatingLead.value = false
+  }
+}
+
 async function saveAttr(): Promise<void> {
   if (active.value === null) return
   try {
@@ -193,6 +207,7 @@ async function sendLink(): Promise<void> {
   }
 }
 
+const creatingLead = ref(false)
 let debounce: ReturnType<typeof setTimeout> | null = null
 watch(
   query,
@@ -323,6 +338,13 @@ onBeforeUnmount(() => {
               <label class="bfield grow"><span class="visually-hidden">Người xử lý</span><input v-model="assignee" placeholder="Email người xử lý" autocomplete="off" :disabled="!canWrite" data-testid="assignee" @keydown.enter.prevent="takeOver(assignee)" /></label>
               <button v-if="canWrite" type="button" class="bbtn" data-testid="take-over" @click="takeOver(me)">Nhận về tôi</button>
             </div>
+          </section>
+
+          <section class="grp" aria-label="Lead CRM" data-testid="lead-box">
+            <h3>Lead CRM</h3>
+            <RouterLink v-if="detail.lead" class="bbtn" :to="`/vita/crm/leads/${encodeURIComponent(detail.lead)}`" data-testid="lead-link">Mở lead {{ detail.lead }}</RouterLink>
+            <button v-else-if="canWrite" type="button" class="bbtn primary" :disabled="creatingLead" data-testid="lead-create" @click="makeLead">Tạo lead từ hội thoại</button>
+            <p v-else class="hint">Chưa có lead.</p>
           </section>
 
           <form class="grp bform" aria-label="Nguồn quảng cáo" @submit.prevent="saveAttr">

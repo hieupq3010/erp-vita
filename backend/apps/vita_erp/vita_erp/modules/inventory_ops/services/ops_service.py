@@ -74,8 +74,11 @@ def _load(name: str, op_type: str) -> tuple[Any, dict[str, Any]]:
     return doc, json.loads(doc.payload or "{}")
 
 
-def _create(op_type: str, status: str, payload: dict[str, Any], key: str | None) -> Any:
-    """Idempotent: cùng `key` trả lại phiếu cũ."""
+def _create(
+    op_type: str, status: str, payload: dict[str, Any], key: str | None, *, system: bool = False
+) -> Any:
+    """Idempotent: cùng `key` trả lại phiếu cũ. `system=True`: do hook của chứng từ khác gọi (người lập đơn bán không có
+    quyền tạo phiếu kho theo DocPerm), quyền module đã được chứng từ nguồn kiểm."""
     if key:
         old = frappe.db.get_value(DOCTYPE, {"idempotency_key": key}, "name")
         if old:
@@ -89,7 +92,7 @@ def _create(op_type: str, status: str, payload: dict[str, Any], key: str | None)
             "idempotency_key": key or None,
         }
     )
-    doc.insert()
+    doc.insert(ignore_permissions=system)
     write_audit(DOCTYPE, doc.name, "create", {"op_type": op_type})
     return doc
 

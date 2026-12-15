@@ -17,6 +17,7 @@ from vita_erp.vita_core.frappe_api import check, map_errors, module_guard, write
 
 from ..domain import ticket_types as tt
 from ..services import approval_service as svc
+from ..services import exception_service as exc_svc
 from ..services import trip_service
 
 MOD = "mod_approvals"
@@ -87,3 +88,27 @@ def submit_business_trip(trip_from: str, trip_to: str) -> dict[str, Any]:
         frappe.session.user, date.fromisoformat(trip_from), date.fromisoformat(trip_to)
     )
     return {"name": name}
+
+
+@frappe.whitelist(methods=["POST"])
+@module_guard(MOD)
+@map_errors
+def create_exception(
+    exception_type: str, reference_doctype: str, reference_name: str, detail: str, reason: str
+) -> dict[str, Any]:
+    """Đề nghị duyệt ngoại lệ cho một chứng từ; gửi duyệt ngay, người đề nghị là người gọi."""
+    return exc_svc.create(exception_type, reference_doctype, reference_name, detail, reason)
+
+
+@frappe.whitelist()
+@module_guard(MOD)
+@map_errors
+def list_exceptions(scope: str = "mine") -> list[dict[str, Any]]:
+    return exc_svc.list_requests(scope)
+
+
+@frappe.whitelist()
+@module_guard(MOD)
+@map_errors
+def exception_status(reference_doctype: str, reference_name: str) -> dict[str, Any]:
+    return exc_svc.status_of(reference_doctype, reference_name)

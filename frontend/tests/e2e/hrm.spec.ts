@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { api, apiOk, asUser, isoDate, M, seed, workdayAfter } from './helpers'
+import { api, apiOk, asUser, isoDate, isoWorkday, M, seed } from './helpers'
 
 const code = (page: Page) => page.getByTestId('forbidden-code')
 const overflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
@@ -89,7 +89,7 @@ test('đơn nghỉ: kiểm tra ngày ở client và loại nghỉ không trừ p
 
 test('đơn nghỉ: quản lý duyệt từ ngăn chi tiết, nhân viên chỉ thấy đơn của mình', async ({ page }) => {
   await seed(page, { user: 'staff@vita' })
-  const r = await apiOk(page, 'staff@vita', `${M.HRM}request_leave`, { leave_type: 'Việc riêng có lương', from_date: workdayAfter(5), to_date: workdayAfter(5), from_half: 0, to_half: 0 })
+  const r = await apiOk(page, 'staff@vita', `${M.HRM}request_leave`, { leave_type: 'Việc riêng có lương', from_date: isoWorkday(5), to_date: isoWorkday(5), from_half: 0, to_half: 0 })
   await asUser(page, 'staff@vita', '/vita/hrm/leave')
   await expect(leaveRow(page)).toHaveCount(1)
   await leaveRow(page).first().click()
@@ -138,7 +138,7 @@ test('công tác: ẩn khi module duyệt tắt hoặc vị trí chỉ đọc du
 
 test('nhân sự: tắt module chặn mọi route và API, giữ dữ liệu', async ({ page }) => {
   await seed(page)
-  await apiOk(page, 'demo@vita', `${M.HRM}request_leave`, { leave_type: 'Việc riêng có lương', from_date: workdayAfter(5), to_date: workdayAfter(5), from_half: 0, to_half: 0 })
+  await apiOk(page, 'demo@vita', `${M.HRM}request_leave`, { leave_type: 'Việc riêng có lương', from_date: isoWorkday(5), to_date: isoWorkday(5), from_half: 0, to_half: 0 })
   await page.evaluate(() => localStorage.setItem('vita_mock_modules', JSON.stringify({ mod_approvals: true })))
   for (const path of ['/vita/hrm', '/vita/hrm/my-day', '/vita/hrm/leave', '/vita/hrm/leave?new=1', '/vita/hrm/requests']) {
     await page.goto(path)

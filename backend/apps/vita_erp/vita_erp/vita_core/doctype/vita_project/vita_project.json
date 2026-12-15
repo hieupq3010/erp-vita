@@ -60,6 +60,17 @@
    "fieldtype": "Link",
    "label": "Chi nhánh",
    "options": "Branch"
+  },
+  {
+   "fieldname": "sponsor",
+   "fieldtype": "Link",
+   "label": "Người bảo trợ",
+   "options": "User"
+  },
+  {
+   "fieldname": "chat_channel",
+   "fieldtype": "Data",
+   "label": "Kênh chat dự án"
   }
  ],
  "permissions": [

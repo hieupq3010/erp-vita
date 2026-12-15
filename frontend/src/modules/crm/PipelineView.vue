@@ -16,7 +16,7 @@ import { usePromiseGate } from '../../design-system/usePromiseGate'
 import { dealBoard, moveDeal } from './api'
 import { PIPELINES, canDropDeal, columnTotal, needsLostReason, slaLabel, slaTone } from './logic'
 import type { DealBoard, DealCard } from './types'
-import { createCustomerInline } from './opsApi'
+import { createCustomerInline, listProvinces } from './opsApi'
 import { createDeal, listCustomers } from './wapi'
 import type { CustomerRow } from './wtypes'
 
@@ -94,7 +94,8 @@ const draftError = computed(() => {
 })
 // Khách mới ngay trong form deal: trùng tên/SĐT/MST thì hỏi dùng khách cũ hay vẫn tạo mới.
 const newCust = ref(false)
-const nc = ref({ customer_name: '', customer_type: 'Company', tax_id: '', mobile_no: '' })
+const nc = ref({ customer_name: '', customer_type: 'Company', tax_id: '', mobile_no: '', province: '' })
+const provinces = ref<string[]>([])
 const ncDups = ref<{ customer: string; reasons: string[] }[]>([])
 const REASON: Record<string, string> = { name: 'trùng tên', phone: 'trùng SĐT', tax_id: 'trùng MST' }
 async function saveNewCustomer(force = false): Promise<void> {
@@ -111,7 +112,7 @@ async function saveNewCustomer(force = false): Promise<void> {
     draft.value.customer = r.name ?? ''
     newCust.value = false
     ncDups.value = []
-    nc.value = { customer_name: '', customer_type: 'Company', tax_id: '', mobile_no: '' }
+    nc.value = { customer_name: '', customer_type: 'Company', tax_id: '', mobile_no: '', province: '' }
   } catch (e) {
     toastError(describeError(e, 'Không tạo được khách hàng.'))
   } finally {
@@ -130,11 +131,20 @@ async function searchCustomers(): Promise<void> {
     customers.value = []
   }
 }
+async function loadProvinces(): Promise<void> {
+  if (provinces.value.length > 0) return
+  try {
+    provinces.value = await listProvinces()
+  } catch {
+    provinces.value = []
+  }
+}
 function openAdd(): void {
   draft.value = { title: '', customer: '', pipeline: pipeline.value, lines: [{ item: '', qty: '1', rate: '0' }] }
   custSearch.value = ''
   adding.value = true
   void searchCustomers()
+  void loadProvinces()
 }
 async function saveDeal(): Promise<void> {
   if (draftError.value !== null) return
@@ -215,6 +225,10 @@ onMounted(() => {
           <select v-model="nc.customer_type" aria-label="Loại khách"><option value="Company">Công ty</option><option value="Individual">Cá nhân</option></select>
           <input v-model="nc.tax_id" aria-label="Mã số thuế" placeholder="Mã số thuế (nếu có)" />
           <input v-model="nc.mobile_no" aria-label="Điện thoại" inputmode="tel" placeholder="Điện thoại (nếu có)" />
+          <select v-model="nc.province" aria-label="Tỉnh / thành" data-testid="new-customer-province">
+            <option value="">Tỉnh / thành (34 đơn vị, nếu có)</option>
+            <option v-for="p in provinces" :key="p" :value="p">{{ p }}</option>
+          </select>
           <div v-if="ncDups.length > 0" class="bnote warn" role="alert" data-testid="new-customer-dups">
             Có thể trùng khách đã có:
             <ul><li v-for="d in ncDups" :key="d.customer">{{ d.customer }} ({{ d.reasons.map((r) => REASON[r] ?? r).join(', ') }}) <button type="button" class="bbtn" @click="useExisting(d.customer)">Dùng khách này</button></li></ul>

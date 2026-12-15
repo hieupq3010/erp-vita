@@ -26,6 +26,7 @@ from vita_erp.vita_core.frappe_api import (
 )
 
 from ..domain import customerops as co
+from ..domain import provinces as prov
 from ..domain.party import Party, canonical_phone, find_duplicates, require_text, tax_key
 from . import customer_scope as cs
 
@@ -458,6 +459,7 @@ def create_customer(fields: dict[str, Any], force: bool = False) -> dict[str, An
     tax = _s(fields.get("tax_id")).strip()
     if tax and len(tax_key(tax)) == 0:
         raise InvalidArgumentError("Mã số thuế cần tối thiểu 10 chữ số")
+    province = prov.canonical(_s(fields.get("province")))  # chỉ nhận 34 tỉnh, thành; rỗng = chưa rõ
     raw_phone = _s(fields.get("mobile_no")).strip()
     phone = canonical_phone(raw_phone) if raw_phone else ""
     if raw_phone and not phone:
@@ -476,9 +478,14 @@ def create_customer(fields: dict[str, Any], force: bool = False) -> dict[str, An
             "matches": [{"customer": d.party_id, "reasons": list(d.reasons)} for d in dups],
         }
     doc = frappe.get_doc({"doctype": CUSTOMER, "customer_name": name, "customer_type": kind, "tax_id": tax,
-                          "mobile_no": phone or ""}).insert(ignore_permissions=True)  # fmt: skip
+                          "mobile_no": phone or "", "territory": province or None}).insert(ignore_permissions=True)  # fmt: skip
     me, today = frappe.session.user, date.today()
     frappe.get_doc({"doctype": OWNERSHIP, "customer": doc.name, "owner_user": me, "status": "ACTIVE", "assigned_on": today,
                     "valid_until": co.default_valid_until(today, ownership_days()), "assigned_by": me, "note": "Tạo khách mới", **_stamp()}).insert()  # fmt: skip
-    write_audit(CUSTOMER, doc.name, "create_inline", {"forced": bool(force)})
-    return {"status": "CREATED", "name": doc.name, "customer_name": name}
+    write_audit(CUSTOMER, doc.name, "create_inline", {"forced": bool(force), "province": province})
+    return {"status": "CREATED", "name": doc.name, "customer_name": name, "province": province}
+
+
+def list_provinces() -> list[str]:
+    check(MODULE, "read")
+    return list(prov.ALL)

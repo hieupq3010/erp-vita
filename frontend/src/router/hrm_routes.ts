@@ -10,6 +10,8 @@ const r = (path: string, module: string, title: string, component: NonNullable<R
 export const hrmRoutes: RouteRecordRaw[] = [
   { path: '/vita/hrm', redirect: '/vita/hrm/my-day' },
   r('/vita/hrm/my-day', 'mod_hrm', 'Ngày của tôi', () => import('../modules/hrm/MyDayView.vue')),
+  r('/vita/hrm/my-timesheet', 'mod_hrm_comp', 'Chấm công của tôi', () => import('../modules/hrm_comp/MyTimesheetView.vue')),
+  r('/vita/hrm/announcements', 'mod_hrm_comp', 'Thông báo nội bộ', () => import('../modules/hrm_comp/AnnouncementsView.vue')),
   r('/vita/hrm/directory', 'mod_hrm', 'Danh bạ nhân sự', () => import('../modules/hrm/DirectoryView.vue')),
   r('/vita/hrm/org', 'mod_hrm', 'Sơ đồ tổ chức', () => import('../modules/hrm/OrgChartView.vue')),
   r('/vita/hrm/timesheet', 'mod_hrm_comp', 'Bảng công tháng', () => import('../modules/hrm_comp/TimesheetMatrixView.vue')),

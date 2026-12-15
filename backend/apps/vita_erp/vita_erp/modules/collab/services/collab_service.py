@@ -10,7 +10,7 @@ import frappe  # type: ignore[import-not-found]
 
 from vita_erp.vita_core import rbac
 from vita_erp.vita_core.errors import InvalidArgumentError, NotFoundError
-from vita_erp.vita_core.frappe_api import check, requested_modules, write_audit
+from vita_erp.vita_core.frappe_api import check, get_setting, requested_modules, write_audit
 from vita_erp.vita_core.notify import notify
 
 from .. import ports
@@ -234,25 +234,58 @@ def _check_meeting_write(doc: Any) -> None:
         check(MODULE, "write", _meeting_record(doc))
 
 
+def list_rooms() -> list[dict[str, Any]]:
+    """Danh mục phòng họp + sức chứa (cấu hình `vita_meeting_rooms`)."""
+    check(MODULE, "read")
+    rooms = cal.parse_rooms(get_setting("vita_meeting_rooms"))
+    return [{"name": n, "capacity": c} for n, c in sorted(rooms.items())]
+
+
 def create_meeting(title: str, starts_at: str, ends_at: str, participants: dict[str, str] | None = None,
-                   agenda: list[dict[str, Any]] | None = None, room: str = "") -> dict[str, Any]:  # fmt: skip
+                   agenda: list[dict[str, Any]] | None = None, room: str = "", meeting_link: str = "",
+                   remind_minutes: int = 15) -> dict[str, Any]:  # fmt: skip
+    """Tạo họp + sự kiện lịch liên kết (hiện ở Lịch, chặn trùng phòng, dải bận, nhắc trước giờ).
+    Trùng giờ phòng (khoảng nửa mở) -> không tạo, trả `created: False` + xung đột; quá sức chứa chỉ cảnh báo."""
     check(MODULE, "create")
     s, e = datetime.fromisoformat(starts_at), datetime.fromisoformat(ends_at)
-    cal.validate_event(cal.Event("new", title, frappe.session.user, s, e))
+    me = frappe.session.user
+    cal.validate_event(cal.Event("new", title, me, s, e))
+    link = cal.validate_meeting_link(meeting_link)
+    remind = cal.validate_remind(remind_minutes)
     items = mt.validate_agenda([mt.AgendaItem(str(a.get("title", "")), str(a.get("presenter", "")),
                                               int(a.get("minutes", 0)), str(a.get("conclusion", "")))
                                 for a in (agenda or [])])  # fmt: skip
     roles = {u: mt.MeetingRole(r).value for u, r in (participants or {}).items()}
+    draft = cal.Event("new", title, me, s, e, cal.Visibility.PUBLIC, frozenset(roles), room)
+    existing = _events_between(s, e)
+    found = cal.find_conflicts(draft, existing)
+    views = cal.conflict_views(found, existing, me)
+    if any(c.kind == "room" for c in found):
+        return {"created": False, "conflicts": views, "capacity_warning": None}
+    capacity = cal.parse_rooms(get_setting("vita_meeting_rooms")).get(room, 0)
+    headcount = len(draft.participants)
+    over = cal.room_over_capacity(headcount, capacity)
+    event = frappe.get_doc({
+        "doctype": EVENT, "title": title.strip()[:140], "organizer": me, "starts_at": s, "ends_at": e,
+        "kind": "MEETING", "visibility": "PUBLIC", "status": "CONFIRMED", "room": room,
+        "attendees_json": json.dumps(sorted(roles)), "rsvp_json": "{}", "remind_minutes": remind,
+        "recurrence": "NONE",
+    })  # fmt: skip
+    event.insert()
     doc = frappe.get_doc({
-        "doctype": MEETING, "title": title.strip()[:140], "organizer": frappe.session.user,
-        "starts_at": s, "ends_at": e, "room": room, "status": "DRAFT",
+        "doctype": MEETING, "title": title.strip()[:140], "organizer": me,
+        "starts_at": s, "ends_at": e, "room": room, "status": "DRAFT", "meeting_link": link,
+        "remind_minutes": remind, "calendar_event": event.name,
         "participants_json": json.dumps(roles),
         "agenda_json": json.dumps([i.__dict__ for i in items]),
         "action_items_json": json.dumps({"items": [], "created": {}}),
     })  # fmt: skip
     doc.insert()
     write_audit(MEETING, doc.name, "create")
-    return {"name": doc.name}
+    return {
+        "created": True, "name": doc.name, "event": event.name, "conflicts": views,
+        "capacity_warning": {"room": room, "capacity": capacity, "count": headcount} if over else None,
+    }  # fmt: skip
 
 
 def _action_items(raw: dict[str, Any]) -> list[mt.ActionItem]:
@@ -320,6 +353,8 @@ def get_meeting(name: str) -> dict[str, Any]:
         "task_status": task_status, "done_items": sorted(done_items),
         "name": doc.name, "title": doc.title, "organizer": doc.organizer, "status": doc.status,
         "starts_at": str(doc.starts_at), "ends_at": str(doc.ends_at), "room": doc.room,
+        "meeting_link": getattr(doc, "meeting_link", "") or "", "remind_minutes": int(getattr(doc, "remind_minutes", 0) or 0),
+        "calendar_event": getattr(doc, "calendar_event", "") or "",
         "participants": _jload(doc.participants_json, {}), "agenda": _jload(doc.agenda_json, []),
         "minutes": doc.minutes or "", "action_items": state.get("items", []), "created": state.get("created", {}),
         "overdue": list(mt.overdue_conclusions(_action_items(state), frozenset(done_items), date.today())),

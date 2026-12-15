@@ -170,6 +170,11 @@
    "fieldname": "recurring_source",
    "fieldtype": "Data",
    "label": "Recurring Source"
+  },
+  {
+   "fieldname": "seen_json",
+   "fieldtype": "Long Text",
+   "label": "Seen Json"
   }
  ],
  "permissions": [

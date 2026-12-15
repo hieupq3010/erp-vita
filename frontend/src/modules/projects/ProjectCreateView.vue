@@ -13,7 +13,7 @@ const step = ref(0)
 const templates = ref<WizardTemplate[]>([])
 const busy = ref(false)
 const memberText = ref('')
-const form = ref<NewProject>({ title: '', template: 'blank', manager: session.data?.user ?? '', start_date: '', due_date: '', description: '', members: [] })
+const form = ref<NewProject>({ title: '', template: 'blank', manager: session.data?.user ?? '', start_date: '', due_date: '', description: '', members: [], sponsor: '' })
 
 const members = computed(() => memberText.value.split(/[\s,;]+/).map((m) => m.trim()).filter((m) => m !== ''))
 const tpl = computed(() => templates.value.find((t) => t.id === form.value.template))
@@ -68,6 +68,7 @@ async function submit(): Promise<void> {
       <div v-if="step === 0" class="bform">
         <div class="bfield full"><label for="pj-t">Tên dự án</label><input id="pj-t" v-model="form.title" autocomplete="off" required /></div>
         <div class="bfield"><label for="pj-m">Quản lý dự án</label><input id="pj-m" v-model="form.manager" autocomplete="off" /></div>
+        <div class="bfield"><label for="pj-sp">Người bảo trợ</label><input id="pj-sp" v-model="form.sponsor" autocomplete="off" placeholder="email người bảo trợ (không bắt buộc)" /></div>
         <div class="bfield"><label for="pj-s">Bắt đầu</label><input id="pj-s" v-model="form.start_date" type="date" /></div>
         <div class="bfield"><label for="pj-d">Hạn hoàn thành</label><input id="pj-d" v-model="form.due_date" type="date" /></div>
         <div class="bfield full"><label for="pj-x">Mô tả</label><textarea id="pj-x" v-model="form.description" rows="3" /></div>
@@ -93,6 +94,7 @@ async function submit(): Promise<void> {
       <dl v-else class="wz-review">
         <div><dt>Tên</dt><dd>{{ form.title }}</dd></div>
         <div><dt>Quản lý</dt><dd>{{ form.manager || '—' }}</dd></div>
+        <div><dt>Người bảo trợ</dt><dd>{{ form.sponsor || '—' }}</dd></div>
         <div><dt>Thời gian</dt><dd>{{ form.start_date || 'Hôm nay' }} → {{ form.due_date || 'Tự tính' }}</dd></div>
         <div><dt>Mẫu</dt><dd>{{ tpl?.label ?? form.template }}</dd></div>
         <div><dt>Thành viên</dt><dd>{{ members.length > 0 ? members.join(', ') : 'Chưa thêm' }}</dd></div>

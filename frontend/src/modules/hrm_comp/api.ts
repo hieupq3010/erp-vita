@@ -4,7 +4,12 @@ import type {
   ExportSheet,
   IncomeSheet,
   MyPolicy,
+  AnnouncementManageRow,
+  AnnouncementReport,
+  AnnouncementRow,
   MonthSheet,
+  MyMonthSheet,
+  DayPunches,
   MonthSummary,
   PendingPolicy,
   PeriodState,
@@ -25,6 +30,8 @@ const p = (fn: string): string => methodPath(M, `hrm_comp.${fn}`)
 
 // Bảng công
 export const fetchTimesheet = (employee: string, period: string): Promise<MonthSheet> => callMethod(p('timesheet_month'), { employee, period })
+export const fetchMyMonth = (period: string): Promise<MyMonthSheet> => callMethod(p('timesheet_my_month'), { period })
+export const fetchDayPunches = (employee: string, day: string): Promise<DayPunches> => callMethod(p('timesheet_day_punches'), { employee, day })
 export const fetchTimesheetList = (period: string): Promise<MonthSummary[]> => callMethod(p('timesheet_list'), { period })
 export const fetchPeriodState = (period: string): Promise<{ period: string; state: PeriodState }> => callMethod(p('timesheet_state'), { period })
 export const closePeriod = (period: string): Promise<{ state: PeriodState }> => callMethod(p('timesheet_close'), { period })
@@ -81,3 +88,12 @@ export const simulateEmployee = (a: {
     pit: a.pit,
     ...(a.draft_rule === null ? {} : { draft_rule: JSON.stringify(a.draft_rule) }),
   })
+
+// Thông báo nội bộ
+export const fetchMyAnnouncements = (): Promise<AnnouncementRow[]> => callMethod(p('announcement_my_list'), {})
+export const fetchManageAnnouncements = (): Promise<AnnouncementManageRow[]> => callMethod(p('announcement_manage_list'), {})
+export const createAnnouncement = (title: string, content: string, requireAck: boolean, audience: string): Promise<AnnouncementRow> =>
+  callMethod(p('announcement_create'), { title, content, require_ack: requireAck ? 1 : 0, audience })
+export const publishAnnouncement = (name: string): Promise<AnnouncementRow> => callMethod(p('announcement_publish'), { name })
+export const ackAnnouncement = (name: string): Promise<{ created: boolean }> => callMethod(p('announcement_ack'), { name })
+export const fetchAnnouncementReport = (name: string): Promise<AnnouncementReport> => callMethod(p('announcement_unread_report'), { name })

@@ -176,6 +176,7 @@ async function save(force: boolean): Promise<void> {
   <div v-else class="bpage" data-testid="calendar">
     <BasePageHeader eyebrow="Công việc" title="Lịch dùng chung" subtitle="Họp, lịch bận và nhắc việc của phòng ban, công ty">
       <template #actions>
+        <router-link v-if="canCreate" class="bbtn" to="/vita/calendar/new" data-testid="cal-new-meeting">Tạo cuộc họp</router-link>
         <button v-if="canCreate" type="button" class="bbtn primary" @click="open = true">Tạo sự kiện</button>
       </template>
     </BasePageHeader>

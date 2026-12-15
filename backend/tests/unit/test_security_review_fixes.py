@@ -784,6 +784,7 @@ def test_ref_rules_are_consistent_with_registry_and_doctype_map() -> None:
         "Vita Purchase Request",
         "Vita Sales Quotation",
         "Vita Leave Request",
+        "Vita Exception Request",
     }
     for doctype, rule in tt.REF_RULES.items():
         assert DOCTYPE_MODULE[doctype] == rule.module and rule.module in registry.ALL_MODULES

@@ -94,6 +94,8 @@ export interface NewTask {
   start_date: string
   checklist: string[]
   attachments: AttachmentIn[]
+  link_doctype?: string
+  link_name?: string
 }
 
 export type Frequency = 'DAILY' | 'WEEKLY' | 'MONTHLY'

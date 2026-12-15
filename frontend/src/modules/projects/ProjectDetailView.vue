@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { can } from '../../core/access'
 import { describeError, isForbidden } from '../../core/apiError'
 import ForbiddenView from '../../core/ForbiddenView.vue'
@@ -12,7 +12,7 @@ import BaseStatusPill from '../../design-system/BaseStatusPill.vue'
 import { toastError, toastOk } from '../../design-system/toast'
 import GanttChart from './GanttChart.vue'
 import {
-  addRisk, decideExtension, dueLabel, fetchDetail, ITEM_STATUS_LABEL, requestExtension, RISK_LEVEL_LABEL, RISK_STATUS_LABEL, setRiskStatus,
+  addRisk, decideExtension, dueLabel, fetchDetail, ITEM_STATUS_LABEL, openProjectChannel, requestExtension, RISK_LEVEL_LABEL, RISK_STATUS_LABEL, setRiskStatus,
   type Milestone, type ProjectDetail, type Risk,
 } from './portfolio'
 import { COLUMN_LABEL, COLUMN_ORDER } from './logic'
@@ -23,6 +23,7 @@ const TABS: readonly { id: Tab; label: string }[] = [
   { id: 'milestones', label: 'Mốc' }, { id: 'risks', label: 'Rủi ro' },
 ]
 const route = useRoute()
+const router = useRouter()
 const name = computed(() => String(route.params['name'] ?? ''))
 const tab = ref<Tab>('tasks')
 const data = ref<ProjectDetail | null>(null)
@@ -86,9 +87,21 @@ const RISK_VERB: Readonly<Record<string, string>> = { Mitigating: 'Đang xử l�
 const msOpen = ref<Milestone | null>(null)
 const ms = ref({ due: '', reason: '' })
 const decide = ref<{ m: Milestone; approve: boolean } | null>(null)
-function openMs(m: Milestone): void {
+function openMs(m: Milestone, suggest = false): void {
   msOpen.value = m
-  ms.value = { due: m.due_date ?? '', reason: '' }
+  const s = suggest ? m.suggestion : null
+  ms.value = { due: s?.new_due ?? m.due_date ?? '', reason: s?.reason ?? '' }
+}
+async function openChat(): Promise<void> {
+  busy.value = true
+  try {
+    const r = await openProjectChannel(name.value)
+    await router.push(`/vita/chat/${r.channel}`)
+  } catch (e) {
+    toastError(describeError(e, 'Không mở được kênh chat dự án.'))
+  } finally {
+    busy.value = false
+  }
 }
 async function sendMs(): Promise<void> {
   const m = msOpen.value
@@ -111,7 +124,10 @@ const levelTone = (l: Risk['level']): 'danger' | 'warning' | 'neutral' => (l ===
   <ForbiddenView v-if="forbidden" :code="forbidden" />
   <div v-else class="bpage" data-testid="project-detail">
     <BasePageHeader eyebrow="Dự án" :title="data?.project.title ?? 'Dự án'" :subtitle="data ? `${data.project.manager ?? 'Chưa có quản lý'} · ${dueLabel(today, data.project.due_date)}` : ''">
-      <template #actions><router-link class="bbtn" to="/vita/projects/portfolio">Danh mục dự án</router-link></template>
+      <template #actions>
+        <button v-if="data" type="button" class="bbtn" data-testid="project-chat" :disabled="busy" @click="openChat">Kênh chat</button>
+        <router-link class="bbtn" to="/vita/projects/portfolio">Danh mục dự án</router-link>
+      </template>
     </BasePageHeader>
 
     <p v-if="error" class="bnote error" role="alert">{{ error }} <button type="button" class="bbtn" @click="load">Thử lại</button></p>
@@ -124,6 +140,7 @@ const levelTone = (l: Risk['level']): 'danger' | 'warning' | 'neutral' => (l ===
         <div class="bstat"><dt>Mốc chậm</dt><dd :class="{ bad: data.milestones.some((m) => m.late) }">{{ data.milestones.filter((m) => m.late).length }}</dd></div>
         <div class="bstat"><dt>Rủi ro mở</dt><dd>{{ data.risks.filter((r) => r.status !== 'Closed').length }}</dd></div>
       </dl>
+      <p class="sub" data-testid="project-people">Quản lý: {{ data.project.manager || '—' }} · Bảo trợ: {{ data.project.sponsor || '—' }} · {{ data.project.members.length }} thành viên</p>
       <p v-if="data.project.description" class="pd-desc">{{ data.project.description }}</p>
 
       <div class="btabs" role="tablist" aria-label="Nội dung dự án">
@@ -168,6 +185,8 @@ const levelTone = (l: Risk['level']): 'danger' | 'warning' | 'neutral' => (l ===
               <strong>{{ m.title }}</strong>
               <span class="sub" :class="{ bad: m.late }">{{ m.due_date ?? 'Chưa đặt hạn' }} · {{ dueLabel(today, m.due_date) }}<template v-if="m.soon"> · Trong 14 ngày tới</template></span>
               <span v-if="m.deadline_request" class="bnote warn">Yêu cầu đổi mốc sang {{ m.deadline_request.new_due }}: {{ m.deadline_request.reason }}</span>
+              <span v-if="m.suggestion && !m.deadline_request" class="bnote warn" data-testid="ms-suggest">Gợi ý đổi mốc sang {{ m.suggestion.new_due }}: {{ m.suggestion.reason }}.
+                <button v-if="canWrite" type="button" class="bbtn" @click="openMs(m, true)">Dùng gợi ý</button></span>
             </div>
             <div class="ms-act">
               <BaseStatusPill :label="ITEM_STATUS_LABEL[m.status] ?? m.status" :tone="tone(m.status)" />

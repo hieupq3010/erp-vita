@@ -17,6 +17,11 @@ export const collabRoutes: RouteRecordRaw[] = [
     meta: { module: 'mod_collab', requires: 'read', title: 'Cuộc họp' },
   },
   {
+    path: '/vita/calendar/new',
+    component: () => import('./CreateMeetingView.vue'),
+    meta: { module: 'mod_collab', requires: 'create', title: 'Tạo cuộc họp' },
+  },
+  {
     path: '/vita/calendar',
     component: () => import('./CalendarView.vue'),
     meta: { module: 'mod_collab', requires: 'read', title: 'Lịch dùng chung' },

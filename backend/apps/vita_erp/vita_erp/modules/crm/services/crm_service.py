@@ -12,8 +12,8 @@ from typing import Any
 
 import frappe  # type: ignore[import-not-found]
 
-from vita_erp.vita_core import rbac
-from vita_erp.vita_core.errors import NotFoundError
+from vita_erp.vita_core import notify, rbac
+from vita_erp.vita_core.errors import InvalidArgumentError, NotFoundError
 from vita_erp.vita_core.frappe_api import (
     action_predicate,
     active_employee,
@@ -127,6 +127,42 @@ def create_lead(fields: dict[str, str], auto_assign: bool = False) -> dict[str, 
             lead_ops_service.hand_over(doc, pick, "Giao tự động theo người đang trực")
             assignee = pick
     return {"name": doc.name, "score": score, "band": ld.score_band(score), "lead_owner": assignee}
+
+
+def ensure_channel_lead(source: str, phone: str, name: str) -> dict[str, Any]:
+    """Lead từ kênh chat (Zalo/Facebook/Webchat): dùng lại lead đang mở cùng SĐT, không có thì tạo và giao cho
+    người đang trực ít lead nhất; người nhận được báo ngay (tương đương script "Lead mới từ kênh" của Novamed)."""
+    check(MODULE, "create")
+    canon = canonical_phone(phone) if phone.strip() else None
+    if phone.strip() and canon is None:
+        raise InvalidArgumentError("Số điện thoại không hợp lệ")
+    label = name.strip() or (canon or "")
+    if not label:
+        raise InvalidArgumentError("Cần tên hoặc số điện thoại của khách để tạo lead")
+    if canon:
+        for r in frappe.get_all(
+            LEAD,
+            fields=["name", "mobile_no", "status", "lead_owner", "is_deleted"],
+            limit_page_length=5000,
+        ):
+            if (
+                not r.get("is_deleted")
+                and ld.is_open(str(r.get("status") or ""))
+                and canonical_phone(str(r.get("mobile_no") or "")) == canon
+            ):
+                return {
+                    "name": r["name"],
+                    "created": False,
+                    "lead_owner": r.get("lead_owner") or "",
+                }
+    res = create_lead(
+        {"lead_name": label, "mobile_no": canon or "", "source": source}, auto_assign=True
+    )
+    owner = str(res["lead_owner"])
+    if owner and owner != frappe.session.user:
+        notify.notify([owner], "lead.channel", f"Khách mới nhắn qua {source}: {label}", "Mở lead để trả lời.",
+                      f"/vita/crm/leads/{res['name']}", dedupe_key=f"lead-channel:{res['name']}")  # fmt: skip
+    return {"name": res["name"], "created": True, "lead_owner": owner}
 
 
 def set_lead_status(name: str, new_status: str) -> dict[str, Any]:

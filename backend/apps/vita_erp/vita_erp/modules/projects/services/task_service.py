@@ -5,7 +5,7 @@ from __future__ import annotations
 import base64
 import binascii
 import json
-from datetime import date
+from datetime import date, datetime
 from typing import Any
 
 import frappe  # type: ignore[import-not-found]
@@ -139,6 +139,16 @@ def _attachments(name: str) -> list[dict[str, Any]]:
     ]
 
 
+def _mark_seen(doc: Any, user: str) -> None:
+    """Ghi lần mở việc gần nhất của người xem (để đếm "việc có bình luận mới")."""
+    try:
+        seen = json.loads(doc.seen_json) if getattr(doc, "seen_json", None) else {}
+    except ValueError:
+        seen = {}
+    seen[user] = datetime.now().isoformat(sep=" ", timespec="microseconds")
+    frappe.db.set_value(ITEM, doc.name, "seen_json", json.dumps(seen), update_modified=False)
+
+
 def task_detail(name: str) -> dict[str, Any]:
     doc = ps._get(ITEM, name)
     check(MODULE, "read", _record(doc))
@@ -149,6 +159,7 @@ def task_detail(name: str) -> dict[str, Any]:
         raise PermissionDeniedError("Bạn không thuộc việc này.")
     status = ps._status(doc)
     d = doc.as_dict()
+    _mark_seen(doc, user)
     row = _row({**d, "owner": doc.owner}, role, today)
     log = frappe.get_all(
         "Comment",
@@ -175,7 +186,7 @@ def task_detail(name: str) -> dict[str, Any]:
 
 def _editable(name: str, *, lock: bool = True) -> tuple[Any, wf.Role]:
     doc = ps._get(ITEM, name, lock=lock)
-    check(MODULE, "write", _record(doc))
+    check(MODULE, "write", ps._involved_record(doc))
     role = ps._role(doc, frappe.session.user)
     if role not in (wf.Role.ASSIGNER, wf.Role.ASSIGNEE, wf.Role.CO_WORKER):
         raise PermissionDeniedError(wf.ERR_DENIED)
@@ -183,9 +194,11 @@ def _editable(name: str, *, lock: bool = True) -> tuple[Any, wf.Role]:
 
 
 # ------------------------------------------------------------------ Tạo việc (nhiều người làm + tệp)
-def create_task(title: str, assignee: str = "", co_workers: Any = None, watchers: Any = None, due_date: str = "", start_date: str = "", description: str = "", project: str = "", checklist: Any = None, attachments: Any = None, require_review: bool = True) -> dict[str, Any]:  # fmt: skip
+def create_task(title: str, assignee: str = "", co_workers: Any = None, watchers: Any = None, due_date: str = "", start_date: str = "", description: str = "", project: str = "", checklist: Any = None, attachments: Any = None, require_review: bool = True, link_doctype: str = "", link_name: str = "") -> dict[str, Any]:  # fmt: skip
     check(MODULE, "create")
     t = tk.clean_title(title)
+    if bool(link_doctype.strip()) != bool(link_name.strip()):
+        raise InvalidArgumentError("Liên kết cần cả loại chứng từ và mã chứng từ.")
     co = tk.clean_people(co_workers or [], exclude=[assignee])
     wt = tk.clean_people(watchers or [], exclude=[assignee, *co])
     if due_date and start_date and date.fromisoformat(due_date) < date.fromisoformat(start_date):
@@ -193,6 +206,12 @@ def create_task(title: str, assignee: str = "", co_workers: Any = None, watchers
     res = ps.create_item(project, t, assignee=assignee, due_date=due_date, start_date=start_date, checklist=[str(c) for c in (checklist or []) if str(c).strip()], co_workers=co, watchers=wt, require_review=require_review)  # fmt: skip
     if description.strip():
         frappe.db.set_value(ITEM, res["name"], "description", description.strip()[:5000])
+    if link_doctype.strip():
+        frappe.db.set_value(
+            ITEM,
+            res["name"],
+            {"link_doctype": link_doctype.strip()[:140], "link_name": link_name.strip()[:140]},
+        )
     for a in attachments or []:
         add_attachment(
             res["name"],
@@ -201,6 +220,36 @@ def create_task(title: str, assignee: str = "", co_workers: Any = None, watchers
             str(a.get("content_b64", "")),
         )
     return res
+
+
+def linked_tasks(link_doctype: str, link_name: str) -> list[dict[str, Any]]:
+    """Việc gắn với một chứng từ (Deal, cuộc họp...): chỉ việc người gọi được phép thấy."""
+    check(MODULE, "read")
+    rows = frappe.get_all(
+        ITEM,
+        filters={"link_doctype": link_doctype, "link_name": link_name},
+        fields=[
+            "name",
+            "title",
+            "status",
+            "assignee",
+            "due_date",
+            "assigned_by",
+            "owner",
+            "co_workers_json",
+            "watchers_json",
+        ],
+        order_by="modified desc",
+        limit_page_length=100,
+    )
+    me = frappe.session.user
+    return [
+        {"name": r["name"], "title": r["title"], "status": r["status"], "assignee": r.get("assignee"),
+         "due_date": str(r["due_date"]) if r.get("due_date") else None}
+        for r in rows
+        if is_system_manager()
+        or me in (r.get("assignee"), r.get("assigned_by"), r.get("owner"), *ps._set(r.get("co_workers_json")), *ps._set(r.get("watchers_json")))
+    ]  # fmt: skip
 
 
 # ------------------------------------------------------------------ Hành động chi tiết

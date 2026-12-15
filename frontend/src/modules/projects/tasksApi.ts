@@ -1,4 +1,4 @@
-import { callMethod, listDocs } from '../../core/api'
+﻿import { callMethod, listDocs } from '../../core/api'
 import { methodPath } from '../../core/docConfig'
 import type { ColumnId } from './types'
 import type {
@@ -32,6 +32,8 @@ export const createTask = (n: NewTask): Promise<{ name: string }> =>
     start_date: n.start_date,
     checklist: js(n.checklist),
     attachments: js(n.attachments),
+    link_doctype: n.link_doctype ?? '',
+    link_name: n.link_name ?? '',
   })
 
 export const moveTask = (name: string, target: ColumnId, reason = ''): Promise<unknown> => callMethod(t('move_task'), { name, target, reason })

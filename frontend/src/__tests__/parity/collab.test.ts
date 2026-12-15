@@ -124,10 +124,10 @@ describe('calendar logic', () => {
 
 describe('collabRoutes', () => {
   it('khai báo module và quyền', () => {
-    expect(collabRoutes.length).toBe(5)
+    expect(collabRoutes.length).toBe(6)
     for (const r of collabRoutes) {
       expect(r.meta?.module).toBe('mod_collab')
-      expect(r.meta?.requires).toBe('read')
+      expect(r.meta?.requires).toBe(r.path === '/vita/calendar/new' ? 'create' : 'read')
     }
   })
 })

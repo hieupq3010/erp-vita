@@ -6,6 +6,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from enum import Enum
+from typing import cast
 
 from vita_erp.vita_core.errors import InvalidArgumentError
 
@@ -115,6 +116,40 @@ def conflict_views(
 def room_over_capacity(attendee_count: int, capacity: int) -> bool:
     """Quá sức chứa chỉ cảnh báo, không chặn."""
     return capacity > 0 and attendee_count > capacity
+
+
+REMIND_CHOICES: tuple[int, ...] = (0, 5, 10, 15, 30, 60, 1440)
+
+
+def parse_rooms(raw: object) -> dict[str, int]:
+    """Danh mục phòng họp {tên: sức chứa} từ cấu hình; dòng sai kiểu bị bỏ."""
+    if not isinstance(raw, dict):
+        return {}
+    out: dict[str, int] = {}
+    for k, v in cast("dict[object, object]", raw).items():
+        try:
+            cap = int(cast("int | str", v))
+        except (TypeError, ValueError):
+            continue
+        if str(k).strip() and cap >= 0:
+            out[str(k).strip()] = cap
+    return out
+
+
+def validate_meeting_link(link: str) -> str:
+    """Link họp: rỗng hoặc http(s) dưới 500 ký tự (không nhận scheme khác như javascript:)."""
+    text = (link or "").strip()
+    if not text:
+        return ""
+    if len(text) > 500 or not text.lower().startswith(("https://", "http://")):
+        raise InvalidArgumentError("Link họp phải bắt đầu bằng http:// hoặc https://.")
+    return text
+
+
+def validate_remind(minutes: int) -> int:
+    if int(minutes) not in REMIND_CHOICES:
+        raise InvalidArgumentError("Thời điểm nhắc không hợp lệ.")
+    return int(minutes)
 
 
 def can_see_details(ev: Event, viewer: str) -> bool:

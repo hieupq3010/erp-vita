@@ -35,7 +35,7 @@ const m = (label: string, route: string, icon: IconName, module: ModuleId, requi
 const HRM_MENU: readonly MenuGroup[] = [
   {
     title: 'Cá nhân',
-    items: [m('Ngày của tôi', '/vita/hrm/my-day', 'sun', 'mod_hrm'), m('Hồ sơ của tôi', '/vita/hrm/profile', 'person', 'mod_hrm'), m('Nghỉ phép & Quỹ phép', '/vita/hrm/leave', 'calendar', 'mod_hrm'), m('Đơn từ', '/vita/hrm/leave-requests', 'doc', 'mod_hrm'), m('Phiếu duyệt công tác', '/vita/hrm/requests', 'trip', 'mod_hrm')],
+    items: [m('Ngày của tôi', '/vita/hrm/my-day', 'sun', 'mod_hrm'), m('Chấm công của tôi', '/vita/hrm/my-timesheet', 'calendarCheck', 'mod_hrm_comp'), m('Hồ sơ của tôi', '/vita/hrm/profile', 'person', 'mod_hrm'), m('Nghỉ phép & Quỹ phép', '/vita/hrm/leave', 'calendar', 'mod_hrm'), m('Đơn từ', '/vita/hrm/leave-requests', 'doc', 'mod_hrm'), m('Phiếu duyệt công tác', '/vita/hrm/requests', 'trip', 'mod_hrm'), m('Thông báo nội bộ', '/vita/hrm/announcements', 'bell', 'mod_hrm_comp')],
   },
   {
     title: 'Tổ chức',
@@ -55,7 +55,7 @@ export const APPS: readonly AppDef[] = [
   { id: 'home', label: 'Tổng quan', desc: 'Trang chủ', category: 'Nền tảng', icon: 'home', color: '--theme-1-primary', home: '/vita/home', prefixes: ['/vita/home'], menu: [{ title: 'Tổng quan', items: [m('Tổng quan', '/vita/home', 'home', 'mod_core')] }] },
   {
     id: 'approvals', label: 'Phê duyệt', desc: 'Hàng đợi và ủy quyền', category: 'Nền tảng', icon: 'clipboardCheck', color: '--theme-3-primary-strong', home: '/vita/approvals', prefixes: ['/vita/approvals'],
-    menu: [{ title: 'Phê duyệt', items: [m('Phê duyệt', '/vita/approvals', 'clipboardCheck', 'mod_approvals'), m('Ủy quyền duyệt', '/vita/approvals/delegation', 'userCheck', 'mod_approvals', 'create')] }],
+    menu: [{ title: 'Phê duyệt', items: [m('Phê duyệt', '/vita/approvals', 'clipboardCheck', 'mod_approvals'), m('Duyệt ngoại lệ', '/vita/approvals/exceptions', 'alert', 'mod_approvals'), m('Ủy quyền duyệt', '/vita/approvals/delegation', 'userCheck', 'mod_approvals', 'create')] }],
   },
   {
     id: 'sales', label: 'Bán hàng', desc: 'Báo giá, CRM, kênh bán', category: 'Kinh doanh', icon: 'cart', color: '--theme-7-primary-strong', home: '/vita/sales',

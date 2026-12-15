@@ -58,6 +58,13 @@ class Sessions:
     def user(self, sid: str | None) -> str:
         return self.data.get(sid or "", "Guest")
 
+    def clear_user(self, user: str, keep: str | None) -> None:
+        drop = [k for k, v in self.data.items() if v == user and k != keep]
+        for k in drop:
+            del self.data[k]
+        if drop:
+            self._save()
+
     def destroy(self, sid: str | None) -> None:
         if sid and self.data.pop(sid, None) is not None:
             self._save()
@@ -100,6 +107,7 @@ class App:
     def __init__(self, users_file: Path, sessions_file: Path) -> None:
         self.users_file = users_file
         self.sessions = Sessions(sessions_file)
+        shim.AUTH_BACKEND = self
 
     # ---- đăng nhập
     def _passwords(self) -> dict[str, str]:
@@ -108,6 +116,22 @@ class App:
         except (OSError, ValueError):
             return {}
         return {u["user"]: u["password"] for u in raw.get("users", [])}
+
+    def check_password(self, user: str, pwd: str) -> bool:
+        expected = self._passwords().get(user)
+        return bool(expected) and hmac.compare_digest(expected.encode(), pwd.encode())
+
+    def set_password(self, user: str, pwd: str) -> None:
+        raw = json.loads(self.users_file.read_text(encoding="utf-8"))
+        for u in raw.get("users", []):
+            if u["user"] == user:
+                u["password"] = pwd
+        self.users_file.write_text(
+            json.dumps(raw, ensure_ascii=False, indent=2), encoding="utf-8"
+        )
+
+    def clear_sessions(self, user: str, keep: str | None) -> None:
+        self.sessions.clear_user(user, keep)
 
     def login(self, args: dict[str, Any]) -> tuple[int, Any, dict[str, str]]:
         usr, pwd = str(args.get("usr") or ""), str(args.get("pwd") or "")
@@ -239,9 +263,16 @@ class App:
         """Tiện ích dev: chạy các tác vụ scheduler_events[event] của vita_erp (chỉ Administrator)."""
         if LOCAL.session.user != "Administrator":
             raise _exc.PermissionError("Not permitted")
+        # `cron` là dict {mẫu: [tác vụ]}; `cron:<từ khoá>` chỉ chạy tác vụ có đường dẫn chứa từ khoá (vd cron:send_daily_digest).
+        event, _, needle = event.partition(":")
         events = frappe.get_hooks("scheduler_events") or {}
+        jobs = events.get(event, [])
+        if isinstance(jobs, dict):
+            jobs = [j for group in jobs.values() for j in group]
         ran = []
-        for path in events.get(event, []):
+        for path in jobs:
+            if needle and needle not in path:
+                continue
             frappe.get_attr(path)()
             ran.append(path)
         return 200, {"message": ran}, {}

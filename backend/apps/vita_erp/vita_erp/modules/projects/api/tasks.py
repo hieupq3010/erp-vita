@@ -40,8 +40,15 @@ def task_detail(name: str) -> dict[str, Any]:
 @frappe.whitelist(methods=["POST"])
 @module_guard(M)
 @map_errors
-def create_task(title: str, assignee: str = "", co_workers: Any = None, watchers: Any = None, due_date: str = "", start_date: str = "", description: str = "", project: str = "", checklist: Any = None, attachments: Any = None, require_review: Any = 1) -> dict[str, Any]:  # fmt: skip
-    return svc.create_task(title, assignee, _j(co_workers, []), _j(watchers, []), due_date, start_date, description, project, _j(checklist, []), _j(attachments, []), _b(require_review))  # fmt: skip
+def create_task(title: str, assignee: str = "", co_workers: Any = None, watchers: Any = None, due_date: str = "", start_date: str = "", description: str = "", project: str = "", checklist: Any = None, attachments: Any = None, require_review: Any = 1, link_doctype: str = "", link_name: str = "") -> dict[str, Any]:  # fmt: skip
+    return svc.create_task(title, assignee, _j(co_workers, []), _j(watchers, []), due_date, start_date, description, project, _j(checklist, []), _j(attachments, []), _b(require_review), link_doctype, link_name)  # fmt: skip
+
+
+@frappe.whitelist(methods=["POST"])
+@module_guard(M)
+@map_errors
+def linked_tasks(link_doctype: str, link_name: str) -> list[dict[str, Any]]:
+    return svc.linked_tasks(link_doctype, link_name)
 
 
 @frappe.whitelist(methods=["POST"])

@@ -58,6 +58,9 @@ export interface MeetingDetail extends MeetingSummary {
   organizer: string
   ends_at: string
   room: string
+  meeting_link?: string
+  remind_minutes?: number
+  calendar_event?: string
   participants: Record<string, MeetingRole>
   agenda: AgendaItem[]
   minutes: string
@@ -132,4 +135,17 @@ export interface EventDetail {
   attendees: { user: string; answer: RsvpAnswer | '' }[]
   my_answer: RsvpAnswer | ''
   can_rsvp: boolean
+}
+
+export interface MeetingRoom {
+  name: string
+  capacity: number
+}
+
+export interface CreateMeetingResult {
+  created: boolean
+  name?: string
+  event?: string
+  conflicts: Conflict[]
+  capacity_warning: { room: string; capacity: number; count: number } | null
 }

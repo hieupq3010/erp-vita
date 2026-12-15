@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from decimal import Decimal
 
-from vita_erp.modules.omnichannel.ports import PaymentLink, PaymentLinkPort
+from vita_erp.modules.omnichannel.ports import CrmPort, LeadRef, PaymentLink, PaymentLinkPort
 
 
 class _TreasuryPaymentLinks:
@@ -25,3 +25,19 @@ class _TreasuryPaymentLinks:
 
 def build_payment_links() -> PaymentLinkPort:
     return _TreasuryPaymentLinks()
+
+
+class _CrmLeads:
+    def ensure_lead(self, *, source: str, phone: str, name: str) -> LeadRef:
+        from vita_erp.modules.crm.services import crm_service as cs
+
+        res = cs.ensure_channel_lead(source=source, phone=phone, name=name)
+        return LeadRef(
+            name=str(res["name"]),
+            created=bool(res["created"]),
+            owner=str(res.get("lead_owner") or ""),
+        )
+
+
+def build_crm() -> CrmPort:
+    return _CrmLeads()

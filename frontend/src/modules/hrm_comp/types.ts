@@ -37,6 +37,17 @@ export interface MonthSheet {
   frozen: boolean
 }
 
+export interface MyMonthSheet extends MonthSheet {
+  employee: string
+  employee_name: string
+}
+
+export interface DayPunches {
+  employee: string
+  day: string
+  punches: { time: string; outside: boolean }[]
+}
+
 export interface ExportSheet {
   header: string[]
   rows: string[][]
@@ -193,4 +204,30 @@ export interface SimulateEmployeeResult {
   trace: { code: string; gates_ok: boolean; failed_gates: string[]; multiplier: string; disposition: string }[]
   metrics_used: string[]
   draft_applied: boolean
+}
+
+export interface AnnouncementRow {
+  name: string
+  title: string
+  content: string
+  require_ack: boolean
+  published: boolean
+  audience: string
+  published_at: string
+  author: string
+  read?: boolean
+}
+
+export interface AnnouncementManageRow extends AnnouncementRow {
+  recipients: number
+  read_count: number
+  percent_read: number
+}
+
+export interface AnnouncementReport {
+  name: string
+  required: number
+  read: number
+  percent_read: number
+  people: { employee: string; name: string; position: string }[]
 }

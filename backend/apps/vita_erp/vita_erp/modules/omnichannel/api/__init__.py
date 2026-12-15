@@ -135,6 +135,13 @@ def get_conversation(conv: str, limit: Any = 100) -> dict[str, Any]:
 @frappe.whitelist(methods=["POST"])
 @module_guard(M)
 @map_errors
+def create_lead_from_conversation(conv: str) -> dict[str, Any]:
+    return inbox.create_lead_from_conversation(conv)
+
+
+@frappe.whitelist(methods=["POST"])
+@module_guard(M)
+@map_errors
 def send_reply(conv: str, text: str) -> dict[str, Any]:
     return inbox.send_reply(conv, text)
 

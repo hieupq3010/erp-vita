@@ -1,0 +1,89 @@
+{
+	"doctype": "DocType",
+	"name": "Vita Exception Request",
+	"module": "Vita Core",
+	"modified": "2026-12-09 00:00:00.000000",
+	"autoname": "hash",
+	"engine": "InnoDB",
+	"track_changes": 1,
+	"issingle": 0,
+	"is_submittable": 0,
+	"fields": [
+		{
+			"fieldname": "exception_type",
+			"fieldtype": "Select",
+			"label": "Exception Type",
+			"options": "Gọi hàng vượt hợp đồng\nGiá khác hợp đồng\nHàng ngoài hợp đồng\nHợp đồng hết hạn\nHạn dùng không đạt\nCông nợ quá hạn\nSửa hoặc hủy chứng từ đã duyệt\nKhác",
+			"reqd": 1,
+			"in_list_view": 1
+		},
+		{
+			"fieldname": "reference_doctype",
+			"fieldtype": "Data",
+			"label": "Reference DocType",
+			"reqd": 1
+		},
+		{
+			"fieldname": "reference_name",
+			"fieldtype": "Data",
+			"label": "Reference Name",
+			"reqd": 1,
+			"in_list_view": 1
+		},
+		{
+			"fieldname": "detail",
+			"fieldtype": "Small Text",
+			"label": "Detail",
+			"reqd": 1
+		},
+		{
+			"fieldname": "reason",
+			"fieldtype": "Small Text",
+			"label": "Reason",
+			"reqd": 1
+		},
+		{
+			"fieldname": "status",
+			"fieldtype": "Select",
+			"label": "Status",
+			"options": "Pending Approval\nApproved\nRejected",
+			"in_list_view": 1
+		},
+		{
+			"fieldname": "amount",
+			"fieldtype": "Currency",
+			"label": "Amount"
+		},
+		{
+			"fieldname": "approval_request",
+			"fieldtype": "Data",
+			"label": "Approval Request"
+		},
+		{
+			"fieldname": "department",
+			"fieldtype": "Data",
+			"label": "Department"
+		},
+		{
+			"fieldname": "branch",
+			"fieldtype": "Data",
+			"label": "Branch"
+		}
+	],
+	"permissions": [
+		{
+			"role": "System Manager",
+			"read": 1,
+			"write": 1,
+			"create": 1,
+			"delete": 1
+		},
+		{
+			"role": "Employee",
+			"read": 1,
+			"print": 1,
+			"export": 1,
+			"report": 1
+		}
+	]
+}

@@ -137,6 +137,8 @@ interface InlineCustomerResult {
   status: 'CREATED' | 'DUPLICATES'
   name?: string
   customer_name?: string
+  province?: string
   matches?: { customer: string; reasons: string[] }[]
 }
 export const createCustomerInline = (fields: Record<string, string>, force = false): Promise<InlineCustomerResult> => callMethod(o('create_customer_inline'), { fields: JSON.stringify(fields), force: force ? 1 : 0 })
+export const listProvinces = (): Promise<string[]> => callMethod<string[]>(o('list_provinces'), {})
