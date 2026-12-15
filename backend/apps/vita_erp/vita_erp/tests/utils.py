@@ -446,6 +446,23 @@ def create_batch(
     return str(doc.name)
 
 
+def ensure_warehouse(name: str) -> str:
+    """Tạo dòng Warehouse tối thiểu (bỏ qua Company/validate của ERPNext) để API giữ chỗ tra được chi nhánh kho."""
+    if not frappe.db.exists("Warehouse", name):
+        doc = frappe.get_doc({"doctype": "Warehouse", "name": name, "warehouse_name": name})
+        doc.flags.ignore_permissions = True
+        doc.flags.ignore_links = True
+        doc.flags.ignore_mandatory = True
+        doc.flags.ignore_validate = True
+        doc.db_insert()
+    return name
+
+
+def drop_warehouse(name: str) -> None:
+    frappe.db.delete("Warehouse", {"name": name})
+    frappe.db.commit()
+
+
 def add_stock(item: str, warehouse: str, batch: str, qty: int | float | Decimal) -> str:
     """Ghi một dòng Stock Ledger Entry (nhập `qty` vào lô/kho) bằng SQL, đúng cột các service đọc."""
     name = frappe.generate_hash(length=12)
