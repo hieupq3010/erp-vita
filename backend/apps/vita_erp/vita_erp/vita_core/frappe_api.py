@@ -720,7 +720,7 @@ def permission_query_conditions(user: str | None = None, doctype: str | None = N
     return "(" + " or ".join(conds) + ")" if conds else "1=0"
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def set_module(module: str, enabled: int | str) -> dict[str, bool]:
     """Bật/tắt module. Chỉ System Manager. mod_core không tắt được (ERR_CORE_MODULE_LOCKED).
 
@@ -745,7 +745,7 @@ def set_module(module: str, enabled: int | str) -> dict[str, bool]:
     return registry.effective_state({**cur, module: on})
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def apply_position_template(position: str, template: str) -> dict[str, Any]:
     """Áp mẫu quyền mặc định (vd `warehouse_keeper`) cho một Vị trí. Chỉ System Manager."""
     import json
@@ -755,7 +755,7 @@ def apply_position_template(position: str, template: str) -> dict[str, Any]:
     )
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def upsert_position_role_matrix(position: str, grants_json: str) -> dict[str, Any]:
     """Thay toàn bộ quyền của một Vị trí (Designation). Chỉ System Manager.
 

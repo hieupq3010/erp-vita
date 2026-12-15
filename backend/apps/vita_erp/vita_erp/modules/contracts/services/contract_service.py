@@ -8,8 +8,9 @@ from typing import Any
 
 import frappe  # type: ignore[import-not-found]
 
+from vita_erp.vita_core import registry
 from vita_erp.vita_core.audit import clean_reason
-from vita_erp.vita_core.frappe_api import write_audit
+from vita_erp.vita_core.frappe_api import requested_modules, write_audit
 
 from ..domain import lifecycle as dom
 
@@ -62,6 +63,8 @@ def terminate(name: str) -> dict[str, Any]:
 
 def expire_due_contracts() -> int:
     """Scheduler hằng ngày: Active quá end_date -> Expired (cùng quyết định `plan_expiry`)."""
+    if not registry.effective_state(requested_modules()).get("mod_contracts", False):
+        return 0
     today = frappe.utils.getdate()
     rows = frappe.get_all(
         DOCTYPE,

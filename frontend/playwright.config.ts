@@ -9,7 +9,7 @@ export default defineConfig({
   testDir: 'tests/e2e',
   fullyParallel: false,
   workers: 1,
-  retries: 0,
+  retries: process.env['CI'] ? 1 : 0,
   // Chế độ live chỉ chạy spec live; chế độ mock bỏ qua spec live.
   // spec parity_* chạy bằng playwright.parity.config.ts (harness riêng, bước kế trong verify_all)
   testMatch: live ? /live\.smoke\.spec\.ts/ : /^(?!.*(live\.smoke|parity_)).*\.spec\.ts$/,

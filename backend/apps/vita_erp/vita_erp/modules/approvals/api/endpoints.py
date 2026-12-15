@@ -23,7 +23,7 @@ from ..services import trip_service
 MOD = "mod_approvals"
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 @module_guard(MOD)
 @map_errors
 def submit_for_approval(ref_doctype: str, ref_name: str) -> dict[str, Any]:
@@ -39,7 +39,7 @@ def submit_for_approval(ref_doctype: str, ref_name: str) -> dict[str, Any]:
     return {"name": name}
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 @module_guard(MOD)
 @map_errors
 def approve(name: str) -> dict[str, Any]:
@@ -47,7 +47,7 @@ def approve(name: str) -> dict[str, Any]:
     return svc.act(name, frappe.session.user, True)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 @module_guard(MOD)
 @map_errors
 def reject(name: str, reason: str = "") -> dict[str, Any]:
@@ -67,7 +67,7 @@ def my_queue() -> dict[str, Any]:
     return {"items": svc.queue_for(frappe.session.user)}
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 @module_guard(MOD)
 @map_errors
 def create_delegation(
@@ -78,7 +78,7 @@ def create_delegation(
     return {"name": name}
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 @module_guard(MOD)
 @map_errors
 def submit_business_trip(trip_from: str, trip_to: str) -> dict[str, Any]:

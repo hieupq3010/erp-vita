@@ -11,7 +11,7 @@ const BASE = process.env['BASE'] ?? 'http://127.0.0.1:5210'
 const PROOF_DIR = resolve(process.cwd(), '../reports/live_visual_proof')
 const TAG = `KB${Date.now().toString(36).toUpperCase()}`
 const PASSWORDS = new Map<string, string>(
-  (JSON.parse(readFileSync(resolve(process.cwd(), '../.local/dev_users.json'), 'utf8')) as { users: { user: string; password: string }[] }).users.map((u) => [u.user, u.password]),
+  (JSON.parse(readFileSync(resolve(process.env['VITA_DEV_LIVE_DIR'] ?? resolve(process.cwd(), '../.local'), 'dev_users.json'), 'utf8')) as { users: { user: string; password: string }[] }).users.map((u) => [u.user, u.password]),
 )
 const SMGR = 'sales.mgr@vita.local'
 const SALES = 'sales@vita.local'
@@ -91,7 +91,7 @@ test('Thầu: kéo thẻ vào cột rỗng bằng chuột, API 200, F5 vẫn ở
   await p.goto('/vita/tender/kanban', { waitUntil: 'networkidle' })
   // lọc theo TAG: mọi cột khác rỗng -> kéo vào cột rỗng
   await p.getByLabel('Tìm kiếm').fill(name)
-  await p.getByRole('button', { name: 'Lọc' }).click()
+  await p.getByRole('button', { name: 'Lọc', exact: true }).click()
   await expect(cardIn(p, 'thong_bao', name)).toBeVisible()
   await expect(col(p, 'chuan_bi').locator('[data-testid="kanban-card"]')).toHaveCount(0)
   const moved = p.waitForResponse((r) => r.url().includes('tender_kanban.api.tender_kanban.move') && r.request().method() === 'POST')
@@ -103,7 +103,7 @@ test('Thầu: kéo thẻ vào cột rỗng bằng chuột, API 200, F5 vẫn ở
   await p.getByLabel('Tìm kiếm').fill(name)
   await p.reload({ waitUntil: 'networkidle' })
   await p.getByLabel('Tìm kiếm').fill(name)
-  await p.getByRole('button', { name: 'Lọc' }).click()
+  await p.getByRole('button', { name: 'Lọc', exact: true }).click()
   await expect(cardIn(p, 'chuan_bi', name)).toBeVisible()
   expect(smgr.errors).toEqual([])
 })
@@ -114,7 +114,7 @@ test('Thầu: bấm thẻ vẫn mở hồ sơ (phân biệt bấm và kéo)', as
   const name = `${TAG} gói thầu DnD`
   await p.goto('/vita/tender/kanban', { waitUntil: 'networkidle' })
   await p.getByLabel('Tìm kiếm').fill(name)
-  await p.getByRole('button', { name: 'Lọc' }).click()
+  await p.getByRole('button', { name: 'Lọc', exact: true }).click()
   await cardIn(p, 'chuan_bi', name).locator('.bk-body').click()
   await expect(p).toHaveURL(/\/vita\/tender\/kanban\/.+/)
 })
@@ -247,7 +247,7 @@ test('Server từ chối vì quyền (403 thật): Thầu hoàn tác về cột 
   const pk = await ok(smgr, 'tender_kanban.api.package.create_package', { fields: JSON.stringify({ tender_name: name, customer: 'Bệnh viện Chợ Rẫy' }) })
   await p.goto('/vita/tender/kanban', { waitUntil: 'networkidle' })
   await p.getByLabel('Tìm kiếm').fill(name)
-  await p.getByRole('button', { name: 'Lọc' }).click()
+  await p.getByRole('button', { name: 'Lọc', exact: true }).click()
   await expect(cardIn(p, 'thong_bao', name)).toBeVisible()
   // Không có tài khoản nào vừa thấy thẻ vừa bị chặn ghi, nên chuyển đúng yêu cầu kéo thả sang phiên của người không quyền:
   // quyết định 403 là của server thật (RBAC), trình duyệt chỉ nhận lại phản hồi đó.

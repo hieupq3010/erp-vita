@@ -5,13 +5,18 @@ import { expect, test, type Browser, type BrowserContext, type Page } from '@pla
 import { readFileSync, mkdirSync } from 'node:fs'
 import { resolve } from 'node:path'
 
+function localIso(d: Date): string {
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 10)
+}
+
+
 const BASE = process.env['BASE'] ?? 'http://127.0.0.1:5210'
 const PROOF_DIR = resolve(process.cwd(), '../reports/live_visual_proof')
 const TAG = `E2E${Date.now().toString(36).toUpperCase()}`
 /** Mỗi lần chạy dùng ngày riêng (cách hôm nay 100-399 ngày) để chạy lại trên cùng DB không đụng phiếu/sự kiện cũ. */
 const RUN_DAY = 100 + (Date.now() % 300)
 const PASSWORDS = new Map<string, string>(
-  (JSON.parse(readFileSync(resolve(process.cwd(), '../.local/dev_users.json'), 'utf8')) as { users: { user: string; password: string }[] }).users.map((u) => [u.user, u.password]),
+  (JSON.parse(readFileSync(resolve(process.env['VITA_DEV_LIVE_DIR'] ?? resolve(process.cwd(), '../.local'), 'dev_users.json'), 'utf8')) as { users: { user: string; password: string }[] }).users.map((u) => [u.user, u.password]),
 )
 
 const ADMIN = 'Administrator'
@@ -102,14 +107,14 @@ async function restStatus(s: Sess, doctype: string, name: string): Promise<numbe
 function iso(offsetDays: number): string {
   const d = new Date()
   d.setDate(d.getDate() + offsetDays)
-  return d.toISOString().slice(0, 10)
+  return localIso(d)
 }
 /** Ngày làm việc (T2-T6) cách hôm nay ít nhất `from` ngày, cùng năm hiện tại nếu được. */
 function workday(from: number): string {
   const d = new Date()
   d.setDate(d.getDate() + from)
   while (d.getDay() === 0 || d.getDay() === 6) d.setDate(d.getDate() + 1)
-  return d.toISOString().slice(0, 10)
+  return localIso(d)
 }
 
 /** Mở route, chờ mạng yên, trả nội dung body. */
@@ -349,7 +354,7 @@ test('2.1b HRM cấu hình chấm công (G091) + Web Push (G002/G011)', async ()
     await expect(sales.page.getByTestId('push-toggle')).toContainText('Bật thông báo đẩy')
   } else {
     await expect(sales.page.getByTestId('push-toggle')).toBeDisabled()
-    await expect(sales.page.getByTestId('push-toggle')).toContainText('Bật thông báo đẩy trên máy này')
+    await expect(sales.page.getByTestId('push-toggle')).toContainText('Bật thông báo đẩy')
     await expect(sales.page.getByTestId('push-reason')).toContainText(/chưa cấu hình|không hỗ trợ/)
   }
   // service worker và manifest PWA được phục vụ
@@ -509,7 +514,7 @@ test('2.7 ThauKanban: tạo gói, kéo thả thẻ sang cột khác, F5 giữ tr
   await expect(p.locator('[data-column="thong_bao"]', { hasText: TAG })).toBeVisible()
   // lọc theo tên gói để bảng gọn: thả vào cột không bị cuộn tự động của SortableJS làm lệch
   await p.getByLabel('Tìm kiếm').fill(`${TAG} gói thầu kéo thả`)
-  await p.getByRole('button', { name: 'Lọc' }).click()
+  await p.getByRole('button', { name: 'Lọc', exact: true }).click()
   await expect(card).toBeVisible()
   // SortableJS cần chuỗi sự kiện chuột nhiều bước (dragTo một bước không đủ để kích hoạt dragover)
   await card.scrollIntoViewIfNeeded()

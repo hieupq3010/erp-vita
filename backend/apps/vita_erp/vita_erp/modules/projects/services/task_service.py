@@ -10,8 +10,14 @@ from typing import Any
 
 import frappe  # type: ignore[import-not-found]
 
+from vita_erp.vita_core import registry
 from vita_erp.vita_core.errors import InvalidArgumentError, NotFoundError, PermissionDeniedError
-from vita_erp.vita_core.frappe_api import check, is_system_manager, write_audit
+from vita_erp.vita_core.frappe_api import (
+    check,
+    is_system_manager,
+    requested_modules,
+    write_audit,
+)
 
 from ..domain import deadline as dl
 from ..domain import tasks as tk
@@ -481,8 +487,15 @@ def delete_recurring(name: str) -> dict[str, Any]:
     return {"name": name}
 
 
+def _module_enabled() -> bool:
+    """Scheduler không có request: tự kiểm cờ module (quy tắc 3)."""
+    return bool(registry.effective_state(requested_modules()).get(MODULE, False))
+
+
 def run_recurring(today: date | None = None) -> dict[str, Any]:
     """Scheduler hằng ngày: sinh Việc từ lịch đến lượt (idempotent theo `last_run`), không cần session người dùng."""
+    if not _module_enabled():
+        return {"created": [], "skipped": "module_disabled"}
     day = today or _today()
     made: list[str] = []
     for r in frappe.get_all(
@@ -549,6 +562,8 @@ def my_digest() -> dict[str, Any]:
 
 def send_daily_digest(today: date | None = None) -> dict[str, Any]:
     """Scheduler 07:00: ghi bản tin cho từng người còn việc quá hạn/đến hạn hôm nay-mai (1 bản/người/ngày)."""
+    if not _module_enabled():
+        return {"skipped": "module_disabled"}
     day = today or _today()
     users = {
         r.assignee

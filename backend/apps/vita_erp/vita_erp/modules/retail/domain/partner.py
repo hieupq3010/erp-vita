@@ -10,6 +10,7 @@ from __future__ import annotations
 import hashlib
 import hmac
 import re
+import secrets
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from decimal import ROUND_HALF_UP, Decimal
@@ -60,11 +61,13 @@ def normalize_mobile(raw: str) -> str:
     return "0" + s[-9:]
 
 
-def referral_code(mobile: str, attempt: int = 0) -> str:
-    """Mã giới thiệu 8 ký tự, xác định theo (số điện thoại, lần thử); bảng chữ không có 0/O/1/I."""
-    alphabet = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"
-    digest = hashlib.sha256(f"{mobile}:{attempt}".encode()).digest()
-    return "".join(alphabet[b % len(alphabet)] for b in digest[:8])
+REFERRAL_ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"  # không có 0/O/1/I
+REFERRAL_LENGTH = 8
+
+
+def new_referral_code() -> str:
+    """Mã giới thiệu 8 ký tự NGẪU NHIÊN (CSPRNG), không suy ra được từ số điện thoại; unique do service kiểm."""
+    return "".join(secrets.choice(REFERRAL_ALPHABET) for _ in range(REFERRAL_LENGTH))
 
 
 def validate_registration(full_name: str, mobile: str, agreed: bool) -> tuple[str, str]:

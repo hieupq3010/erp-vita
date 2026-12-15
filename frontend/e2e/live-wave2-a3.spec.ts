@@ -5,7 +5,12 @@
 //   (frontend) cd frontend && set BASE=http://127.0.0.1:5213 && npx playwright test -c playwright.live.config.ts e2e/live-wave2-a3.spec.ts
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test'
 import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
+import { resolve } from 'node:path'
+
+function localIso(d: Date): string {
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 10)
+}
+
 
 const BASE = process.env['BASE'] ?? 'http://127.0.0.1:5213'
 const LOCAL = process.env['VITA_DEV_LIVE_DIR'] ?? resolve(process.cwd(), '../.local/a3')
@@ -94,7 +99,7 @@ const unexpected = (s: Sess, from = 0): string[] => s.errors.slice(from).filter(
 const iso = (offsetDays: number): string => {
   const d = new Date()
   d.setDate(d.getDate() + offsetDays)
-  return d.toISOString().slice(0, 10)
+  return localIso(d)
 }
 const lead = async (s: Sess, extra: Record<string, string> = {}): Promise<Json> =>
   ok(s, crm('create_lead'), { fields: JSON.stringify({ lead_name: `${TAG} Khách`, company_name: `${TAG} Công ty ${Math.random().toString(36).slice(2, 7)}`, mobile_no: '09' + String(Date.now()).slice(-8), source: 'Website', ...extra }) })

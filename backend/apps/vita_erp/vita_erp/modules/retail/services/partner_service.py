@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import hashlib
 import importlib
 import secrets
+import threading
 from decimal import Decimal
 from typing import Any, Protocol
 
@@ -18,7 +20,11 @@ from ._base import MODULE, dec, get_doc, need, now, record_of_doc, scope_of, vis
 PARTNER = "Vita Partner"
 OTP = "Vita Partner Otp"
 ENTRY = "Vita Commission Entry"
-OTP_PER_HOUR = 5
+OTP_PER_HOUR = 5  # theo số điện thoại
+OTP_PER_IP_HOUR = 10  # theo IP (`vita_retail_otp_per_ip_per_hour`)
+OTP_GLOBAL_HOUR = 300  # toàn hệ thống (`vita_retail_otp_global_per_hour`)
+LOOKUP_PER_IP_HOUR = 60  # `lookup_ref` guest (`vita_retail_lookup_per_ip_per_hour`)
+_HOUR = 3600
 EDITABLE = (
     "bank_account_no", "bank_name", "bank_account_holder", "tax_id", "pit_request",
     "payout_frequency", "payout_min_custom", "tax_commit_year", "tax_commit_limit", "sale_owner",
@@ -59,10 +65,67 @@ class OtpRateLimitError(VitaError):
     http_status = 429
 
 
+class OtpNotConfiguredError(VitaError):
+    code = "ERR_OTP_NOT_CONFIGURED"
+    http_status = 503
+
+
+_DEV_SALT = "vita-otp-dev"
+
+
 def _salt() -> str:
-    return str(
-        frappe.conf.get("vita_retail_otp_salt") or frappe.conf.get("encryption_key") or "vita-otp"
+    """Muối băm OTP: `vita_retail_otp_salt` hoặc `encryption_key` của site. Thiếu = lỗi 503 (không có muối
+    mặc định công khai). Riêng môi trường dev/test đã bật `vita_retail_otp_echo` (mã OTP đã trả thẳng trong
+    phản hồi, không có bí mật cần bảo vệ) thì dùng muối dev."""
+    salt = frappe.conf.get("vita_retail_otp_salt") or frappe.conf.get("encryption_key")
+    if salt:
+        return str(salt)
+    if frappe.conf.get("vita_retail_otp_echo"):
+        return _DEV_SALT
+    raise OtpNotConfiguredError(
+        "OTP salt is not configured (vita_retail_otp_salt / encryption_key)"
     )
+
+
+_mem_hits: dict[str, list[float]] = {}
+_mem_lock = threading.Lock()
+
+
+def _client_ip() -> str:
+    return str(getattr(frappe.local, "request_ip", "") or "anon")
+
+
+def _int_conf(key: str, default: int) -> int:
+    try:
+        v = int(str(frappe.conf.get(key) or "").strip())
+    except ValueError:
+        return default
+    return v if v > 0 else default
+
+
+def _hit(scope: str, limit: int, window: int = _HOUR) -> bool:
+    """Ghi một lượt theo IP người gọi trong cửa sổ trượt `window` giây; True nếu CÒN trong hạn mức.
+    Trạng thái ở cache (Redis); cache lỗi -> bản trong tiến trình (vẫn giới hạn, không fail-open)."""
+    key = "vita:retail:rl:" + scope + ":" + hashlib.sha256(_client_ip().encode()).hexdigest()[:32]
+    t = now().timestamp()
+    try:
+        raw: Any = frappe.cache().get_value(key)
+        stamps = [float(x) for x in raw] if isinstance(raw, list) else []
+        stamps = [x for x in stamps if x > t - window]
+        if len(stamps) >= limit:
+            return False
+        frappe.cache().set_value(key, [*stamps, t], expires_in_sec=window)
+        return True
+    except Exception:
+        with _mem_lock:
+            stamps = [x for x in _mem_hits.get(key, []) if x > t - window]
+            if len(_mem_hits) > 10_000:
+                _mem_hits.clear()
+            if len(stamps) >= limit:
+                _mem_hits[key] = stamps
+                return False
+            _mem_hits[key] = [*stamps, t]
+            return True
 
 
 def _epoch() -> int:
@@ -72,7 +135,19 @@ def _epoch() -> int:
 # ---------------------------------------------------------------- đăng ký (công khai, guest)
 def request_otp(mobile: str) -> dict[str, Any]:
     m = pt.normalize_mobile(mobile)
-    since = now().timestamp() - 3600
+    salt = _salt()  # thiếu cấu hình -> 503 trước khi tốn SMS
+    if not _hit("otp-ip", _int_conf("vita_retail_otp_per_ip_per_hour", OTP_PER_IP_HOUR)):
+        raise OtpRateLimitError("too many OTP requests from this address, try again later")
+    since = now().timestamp() - _HOUR
+    issued = len(
+        [
+            r
+            for r in frappe.get_all(OTP, fields=["expires_epoch"], limit_page_length=5000)
+            if int(r.expires_epoch or 0) - pt.OTP_TTL_SECONDS >= since
+        ]
+    )
+    if issued >= _int_conf("vita_retail_otp_global_per_hour", OTP_GLOBAL_HOUR):
+        raise OtpRateLimitError("OTP service is busy, try again later")
     recent = [
         r
         for r in frappe.get_all(
@@ -84,7 +159,7 @@ def request_otp(mobile: str) -> dict[str, Any]:
         raise OtpRateLimitError("too many OTP requests, try again later")
     code = f"{secrets.randbelow(10**6):06d}"
     frappe.get_doc({
-        "doctype": OTP, "mobile": m, "purpose": "register", "code_hash": pt.hash_otp(m, code, _salt()),
+        "doctype": OTP, "mobile": m, "purpose": "register", "code_hash": pt.hash_otp(m, code, salt),
         "expires_epoch": _epoch() + pt.OTP_TTL_SECONDS, "attempts": 0, "used": 0,
     }).insert(ignore_permissions=True)  # fmt: skip
     otp_sender().send(m, code)
@@ -98,20 +173,30 @@ def register(
     full_name: str, mobile: str, otp: str, ref: str = "", agreed: bool = False
 ) -> dict[str, Any]:
     name, m = pt.validate_registration(full_name, mobile, bool(agreed))
-    rows = frappe.get_all(
-        OTP, filters={"mobile": m, "used": 0}, fields=["name", "code_hash", "expires_epoch", "attempts", "used"],
-        order_by="creation desc", limit_page_length=1,
-    )  # fmt: skip
+    salt = _salt()
+    # Khoá dòng OTP (FOR UPDATE): các request song song cho cùng OTP bị tuần tự hoá, không đoán chồng
+    # và một OTP không dùng được cho hai đăng ký.
+    rows: list[Any] = frappe.db.sql(
+        "select name, code_hash, expires_epoch, attempts, used from `tabVita Partner Otp` "
+        "where mobile = %s and used = 0 order by creation desc limit 1 for update",
+        (m,),
+        as_dict=True,
+    )
     if not rows:
         raise OtpRejectedError("request an OTP first")
     r = rows[0]
     verdict = pt.otp_verdict(
         stored_hash=r.code_hash or "", now_epoch=_epoch(), expires_epoch=int(r.expires_epoch or 0),
-        attempts=int(r.attempts or 0), used=bool(r.used), mobile=m, code=str(otp or ""), salt=_salt(),
+        attempts=int(r.attempts or 0), used=bool(r.used), mobile=m, code=str(otp or ""), salt=salt,
     )  # fmt: skip
     if verdict != "OK":
         if verdict == "MISMATCH":
-            frappe.db.set_value(OTP, r.name, "attempts", int(r.attempts or 0) + 1)
+            # tăng nguyên tử ngay trên DB và COMMIT: ngoại lệ bên dưới sẽ rollback giao dịch của request
+            frappe.db.sql(
+                "update `tabVita Partner Otp` set attempts = attempts + 1 where name = %s and attempts < %s",
+                (r.name, pt.OTP_MAX_ATTEMPTS),
+            )
+            frappe.db.commit()
         raise OtpRejectedError(f"otp {verdict.lower()}")
     if frappe.db.exists(PARTNER, {"mobile": m}):
         raise PartnerExistsError("mobile already registered")
@@ -123,7 +208,7 @@ def register(
             ["name", "sale_owner"],
             as_dict=True,
         )
-    code = _unique_referral(m)
+    code = _unique_referral()
     frappe.db.set_value(OTP, r.name, "used", 1)
     doc = frappe.get_doc({
         "doctype": PARTNER, "full_name": name, "mobile": m, "partner_type": pt.CTV, "status": pt.PENDING,
@@ -134,16 +219,18 @@ def register(
     return {"name": doc.name, "status": pt.PENDING, "referral_code": code}
 
 
-def _unique_referral(mobile: str) -> str:
-    for i in range(20):
-        c = pt.referral_code(mobile, i)
+def _unique_referral() -> str:
+    for _ in range(20):
+        c = pt.new_referral_code()
         if not frappe.db.exists(PARTNER, {"referral_code": c}):
             return c
     raise PartnerExistsError("cannot allocate referral code")
 
 
 def lookup_ref(code: str) -> dict[str, Any]:
-    """Công khai: kiểm mã giới thiệu có hiệu lực không (chỉ trả tên hiển thị)."""
+    """Công khai: kiểm mã giới thiệu có hiệu lực không (chỉ trả tên hiển thị). Giới hạn tần suất theo IP."""
+    if not _hit("lookup-ip", _int_conf("vita_retail_lookup_per_ip_per_hour", LOOKUP_PER_IP_HOUR)):
+        raise OtpRateLimitError("too many lookups, try again later")
     row = frappe.db.get_value(
         PARTNER,
         {"referral_code": (code or "").strip().upper(), "status": pt.ACTIVE},
@@ -278,7 +365,7 @@ def create_partner(full_name: str, mobile: str, partner_type: str = pt.CTV) -> d
         raise PartnerExistsError("mobile already registered")
     doc = frappe.get_doc({
         "doctype": PARTNER, "full_name": name, "mobile": m, "partner_type": partner_type, "status": pt.PENDING,
-        "referral_code": _unique_referral(m), "sale_owner": frappe.session.user, "payout_frequency": pt.FREQ_WEEKLY,
+        "referral_code": _unique_referral(), "sale_owner": frappe.session.user, "payout_frequency": pt.FREQ_WEEKLY,
         "terms_agreed_at": now(), **scope_of(),
     }).insert(ignore_permissions=True)  # fmt: skip
     write_audit(PARTNER, doc.name, "create", {"type": partner_type})

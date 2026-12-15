@@ -12,6 +12,7 @@ import frappe  # type: ignore[import-not-found]
 from vita_erp.vita_core.frappe_api import map_errors, module_guard
 
 from ..services import bank_hooks_service as bhs
+from ..services import guest_guard
 from ..services import payments_service as svc
 
 M = "mod_treasury"
@@ -125,7 +126,9 @@ def bank_event_list(limit: int = 100) -> list[dict[str, Any]]:
 @map_errors
 def sepay_webhook() -> dict[str, Any]:
     """Công khai nhưng bắt buộc `Authorization: Apikey <khóa>` hợp lệ (sai -> 400, không ghi gì)."""
-    return bhs.sepay_webhook(frappe.request.get_data(), frappe.get_request_header("Authorization"))
+    return bhs.sepay_webhook(
+        guest_guard.read_guest_body(frappe.request), frappe.get_request_header("Authorization")
+    )
 
 
 @frappe.whitelist(allow_guest=True, methods=["POST"])
@@ -133,7 +136,7 @@ def sepay_webhook() -> dict[str, Any]:
 @map_errors
 def casso_webhook() -> dict[str, Any]:
     return bhs.casso_webhook(
-        frappe.request.get_data(),
+        guest_guard.read_guest_body(frappe.request),
         frappe.get_request_header("X-Casso-Signature"),
         frappe.get_request_header("secure-token"),
     )

@@ -421,7 +421,8 @@ def record_delivery(
     if q <= 0 or a < 0:
         raise InvalidArgumentError("Số lượng giao phải lớn hơn 0, giá trị không âm.")
     if call_off:
-        co = frappe.get_doc(c.CALL_OFF, call_off)
+        # Khoá đơn gọi hàng trước khi cộng số đã giao: hai lần giao song song không cùng lọt.
+        co = frappe.get_doc(c.CALL_OFF, call_off, for_update=True)
         if co.tender != tender:
             raise InvalidArgumentError("Đơn gọi hàng không thuộc hợp đồng này.")
         delivered = sum(
@@ -449,6 +450,7 @@ def record_payment(delivery: str, amount: Any) -> dict[str, Any]:
     owed = to_dec(d.amount) - to_dec(d.paid_amount)
     if a <= 0 or a > owed:
         raise InvalidArgumentError("Số tiền thu phải lớn hơn 0 và không vượt công nợ còn lại.")
-    d.db_set("paid_amount", float(to_dec(d.paid_amount) + a))
+    paid = (to_dec(d.paid_amount) + a).quantize(Decimal("0.000001"))
+    d.db_set("paid_amount", float(paid))
     write_audit(c.TENDER_DELIVERY, delivery, "payment", {"amount": str(a)})
     return {"name": delivery, "outstanding": c.s(owed - a)}

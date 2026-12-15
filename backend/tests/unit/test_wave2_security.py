@@ -350,7 +350,13 @@ def test_wildcard_origin_in_config_never_opens_the_gate() -> None:
             "",
             False,
         ),  # chỉ origin mà không có Origin: không xác minh được
-        (None, "tok", {"https://a.com"}, "tok", True),  # client không phải trình duyệt có token
+        (
+            None,
+            "tok",
+            {"https://a.com"},
+            "tok",
+            False,
+        ),  # M-10: có danh sách origin thì bắt buộc Origin
     ],
 )
 def test_webchat_authorized_matrix(

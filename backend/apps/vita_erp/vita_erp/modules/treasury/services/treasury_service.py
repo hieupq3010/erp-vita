@@ -11,8 +11,15 @@ from typing import Any
 
 import frappe  # type: ignore[import-not-found]
 
-from vita_erp.vita_core.errors import InvalidArgumentError, NotFoundError
-from vita_erp.vita_core.frappe_api import check, write_audit
+from vita_erp.vita_core import rbac
+from vita_erp.vita_core.errors import InvalidArgumentError, InvariantViolation, NotFoundError
+from vita_erp.vita_core.frappe_api import (
+    active_employee,
+    apply_data_scope,
+    check,
+    record_of,
+    write_audit,
+)
 from vita_erp.vita_core.integration_runtime import load_config
 from vita_erp.vita_core.invariants import assert_invariant
 
@@ -64,7 +71,7 @@ def _load_book(code: str, *, for_update: bool = False) -> cb.Book:
 
 
 def book_summary(code: str) -> dict[str, Any]:
-    check(M, "read")
+    check(M, "read", record_of(BOOK, code))
     b = _load_book(code)
     cb.assert_book(b)
     return {
@@ -76,8 +83,14 @@ def book_summary(code: str) -> dict[str, Any]:
 def record_entry(
     book: str, direction: str, amount: str, kind: str, ref: str, idem: str
 ) -> dict[str, Any]:
-    check(M, "create")
-    return _post_entry(book, direction, amount, kind, ref, idem)
+    """Ghi tay một dòng sổ. `idem` là khoá của client: server đổi thành tên dòng có namespace theo user,
+    từ chối tiền tố hệ thống; chỉ nhận loại dòng thủ công (không giả báo có ngân hàng/sao kê)."""
+    check(M, "create", record_of(BOOK, book))
+    if kind not in cb.MANUAL_KINDS:
+        raise InvalidArgumentError("kind not allowed for manual entry")
+    return _post_entry(
+        book, direction, amount, kind, ref, cb.user_entry_key(idem, str(frappe.session.user))
+    )
 
 
 def _post_entry(
@@ -93,6 +106,8 @@ def _post_entry(
     entry = cb.Entry(idem, direction, D(amount), kind, ref)  # type: ignore[arg-type]
     new = cb.post(current, entry)
     if new is not current:
+        if frappe.db.exists(ENTRY, idem):  # khoá đã thuộc dòng của sổ khác: không ghi đè/đụng PK
+            raise InvariantViolation(f"idempotency key already used by another cash entry: {idem}")
         frappe.get_doc({
             "doctype": ENTRY, "name": idem, "book": book, "direction": direction,
             "amount": amount, "kind": kind, "ref": ref, "idempotency_key": idem,
@@ -102,7 +117,7 @@ def _post_entry(
 
 
 def void_entry(book: str, entry: str, reason: str) -> dict[str, Any]:
-    check(M, "cancel")
+    check(M, "cancel", record_of(BOOK, book))
     if not reason.strip():
         raise InvalidArgumentError("reason required")
     new = cb.void(_load_book(book, for_update=True), entry)
@@ -118,14 +133,18 @@ def simulate_entry(book: str, direction: str, amount: str) -> dict[str, Any]:
     return {"ending_balance": str(cb.simulate_post(_load_book(book), e))}
 
 
+def _cash_preview(kind: str, rows: list[dict[str, Any]]) -> cash_import.Preview:
+    """Hai lượt như `_preview`: tính khoá trước, chỉ hỏi DB đúng các khoá đó (không quét cả bảng)."""
+    first = cash_import.preview(kind, rows, frozenset())  # type: ignore[arg-type]
+    existing = _existing_keys([r.key for r in first.rows if r.key])
+    if not existing:
+        return first
+    return cash_import.preview(kind, rows, existing)  # type: ignore[arg-type]
+
+
 def import_preview(kind: str, rows: list[dict[str, Any]]) -> dict[str, Any]:
     check(M, "read")
-    existing = frozenset(
-        r.idempotency_key
-        for r in frappe.get_all(ENTRY, fields=["idempotency_key"])
-        if r.idempotency_key
-    )
-    p = cash_import.preview(kind, rows, existing)  # type: ignore[arg-type]
+    p = _cash_preview(kind, rows)
     return {
         "ok": p.ok, "errors": p.errors, "duplicates": p.duplicates,
         "rows": [{"line": r.line, "status": r.status, "errors": list(r.errors), "key": r.key} for r in p.rows],
@@ -133,17 +152,13 @@ def import_preview(kind: str, rows: list[dict[str, Any]]) -> dict[str, Any]:
 
 
 def import_commit(book: str, kind: str, rows: list[dict[str, Any]]) -> dict[str, Any]:
-    check(M, "create")
-    existing = frozenset(
-        r.idempotency_key
-        for r in frappe.get_all(ENTRY, fields=["idempotency_key"])
-        if r.idempotency_key
-    )
-    p = cash_import.preview(kind, rows, existing)  # type: ignore[arg-type]
+    check(M, "create", record_of(BOOK, book))
+    p = _cash_preview(kind, rows)
     written = 0
     for r in cash_import.rows_to_write(p):
         direction = "IN" if kind == "RECEIPT" else "OUT"
-        record_entry(
+        # r.key là hash nội dung do server tính (không phải khoá client): ghi thẳng, quyền đã kiểm ở trên.
+        _post_entry(
             book,
             direction,
             str(r.amount),
@@ -163,11 +178,15 @@ def payos_webhook(body: dict[str, Any]) -> dict[str, Any]:
     Số tiền khác lệnh -> MISMATCH, không ghi sổ.
     """
     key = load_config("payos").get("VITA_PAYOS_CHECKSUM_KEY")
-    links = {
-        int(r.order_code): _money(r.amount)
-        for r in frappe.get_all(LINK, fields=["order_code", "amount"])
-        if r.order_code
-    }
+    payos.verify_webhook_signature(
+        body, key
+    )  # TRƯỚC mọi truy vấn DB: chữ ký sai không tốn đọc bảng
+    raw_code = body["data"].get("orderCode")
+    links: dict[int, Decimal] = {}
+    if isinstance(raw_code, int) and not isinstance(raw_code, bool):
+        row = frappe.db.get_value(LINK, {"order_code": raw_code}, ["name", "amount"], as_dict=True)
+        if row:
+            links[raw_code] = _money(row.amount)
     res = payos.process_webhook(body, key, frozenset(links), frozenset(), links)
     if res.action not in (payos.RECORD, payos.MISMATCH) or res.order_code is None:
         return {"result": res.action.lower()}
@@ -214,15 +233,16 @@ def payos_create_link(
     if not ref_doctype.strip() or not ref_name.strip():
         raise InvalidArgumentError("ref_doctype and ref_name required")
     cfg = load_config("payos")
-    client = PayOSClient(cfg)  # thiếu cấu hình -> 503 ERR_INTEGRATION_NOT_CONFIGURED
+    client = PayOSClient(
+        cfg
+    )  # thiếu cấu hình -> 503 ERR_INTEGRATION_NOT_CONFIGURED (trước mọi truy cập sổ)
+    target_book = book or _default_book()
+    check(M, "create", record_of(BOOK, target_book))  # NotFoundError nếu sổ không tồn tại
     now_ms = int(datetime.now().timestamp() * 1000)
     req = payos.build_link_request(
         D(grand_total), D(advance_paid), ref_name, ref_name, now_ms,
         exists=lambda c: bool(frappe.db.exists(LINK, {"order_code": c})),
     )  # fmt: skip
-    target_book = book or _default_book()
-    if not frappe.db.exists(BOOK, target_book):
-        raise NotFoundError("cashbook")
     doc = frappe.get_doc({
         "doctype": LINK, "order_code": req.order_code, "amount": req.amount,
         "description": req.description, "status": payos_api.LINK_PENDING,
@@ -259,9 +279,9 @@ def payos_simulate_link(grand_total: str, advance_paid: str) -> dict[str, Any]:
 def payos_link_status(name: str) -> dict[str, Any]:
     """Trạng thái lệnh: bản ghi cục bộ + trạng thái PayOS (tra cứu trực tiếp khi còn PENDING).
     Không tự ghi sổ: sổ quỹ chỉ ghi từ webhook đã xác thực (một nguồn chân lý)."""
-    check(M, "read")
     if not frappe.db.exists(LINK, name):
         raise NotFoundError("payos link")
+    check(M, "read", record_of(LINK, name))
     doc = frappe.get_doc(LINK, name)
     out: dict[str, Any] = {
         "name": name, "order_code": doc.order_code, "amount": str(doc.amount),
@@ -277,12 +297,12 @@ def payos_link_status(name: str) -> dict[str, Any]:
 def bank_webhook(raw_body: bytes, signature: str | None) -> dict[str, Any]:
     bank.verify_body_signature(raw_body, signature, _secret("VITA_BANK_HMAC_SECRET"))
     txn = bank.parse_bank_body(raw_body)
-    seen = frozenset(r.name for r in frappe.get_all(ENTRY, fields=["name"]))
+    key = f"bank-{txn.txn_id}"
+    seen = frozenset([txn.txn_id]) if frappe.db.exists(ENTRY, key) else frozenset[str]()
     if not bank.accept_incoming(txn, seen):
         return {"result": "ignored"}
-    record_entry(
-        _default_book(), "IN", str(txn.amount), cb.BANK_CREDIT, txn.content[:140], txn.txn_id
-    )
+    # Webhook guest đã xác thực bằng chữ ký HMAC: ghi không qua check() (Guest luôn bị từ chối ở đó).
+    _post_entry(_default_book(), "IN", str(txn.amount), cb.BANK_CREDIT, txn.content[:140], key)
     return {"result": "recorded", "pay_code": bank.extract_pay_code(txn.content)}
 
 
@@ -296,8 +316,8 @@ def _default_book() -> str:
 # --- Quỹ tiền kho theo ca ---------------------------------------------------------------------
 
 
-def _shift(name: str) -> sh.Shift:
-    doc = frappe.get_doc(SHIFT, name)
+def _shift(name: str, *, lock: bool = False) -> sh.Shift:
+    doc = frappe.get_doc(SHIFT, name, for_update=True) if lock else frappe.get_doc(SHIFT, name)
     moves = tuple(
         sh.Movement(m.name, m.kind, D(str(m.amount))) for m in (doc.get("movements") or [])
     )
@@ -309,8 +329,21 @@ def _shift(name: str) -> sh.Shift:
     )  # fmt: skip
 
 
+def _warehouse_record(warehouse: str) -> rbac.Record:
+    """Phạm vi ca mới: chủ = người mở, chi nhánh = chi nhánh của kho (custom field `Warehouse.branch`)."""
+    user = str(frappe.session.user)
+    try:
+        branch = frappe.db.get_value("Warehouse", warehouse, "branch")
+    except Exception:  # kho/cột chưa có: không khớp scope BRANCH_WAREHOUSE (từ chối theo mặc định)
+        branch = None
+    emp = active_employee(user, ["department"])
+    return rbac.Record(
+        owner=user, department=getattr(emp, "department", None) if emp else None, branch=branch
+    )
+
+
 def shift_open(warehouse: str, opening_cash: str) -> dict[str, Any]:
-    check(M, "create")
+    check(M, "create", _warehouse_record(warehouse))
     s = sh.open_shift(
         frappe.generate_hash(length=10), warehouse, frappe.session.user, D(opening_cash)
     )
@@ -323,8 +356,8 @@ def shift_open(warehouse: str, opening_cash: str) -> dict[str, Any]:
 
 
 def shift_close(name: str, counted_cash: str) -> dict[str, Any]:
-    check(M, "write")
-    s = sh.close(_shift(name), D(counted_cash))
+    check(M, "write", record_of(SHIFT, name))
+    s = sh.close(_shift(name, lock=True), D(counted_cash))
     frappe.db.set_value(SHIFT, name, {
         "status": s.status, "counted_cash": counted_cash, "variance": str(s.variance),
     })  # fmt: skip
@@ -333,8 +366,8 @@ def shift_close(name: str, counted_cash: str) -> dict[str, Any]:
 
 
 def shift_approve_variance(name: str, reason: str) -> dict[str, Any]:
-    check(M, "approve")
-    s = sh.approve_variance(_shift(name), frappe.session.user, reason)
+    check(M, "approve", record_of(SHIFT, name))
+    s = sh.approve_variance(_shift(name, lock=True), frappe.session.user, reason)
     frappe.db.set_value(SHIFT, name, {
         "status": s.status, "variance_approver": s.variance_approver, "variance_reason": s.variance_reason,
     })  # fmt: skip
@@ -351,12 +384,13 @@ def book_list() -> list[dict[str, Any]]:
     """Danh sách sổ quỹ kèm số dư hiện tại (bộ chọn sổ ở màn Sổ quỹ và Import)."""
     check(M, "read")
     out: list[dict[str, Any]] = []
-    for r in frappe.get_all(
-        BOOK, fields=["code", "kind", "branch", "department"], order_by="code asc"
-    ):
-        b = _load_book(str(r.code))
+    books = frappe.get_all(
+        BOOK, fields=["code", "kind", "branch", "department", "owner"], order_by="code asc"
+    )
+    for r in apply_data_scope(M, "read", [dict(x) for x in books]):
+        b = _load_book(str(r["code"]))
         out.append({
-            "code": r.code, "kind": r.kind or "CASH", "branch": r.branch or "",
+            "code": r["code"], "kind": r.get("kind") or "CASH", "branch": r.get("branch") or "",
             "ending_balance": str(b.ending_balance), "entries": len(b.entries),
             "allow_negative": b.allow_negative,
         })  # fmt: skip
@@ -365,9 +399,7 @@ def book_list() -> list[dict[str, Any]]:
 
 def book_entries(code: str, limit: int = 100) -> list[dict[str, Any]]:
     """Các dòng sổ mới nhất (ngày hạch toán rồi thời điểm ghi, giảm dần)."""
-    check(M, "read")
-    if not frappe.db.exists(BOOK, code):
-        raise NotFoundError("cashbook")
+    check(M, "read", record_of(BOOK, code))
     rows = frappe.get_all(
         ENTRY, filters={"book": code},
         fields=["name", "direction", "amount", "kind", "ref", "description", "posting_date", "voided", "import_batch", "creation"],
@@ -447,7 +479,7 @@ def statement_preview(
     book: str, rows: Any, mapping: Any, mode: str = "SPLIT", positive_is: str = "IN"
 ) -> dict[str, Any]:
     """Bước 2 (Dry-Run): đánh dấu dòng hợp lệ/lỗi/trùng và dự kiến số dư. Không ghi DB."""
-    check(M, "create")
+    check(M, "create", record_of(BOOK, book))
     current = _load_book(book)
     p = _preview(book, rows, mapping, mode, positive_is)
     out = _preview_payload(p)
@@ -470,7 +502,7 @@ def statement_commit(
 
     Dòng trùng bị bỏ qua nên nhập lại cùng tệp không đổi số dư. Bất biến sổ được khẳng định ở đầu
     (trước khi lập kế hoạch) và cuối (sau khi ghi, tính lại từ DB phải bằng số dự kiến)."""
-    check(M, "create")
+    check(M, "create", record_of(BOOK, book))
     current = _load_book(book, for_update=True)
     p = _preview(book, rows, mapping, mode, positive_is)
     plan = st.plan_import(current, p)  # InsufficientFundsError (409) trước khi ghi bất kỳ dòng nào
@@ -510,14 +542,14 @@ def statement_batches(book: str | None = None) -> list[dict[str, Any]]:
     check(M, "read")
     filters = {"book": book} if book else {}
     rows = frappe.get_all(
-        BATCH, filters=filters, order_by="imported_at desc", limit=50,
-        fields=["name", "book", "file_name", "rows_written", "rows_duplicate", "rows_error", "total_in", "total_out", "closing_balance", "imported_by", "imported_at"],
+        BATCH, filters=filters, order_by="imported_at desc", limit=200,
+        fields=["owner", "department", "branch", "name", "book", "file_name", "rows_written", "rows_duplicate", "rows_error", "total_in", "total_out", "closing_balance", "imported_by", "imported_at"],
     )  # fmt: skip
     return [
-        {"name": r.name, "book": r.book, "file_name": r.file_name or "",
-         "rows_written": int(r.rows_written or 0), "rows_duplicate": int(r.rows_duplicate or 0),
-         "rows_error": int(r.rows_error or 0), "total_in": str(r.total_in),
-         "total_out": str(r.total_out), "closing_balance": str(r.closing_balance),
-         "imported_by": r.imported_by or "", "imported_at": str(r.imported_at or "")}
-        for r in rows
+        {"name": r["name"], "book": r["book"], "file_name": r.get("file_name") or "",
+         "rows_written": int(r.get("rows_written") or 0), "rows_duplicate": int(r.get("rows_duplicate") or 0),
+         "rows_error": int(r.get("rows_error") or 0), "total_in": str(r.get("total_in")),
+         "total_out": str(r.get("total_out")), "closing_balance": str(r.get("closing_balance")),
+         "imported_by": r.get("imported_by") or "", "imported_at": str(r.get("imported_at") or "")}
+        for r in apply_data_scope(M, "read", [dict(x) for x in rows])[:50]
     ]  # fmt: skip

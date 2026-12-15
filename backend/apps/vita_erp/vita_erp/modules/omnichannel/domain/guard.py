@@ -19,6 +19,9 @@ ANON_SESSION = "-"
 # Hạn mức mặc định (token/phút, đỉnh): theo (IP, phiên khách) và gộp theo IP (chống đổi phiên liên tục).
 SESSION_RATE_PER_MIN, SESSION_BURST = 30, 10
 IP_RATE_PER_MIN, IP_BURST = 120, 40
+# Hội thoại webchat MỚI tối đa mỗi IP mỗi ngày (cấu hình `omni_webchat_new_conv_per_ip_day`).
+NEW_CONV_PER_IP_DAY = 200
+DAY_SECONDS = 86_400
 
 
 def require_payload_size(size: int | None, limit: int = MAX_PAYLOAD_BYTES) -> None:
@@ -72,8 +75,8 @@ def webchat_authorized(
     """Webchat guest chỉ vào khi site đã cấu hình ít nhất một cơ chế và yêu cầu thoả mọi cơ chế đã cấu hình.
 
     - Có `expected_widget_token`: header token phải khớp.
-    - Có `allowed_origins`: header Origin (nếu có) phải thuộc danh sách; không có Origin chỉ chấp nhận khi
-      đã có token hợp lệ (client không phải trình duyệt).
+    - Có `allowed_origins`: header Origin BẮT BUỘC và phải thuộc danh sách (kể cả khi có token hợp lệ: token
+      nhúng trong JS công khai nên không đủ để chứng minh nguồn; curl/script không gửi Origin bị chặn).
     - Không cấu hình gì -> từ chối.
     """
     if not allowed_origins and not expected_widget_token:
@@ -81,9 +84,7 @@ def webchat_authorized(
     if expected_widget_token and not widget_token_ok(widget_token, expected_widget_token):
         return False
     if allowed_origins:
-        if origin:
-            return origin_allowed(origin, allowed_origins)
-        return bool(expected_widget_token)
+        return origin_allowed(origin, allowed_origins)
     return True
 
 
@@ -95,6 +96,15 @@ def guest_session_id(raw_body: bytes) -> str:
         return ANON_SESSION
     tok = data.get("token") if isinstance(data, dict) else None  # pyright: ignore[reportUnknownMemberType, reportUnknownVariableType]
     return tok if isinstance(tok, str) and WEBCHAT_TOKEN.match(tok) else ANON_SESSION
+
+
+def parse_daily_quota(raw: object, default: int = NEW_CONV_PER_IP_DAY) -> int:
+    """Hạn mức/ngày từ cấu hình; rỗng/hỏng/<=0 -> mặc định (không bao giờ tắt giới hạn ngầm)."""
+    try:
+        v = int(str(raw).strip())
+    except (TypeError, ValueError):
+        return default
+    return v if v > 0 else default
 
 
 def rate_key(scope: str, client_ip: str, session_id: str = "") -> str:

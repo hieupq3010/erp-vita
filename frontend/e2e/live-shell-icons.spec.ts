@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
 const BASE = process.env['BASE'] ?? 'http://127.0.0.1:5210'
-const users = (JSON.parse(readFileSync(resolve(process.cwd(), '../.local/dev_users.json'), 'utf8')) as { users: { user: string; password: string }[] }).users
+const users = (JSON.parse(readFileSync(resolve(process.env['VITA_DEV_LIVE_DIR'] ?? resolve(process.cwd(), '../.local'), 'dev_users.json'), 'utf8')) as { users: { user: string; password: string }[] }).users
 const ADMIN = 'Administrator'
 
 async function missingIcons(page: Page): Promise<{ total: number; missing: string[] }> {

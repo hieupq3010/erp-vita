@@ -413,11 +413,12 @@ class TestTenderMoqConcurrency(tu.VitaTestCase):
         frappe.db.commit()
 
     def _fresh_stock(self, qty: int) -> tuple[str, str]:
-        item, wh = tu.create_item(), tu.uid("VT-WH")
+        item, wh = tu.create_item(), tu.ensure_warehouse(tu.uid("VT-WH"))
         batch = tu.create_batch(item, date.today() + timedelta(days=800))
         tu.add_stock(item, wh, batch, qty)
         frappe.db.commit()
         self.addCleanup(tu.purge_item, item)
+        self.addCleanup(tu.drop_warehouse, wh)
         return item, wh
 
     def _refresh(self) -> None:

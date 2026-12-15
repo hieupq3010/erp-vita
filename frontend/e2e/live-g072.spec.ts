@@ -4,13 +4,18 @@
 // Ghi dữ liệu thật vào SQLite dev; dữ liệu mới dựng bằng API thật dưới đúng người dùng và gắn nhãn TAG riêng nên chạy lại được.
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test'
 import { mkdirSync, readFileSync } from 'node:fs'
-import { join, resolve } from 'node:path'
+import { join, resolve } from 'node:path'
+
+function localIso(d: Date): string {
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 10)
+}
+
 
 const BASE = process.env['BASE'] ?? 'http://127.0.0.1:5210'
 const PROOF_DIR = resolve(process.cwd(), '../reports/live_visual_proof')
 const TAG = `G72${Date.now().toString(36).toUpperCase()}`
 const PASSWORDS = new Map<string, string>(
-  (JSON.parse(readFileSync(resolve(process.cwd(), '../.local/dev_users.json'), 'utf8')) as { users: { user: string; password: string }[] }).users.map((u) => [u.user, u.password]),
+  (JSON.parse(readFileSync(resolve(process.env['VITA_DEV_LIVE_DIR'] ?? resolve(process.cwd(), '../.local'), 'dev_users.json'), 'utf8')) as { users: { user: string; password: string }[] }).users.map((u) => [u.user, u.password]),
 )
 const ADMIN = 'Administrator'
 const SMGR = 'sales.mgr@vita.local'
@@ -86,7 +91,7 @@ async function shots(page: Page, name: string): Promise<void> {
   await page.waitForTimeout(250)
 }
 
-const iso = (days: number): string => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10)
+const iso = (days: number): string => localIso(new Date(Date.now() + days * 86_400_000))
 const stamp = (hours: number): string => new Date(Date.now() + hours * 3_600_000).toISOString().slice(0, 16).replace('T', ' ')
 const num = (v: unknown): number => Number(v)
 const toast = (p: Page, re: RegExp) => expect(p.getByRole('status').getByText(re).first()).toBeVisible()

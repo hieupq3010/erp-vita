@@ -6,6 +6,7 @@ chưa hủy). Phiếu `BANK_CREDIT` (báo có ngân hàng) không hủy được
 
 from __future__ import annotations
 
+import hashlib
 from dataclasses import dataclass, replace
 from decimal import Decimal
 from typing import Literal
@@ -25,6 +26,27 @@ TRANSFER_IN = "TRANSFER_IN"
 TRANSFER_OUT = "TRANSFER_OUT"
 STATEMENT_IN = "STATEMENT_IN"  # nhập từ sao kê (hủy được, khác BANK_CREDIT của webhook)
 STATEMENT_OUT = "STATEMENT_OUT"
+
+
+# Khoá hệ thống tự sinh dòng sổ (phiếu chi, webhook ngân hàng, PayOS...): client không được đặt trước.
+RESERVED_KEY_PREFIXES = ("PV-", "sepay-", "casso-", "payos-", "bank-", "usr-")
+USER_KEY_PREFIX = "usr-"
+MANUAL_KINDS = frozenset({CASH_RECEIPT, PAYMENT, TRANSFER_IN, TRANSFER_OUT})
+MAX_USER_KEY = 140
+
+
+def user_entry_key(raw: str, user: str) -> str:
+    """Tên dòng sổ do server sinh từ khoá idempotency của client: `usr-<sha256(user, khoá)>`.
+
+    Từ chối khoá rỗng/quá dài và khoá mang tiền tố dành riêng cho hệ thống (không phân biệt hoa/thường).
+    Cùng (user, khoá) -> cùng tên (idempotent); khác user không thể đụng nhau hay đụng khoá hệ thống."""
+    key = (raw or "").strip()
+    if not key or len(key) > MAX_USER_KEY:
+        raise InvalidArgumentError("idempotency_key required (max 140 chars)")
+    if key.lower().startswith(tuple(p.lower() for p in RESERVED_KEY_PREFIXES)):
+        raise InvalidArgumentError("idempotency_key uses a reserved prefix")
+    digest = hashlib.sha256(f"{user}\x1f{key}".encode()).hexdigest()[:40]
+    return f"{USER_KEY_PREFIX}{digest}"
 
 
 @dataclass(frozen=True)
