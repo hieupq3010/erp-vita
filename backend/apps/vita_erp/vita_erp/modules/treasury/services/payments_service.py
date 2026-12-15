@@ -12,10 +12,16 @@ from typing import Any
 import frappe  # type: ignore[import-not-found]
 
 from vita_erp.vita_core import rbac
-from vita_erp.vita_core.errors import InvalidArgumentError, NotFoundError, PermissionDeniedError
+from vita_erp.vita_core.errors import (
+    InvalidArgumentError,
+    InvariantViolation,
+    NotFoundError,
+    PermissionDeniedError,
+)
 from vita_erp.vita_core.frappe_api import (
     action_predicate,
     active_employee,
+    apply_data_scope,
     check,
     get_setting,
     write_audit,
@@ -95,7 +101,23 @@ def _pay(d: Any) -> None:
     amount = D(str(d.amount))
     assert_invariant(amount > 0, "voucher.pay_amount_positive")
     key = f"PV-{d.name}"
-    ts._post_entry(d.book, "OUT", str(amount), cb.PAYMENT, d.name, key)
+    res = ts._post_entry(d.book, "OUT", str(amount), cb.PAYMENT, d.name, key)
+    if res[
+        "duplicate"
+    ]:  # chỉ chấp nhận dòng CHÍNH của phiếu này (retry sau sự cố); dòng khác = đặt trước khoá
+        prior = frappe.db.get_value(
+            ENTRY, key, ["book", "direction", "kind", "ref", "amount"], as_dict=True
+        )
+        own = (
+            prior is not None
+            and prior.book == d.book
+            and prior.direction == "OUT"
+            and prior.kind == cb.PAYMENT
+            and prior.ref == d.name
+            and ts._money(prior.amount) == amount
+        )
+        if not own:
+            raise InvariantViolation(f"cash entry {key} exists but is not voucher {d.name}'s own")
     d.status, d.cash_entry, d.paid_at = vc.PAID, key, frappe.utils.now()
     d.save(ignore_permissions=True)
     assert_invariant(bool(frappe.db.exists(ENTRY, key)), "voucher.paid_has_cash_entry")
@@ -271,14 +293,18 @@ def receipt_list(book: str = "", status: str = "") -> dict[str, Any]:
 
 
 def receipt_candidates(entry: str) -> list[dict[str, Any]]:
-    """Gợi ý chứng từ để đối chiếu: hóa đơn còn nợ (kèm đơn bán chưa hủy)."""
+    """Gợi ý chứng từ để đối chiếu: hóa đơn còn nợ (kèm đơn bán chưa hủy), lọc theo Data Scope."""
     check(M, "read")
-    _load_receipt(entry, lock=False)
+    e = _load_receipt(entry, lock=False)
+    check(M, "read", _record(e, "owner"))
     out: list[dict[str, Any]] = []
-    for r in frappe.get_all(
+    invoices = frappe.get_all(
         "Sales Invoice", filters={"docstatus": 1, "outstanding_amount": [">", 0]},
-        fields=["name", "customer", "grand_total", "outstanding_amount"], order_by="posting_date desc", limit_page_length=50,
-    ):  # fmt: skip
+        fields=["name", "owner", "customer", "grand_total", "outstanding_amount"], order_by="posting_date desc", limit_page_length=200,
+    )  # fmt: skip
+    for r in apply_data_scope(M, "read", [dict(x) for x in invoices], infer_org_from_owner=True)[
+        :50
+    ]:
         out.append(
             {
                 "ref_doctype": "Sales Invoice",
@@ -411,11 +437,28 @@ def receipt_release_remainder(entry: str) -> dict[str, Any]:
 
 def bank_event_list(limit: int = 100) -> list[dict[str, Any]]:
     check(M, "read")
+    # Sự kiện do webhook guest tạo (owner không phải người dùng): phạm vi theo SỔ nhận tiền.
+    book_scope = {
+        str(b["name"]): b
+        for b in frappe.get_all(BOOK, fields=["name", "owner", "department", "branch"])
+    }
     rows = frappe.get_all(
         "Vita Bank Webhook Event", fields=["name", "provider", "account_no", "amount", "content", "pay_code", "so_name", "book", "entry", "status", "txn_time", "creation"],
         order_by="creation desc", limit_page_length=max(1, min(int(limit), 500)),
     )  # fmt: skip
+    scoped: list[dict[str, Any]] = []
+    for r in rows:
+        b = book_scope.get(str(r.get("book") or ""))
+        scoped.append(
+            {**dict(r), "owner": (b or {}).get("owner") or "", "department": (b or {}).get("department"),
+             "branch": (b or {}).get("branch")}
+        )  # fmt: skip
+    rows = apply_data_scope(M, "read", scoped)
     return [
-        {**r, "amount": str(r["amount"] or 0), "creation": str(r.get("creation") or "")}
+        {
+            **{k: v for k, v in r.items() if k != "owner"},
+            "amount": str(r["amount"] or 0),
+            "creation": str(r.get("creation") or ""),
+        }
         for r in rows
     ]

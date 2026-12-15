@@ -4,7 +4,12 @@
 // Dữ liệu ghi vào SQLite dev; mọi bản ghi mới gắn TAG riêng nên chạy lại được.
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test'
 import { mkdirSync, readFileSync } from 'node:fs'
-import { join, resolve } from 'node:path'
+import { join, resolve } from 'node:path'
+
+function localIso(d: Date): string {
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 10)
+}
+
 
 const BASE = process.env['BASE'] ?? 'http://127.0.0.1:5210'
 const PROOF_DIR = resolve(process.cwd(), '../reports/live_visual_proof')
@@ -204,7 +209,7 @@ test('2 CTV: đăng ký OTP công khai, duyệt khác người tạo, ví hoa h�
   await page.locator('tbody tr').first().click()
   await expect(page.getByTestId('wallet-summary')).toContainText('Chờ chi')
   // lô chi: tạo (tới hôm nay), người tạo không tự duyệt, người khác duyệt rồi chi
-  const today = new Date().toISOString().slice(0, 10)
+  const today = localIso(new Date())
   const b = await ok(s, 'create_payout_batch', { batch_type: 'WEEKLY', period_to: today })
   expect(b.name).toBeTruthy()
   const detail = await ok(s, 'get_payout_batch', { name: b.name })
@@ -290,7 +295,7 @@ test('4 gói định kỳ: tạo, bỏ qua kỳ, chạy đến hạn tạo đơn
   await page.getByRole('button', { name: 'Tạo gói' }).first().click()
   await page.locator('[data-field=title]').fill(`${TAG} gói tuần`)
   await page.locator('[data-field=customer]').fill(cust)
-  await page.locator('[data-field=start]').fill(new Date().toISOString().slice(0, 10))
+  await page.locator('[data-field=start]').fill(localIso(new Date()))
   await page.locator('#s-f').selectOption('WEEKLY')
   await page.locator('[data-line-item]').first().fill(ITEM)
   await page.locator('[data-line-qty]').first().fill('2')

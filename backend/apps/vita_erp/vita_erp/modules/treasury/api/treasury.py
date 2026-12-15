@@ -8,6 +8,7 @@ import frappe  # type: ignore[import-not-found]
 
 from vita_erp.vita_core.frappe_api import map_errors, module_guard
 
+from ..services import guest_guard
 from ..services import treasury_service as svc
 
 M = "mod_treasury"
@@ -136,7 +137,9 @@ def shift_approve_variance(name: str, reason: str) -> dict[str, Any]:
 @map_errors
 def payos_webhook() -> dict[str, Any]:
     """Công khai nhưng bắt buộc chữ ký HMAC hợp lệ (sai -> 400, không ghi gì)."""
-    return svc.payos_webhook(_json(frappe.request.get_data(as_text=True)) or {})
+    return svc.payos_webhook(
+        _json(guest_guard.read_guest_body(frappe.request).decode("utf-8", "replace")) or {}
+    )
 
 
 @frappe.whitelist(allow_guest=True, methods=["POST"])
@@ -144,7 +147,8 @@ def payos_webhook() -> dict[str, Any]:
 @map_errors
 def bank_webhook() -> dict[str, Any]:
     return svc.bank_webhook(
-        frappe.request.get_data(), frappe.get_request_header("X-Hynozen-Signature")
+        guest_guard.read_guest_body(frappe.request),
+        frappe.get_request_header("X-Hynozen-Signature"),
     )
 
 

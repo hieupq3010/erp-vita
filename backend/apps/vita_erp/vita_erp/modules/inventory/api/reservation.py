@@ -18,9 +18,18 @@ from vita_erp.modules.inventory.services import reservation_service as svc
 from vita_erp.vita_core import rbac
 from vita_erp.vita_core.attribution import clean_reserved_for, parse_qty
 from vita_erp.vita_core.audit import clean_reason
-from vita_erp.vita_core.frappe_api import check, map_errors, module_guard
+from vita_erp.vita_core.errors import ReservationConflictError
+from vita_erp.vita_core.frappe_api import (
+    check,
+    get_setting,
+    is_system_manager,
+    map_errors,
+    module_guard,
+    record_of,
+)
 
 MOD = "mod_inventory"
+DEFAULT_OPEN_LABEL_CAP = 100
 
 
 def _out(res: Any) -> dict[str, Any]:
@@ -39,16 +48,51 @@ def simulate_reserve(item: str, warehouse: str, qty: str) -> dict[str, Any]:
     return _out(svc.simulate(item, warehouse, parse_qty(qty)))
 
 
-@frappe.whitelist()
+def warehouse_record(warehouse: str) -> rbac.Record:
+    """Phạm vi của giữ chỗ SẼ tạo: chủ = người gọi, chi nhánh = `Warehouse.branch` (kho không có -> 404).
+    Kho thuộc chi nhánh khác scope người gọi (BRANCH_WAREHOUSE/DEPARTMENT) thì bị từ chối."""
+    wh = record_of("Warehouse", warehouse, scope_fields=("branch",))
+    return rbac.Record(owner=frappe.session.user, department=None, branch=wh.branch)
+
+
+def _open_cap() -> int:
+    try:
+        v = int(str(get_setting("inventory_max_open_reservations_per_user") or "").strip())
+    except ValueError:
+        return DEFAULT_OPEN_LABEL_CAP
+    return v if v > 0 else DEFAULT_OPEN_LABEL_CAP
+
+
+def assert_open_label_cap(label: str) -> None:
+    """Chặn chiếm chỗ hàng loạt: mỗi người gọi giữ tối đa N nhãn `reserved_for` đang RESERVED (mặc định 100,
+    `inventory_max_open_reservations_per_user`). Nhãn đã có (gọi lại) không tính thêm; System Manager miễn."""
+    if is_system_manager():
+        return
+    mine = {
+        str(x)
+        for x in frappe.get_all(
+            svc.DOCTYPE,
+            filters={"owner": frappe.session.user, "status": "RESERVED"},
+            pluck="reserved_for",
+        )
+    }
+    if label not in mine and len(mine) >= _open_cap():
+        raise ReservationConflictError(
+            f"Đã giữ chỗ {len(mine)} chứng từ chưa xác nhận; trả bớt hoặc xác nhận trước khi giữ thêm"
+        )
+
+
+@frappe.whitelist(methods=["POST"])
 @module_guard(MOD)
 @map_errors
 def reserve(item: str, warehouse: str, qty: str, reserved_for: str) -> dict[str, Any]:
-    check(MOD, "write")
+    check(MOD, "write", warehouse_record(warehouse))
+    assert_open_label_cap(clean_reserved_for(reserved_for))
     # Idempotent theo (reserved_for, item, warehouse): gọi lại không giữ đôi (xem svc.reserve)
     return _out(svc.reserve(item, warehouse, parse_qty(qty), clean_reserved_for(reserved_for)))
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 @module_guard(MOD)
 @map_errors
 def release(reserved_for: str, reason: str = "MANUAL") -> dict[str, int]:

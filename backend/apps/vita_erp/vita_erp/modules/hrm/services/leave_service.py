@@ -60,9 +60,16 @@ def balance_row(employee: str, year: int, *, lock: bool, create: bool) -> Any:
     if not name:
         if not create:
             return None
-        doc = frappe.get_doc({"doctype": BALANCE_DT, "employee": employee, "year": year})
-        doc.insert(ignore_permissions=True)
-        name = doc.name
+        # Chỉ tạo khi người gọi đã giữ khoá hàng Employee (xem request_leave): get-or-create tuần tự.
+        # Bắt lỗi trùng để một đối thủ vẫn lọt (không có khoá) cũng chỉ dùng lại dòng đã có.
+        try:
+            doc = frappe.get_doc({"doctype": BALANCE_DT, "employee": employee, "year": year})
+            doc.insert(ignore_permissions=True)
+            name = doc.name
+        except frappe.DuplicateEntryError:
+            name = frappe.db.get_value(BALANCE_DT, {"employee": employee, "year": year})
+            if not name:
+                raise
     # get_doc(for_update=True) = SELECT ... FOR UPDATE (đọc hiện tại): khoá và đọc số dư mới nhất
     # trong một bước (khoá riêng rồi get_doc thường có thể trả ảnh chụp cũ).
     return frappe.get_doc(BALANCE_DT, name, for_update=lock)
@@ -187,6 +194,9 @@ def request_leave(
         raise ValueError("handover target cannot take work items")
     fd, td = parse_date(from_date), parse_date(to_date)
     year = leave_year(fd, td)
+    # Khoá hàng Employee TRƯỚC kiểm trùng lịch: hai đơn trùng ngày của cùng nhân viên chạy tuần tự,
+    # kể cả loại phép không trừ quỹ (không có khoá dòng quỹ).
+    frappe.db.get_value("Employee", emp.name, "name", for_update=True)
     overlap = frappe.get_all(
         REQUEST_DT,
         filters={

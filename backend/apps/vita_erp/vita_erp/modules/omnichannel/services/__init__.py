@@ -3,13 +3,22 @@
 from __future__ import annotations
 
 import os
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
+from dataclasses import replace
 from typing import Any
 
 import frappe  # type: ignore[import-not-found]
 
+from vita_erp.vita_core import rbac
 from vita_erp.vita_core.errors import InvalidArgumentError, NotFoundError
-from vita_erp.vita_core.frappe_api import check, get_setting, write_audit
+from vita_erp.vita_core.frappe_api import (
+    apply_data_scope,
+    can_user,
+    check,
+    get_setting,
+    record_of,
+    write_audit,
+)
 from vita_erp.vita_core.integration_runtime import load_config
 
 from ..domain import adapters as ad
@@ -56,12 +65,15 @@ def build_adapter(channel: str) -> ad.ChannelAdapter:
     raise InvalidArgumentError(f"Kênh không hỗ trợ webhook: {channel}")
 
 
-def _persist(m: ad.InboundMessage) -> bool:
-    """Ghi tin vào DB; trả False nếu trùng `external_id` (idempotent)."""
+def _persist(m: ad.InboundMessage, on_new_conversation: Callable[[], None] | None = None) -> bool:
+    """Ghi tin vào DB; trả False nếu trùng `external_id` (idempotent). `on_new_conversation` chạy trước khi
+    tạo hội thoại mới (webchat guest dùng để áp hạn mức hội thoại mới theo IP)."""
     if frappe.db.exists(MSG, {"external_id": m.message_id, "channel": m.channel}):
         return False
     conv_id = f"{m.channel}:{m.account_id}:{m.external_user_id}"
     is_new = not frappe.db.exists(CONV, conv_id)
+    if is_new and on_new_conversation is not None:
+        on_new_conversation()
     if not is_new:
         conv = frappe.get_doc(CONV, conv_id)
         conv.unread = int(conv.unread or 0) + 1
@@ -122,13 +134,19 @@ def guard_guest_webchat(headers: Mapping[str, str], raw_body: bytes) -> None:
     guest_guard.enforce_webchat_rate(_client_ip(), guard.guest_session_id(raw_body))
 
 
+def _webchat_new_conv_quota() -> None:
+    limit = guard.parse_daily_quota(get_setting("omni_webchat_new_conv_per_ip_day"))
+    guest_guard.enforce_new_conversation_quota(_client_ip(), limit)
+
+
 def handle_webhook(channel: str, headers: Mapping[str, str], raw_body: bytes) -> dict[str, Any]:
     ad.ensure_enabled(channel, enabled_channels())
     guard.require_payload_size(len(raw_body))  # <= 64 KB, mọi kênh; trước khi parse/verify
     if channel == ad.WEBCHAT:
         guard_guest_webchat(headers, raw_body)
     msgs = ad.receive_webhook(build_adapter(channel), headers, raw_body, enabled_channels())
-    new = sum(1 for m in msgs if _persist(m))
+    quota = _webchat_new_conv_quota if channel == ad.WEBCHAT else None
+    new = sum(1 for m in msgs if _persist(m, quota))
     return {"received": len(msgs), "created": new, "duplicates": len(msgs) - new}
 
 
@@ -148,6 +166,20 @@ def poll(channel: str, since: int) -> dict[str, Any]:
     return {"created": sum(1 for m in msgs if _persist(m))}
 
 
+def conv_record(conv: str) -> rbac.Record:
+    """Record phạm vi của hội thoại đọc từ DB. Hội thoại do webhook tạo (owner hệ thống) nên người được gán
+    (`assigned_to`) coi như chủ để scope OWN_ONLY khớp; phòng ban/chi nhánh lấy từ bản ghi. Không có -> 404."""
+    rec = record_of(CONV, conv)
+    assignee = frappe.db.get_value(CONV, conv, "assigned_to")
+    return replace(rec, owner=str(assignee)) if assignee else rec
+
+
+def scope_rows(action: str, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Lọc danh sách hội thoại theo Data Scope (chủ = người được gán nếu có). Dòng cần `owner`+`assigned_to`."""
+    shaped = [{**r, "owner": r.get("assigned_to") or r.get("owner")} for r in rows]
+    return apply_data_scope(M, action, shaped)
+
+
 def list_conversations(status: str | None = None, limit: int = 50) -> list[dict[str, Any]]:
     check(M, "read")
     filters: dict[str, Any] = {}
@@ -155,24 +187,41 @@ def list_conversations(status: str | None = None, limit: int = 50) -> list[dict[
         if status not in STATUSES:
             raise InvalidArgumentError("status không hợp lệ")
         filters["status"] = status
-    return frappe.get_all(
+    cap = max(1, min(int(limit), 200))
+    rows = frappe.get_all(
         CONV,
         filters=filters,
-        limit_page_length=min(int(limit), 200),
+        limit_page_length=1000,
         order_by="modified desc",
-        fields=["name", "channel", "contact_name", "status", "assigned_to", "unread", "phone"],
-    )
+        fields=[
+            "name", "channel", "contact_name", "status", "assigned_to", "unread", "phone",
+            "owner", "department", "branch",
+        ],
+    )  # fmt: skip
+    return [
+        {k: v for k, v in r.items() if k not in ("owner", "department", "branch")}
+        for r in scope_rows("read", [dict(r) for r in rows])[:cap]
+    ]
 
 
 def assign(conv: str, user: str) -> dict[str, Any]:
-    check(M, "write")
+    rec = conv_record(conv)
+    check(M, "write", rec)
+    user = str(user or "").strip()
+    enabled = frappe.db.get_value("User", user, "enabled") if user else None
+    if not enabled:
+        raise InvalidArgumentError("Người nhận không tồn tại hoặc đã bị khoá")
+    if not can_user(
+        user, M, "write", rbac.Record(owner=user, department=rec.department, branch=rec.branch)
+    ):
+        raise InvalidArgumentError("Người nhận không có quyền xử lý hộp thư này")
     frappe.db.set_value(CONV, conv, "assigned_to", user)
     write_audit(CONV, conv, "assign", {"user": user})
     return {"name": conv, "assigned_to": user}
 
 
 def set_status(conv: str, status: str) -> dict[str, Any]:
-    check(M, "write")
+    check(M, "write", conv_record(conv))
     if status not in STATUSES:
         raise InvalidArgumentError("status không hợp lệ")
     frappe.db.set_value(CONV, conv, "status", status)
@@ -183,7 +232,7 @@ def set_status(conv: str, status: str) -> dict[str, Any]:
 def send_message(conv: str, text: str) -> dict[str, Any]:
     """Gửi tin trả lời qua kênh của hội thoại (Zalo OA/Messenger/Webchat) rồi ghi tin ra (idempotent
     theo `external_id` do nhà cung cấp trả). Lỗi nhà cung cấp -> không ghi tin, trả mã lỗi + ref."""
-    check(M, "write")
+    check(M, "write", conv_record(conv))
     body = text.strip()
     if not body:
         raise InvalidArgumentError("text required")

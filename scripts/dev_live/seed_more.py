@@ -324,7 +324,7 @@ def seed_treasury() -> None:
         rows = (
             ("QT-HCM", "IN", "12500000", "CASH_RECEIPT", "Thu tiền bán hàng"),
             ("QT-HCM", "OUT", "3200000", "PAYMENT", "Chi văn phòng phẩm"),
-            ("NH-VCB", "IN", "184000000", "BANK_CREDIT", "BV Tam Anh thanh toan HD"),
+            ("NH-VCB", "IN", "184000000", "TRANSFER_IN", "BV Tam Anh thanh toan HD"),
             ("NH-VCB", "OUT", "75000000", "PAYMENT", "Thanh toan NCC A Chau"),
         )
         for i, (book, d, amt, kind, ref) in enumerate(rows):

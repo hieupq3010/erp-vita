@@ -19,7 +19,7 @@ def simulate_invoice(lines_json: str, tax_inclusive: int = 0) -> dict[str, str]:
     return {"net": str(t.net), "tax": str(t.tax), "total": str(t.total)}
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 @module_guard("mod_accounting")
 @map_errors
 def create_invoice_draft(customer: str, lines_json: str, tax_inclusive: int = 0) -> dict[str, str]:

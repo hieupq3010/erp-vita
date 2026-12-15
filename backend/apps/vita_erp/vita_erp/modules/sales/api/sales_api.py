@@ -20,7 +20,7 @@ def _check(action: str, name: str) -> None:
     check(MOD, action, record_of(svc.DOCTYPE, name))
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 @module_guard(MOD)
 @map_errors
 def create_quotation(
@@ -32,7 +32,7 @@ def create_quotation(
     )
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 @module_guard(MOD)
 @map_errors
 def update_quotation(
@@ -44,7 +44,7 @@ def update_quotation(
     )
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 @module_guard(MOD)
 @map_errors
 def submit_quotation(name: str) -> dict[str, Any]:
@@ -62,7 +62,7 @@ def simulate_quotation(
     return {**svc.simulate_quotation(lines, bool(int(tax_inclusive))), "simulated": True}
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 @module_guard(MOD)
 @map_errors
 def confirm_quotation(name: str) -> dict[str, Any]:
@@ -71,7 +71,7 @@ def confirm_quotation(name: str) -> dict[str, Any]:
     return svc.confirm_quotation(name)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 @module_guard(MOD)
 @map_errors
 def cancel_quotation(name: str) -> dict[str, Any]:

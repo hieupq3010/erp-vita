@@ -10,12 +10,20 @@ import base64
 import json
 from datetime import date, datetime
 from decimal import Decimal as D
+from types import SimpleNamespace
 from typing import Any
 
 import frappe  # type: ignore[import-not-found]
 
 from vita_erp.vita_core.errors import InvalidArgumentError, NotFoundError
-from vita_erp.vita_core.frappe_api import can, check, get_setting, write_audit
+from vita_erp.vita_core.frappe_api import (
+    apply_data_scope,
+    can,
+    check,
+    get_setting,
+    record_of,
+    write_audit,
+)
 from vita_erp.vita_core.integration_runtime import load_config
 
 from ..domain import adjustment as adj
@@ -56,6 +64,11 @@ def get_provider() -> EInvoiceProvider:
 
 def _is_dry(provider: EInvoiceProvider) -> bool:
     return isinstance(provider, DryRunProvider)
+
+
+def _rec(name: str) -> Any:
+    """Record phạm vi (chủ/phòng ban/chi nhánh) của hoá đơn đọc từ DB; không có -> 404."""
+    return record_of(INV, name)
 
 
 def _load(name: str, *, for_update: bool = False) -> lc.Invoice:
@@ -196,6 +209,7 @@ def create_invoice(
 
 def _run(name: str, perm: str, fn: Any) -> lc.Invoice:
     check(M, perm)
+    check(M, perm, _rec(name))
     before = _load(name, for_update=True)
     after = fn(before)
     _persist(name, before, after, frappe.session.user)
@@ -203,6 +217,8 @@ def _run(name: str, perm: str, fn: Any) -> lc.Invoice:
 
 
 def issue(name: str) -> dict[str, Any]:
+    check(M, "submit")
+    check(M, "submit", _rec(name))
     payload = {"payload_json": str(frappe.db.get_value(INV, name, "payload_json") or "{}")}
     idem = frappe.db.get_value(INV, name, "idempotency_key") or name
     provider = get_provider()
@@ -222,6 +238,7 @@ def adjust(
 ) -> dict[str, Any]:
     """Điều chỉnh tăng/giảm/thông tin so với nội dung hiện hành; nội dung hiện hành đổi sang bản mới."""
     check(M, "write")
+    check(M, "write", _rec(name))
     old = _doc_of(name)
     new = dc.build_document(dc.parse_customer(customer), dc.parse_lines(lines))
     record = adj.validate(kind, old, new, reason)  # sai loại/lý do -> 400 trước khi gọi provider
@@ -253,6 +270,7 @@ def replace(
 ) -> dict[str, Any]:
     """Thay thế: tạo hóa đơn MỚI (liên kết `original_invoice_id`), hóa đơn cũ chuyển REPLACED (đúng 1 lần)."""
     check(M, "write")
+    check(M, "write", _rec(name))
     if not reason.strip():
         raise InvalidArgumentError("replacement reason required")
     new = dc.build_document(dc.parse_customer(customer), dc.parse_lines(lines))
@@ -297,6 +315,7 @@ def replace(
 def cancel(name: str, reason: str, cancel_date: str, agreement_no: str) -> dict[str, Any]:
     """Hủy: bắt buộc lý do + số biên bản thỏa thuận + ngày hủy."""
     check(M, "cancel")
+    check(M, "cancel", _rec(name))
     try:
         when = date.fromisoformat(cancel_date)
     except ValueError as e:
@@ -318,6 +337,7 @@ def cancel(name: str, reason: str, cancel_date: str, agreement_no: str) -> dict[
 def resend_tax(name: str) -> dict[str, Any]:
     """Gửi lại CQT khi lần trước bị từ chối (REJECTED -> PENDING -> SENT -> ...)."""
     check(M, "submit")
+    check(M, "submit", _rec(name))
     status = str(frappe.db.get_value(INV, name, "tax_status") or "")
     if status != tx.REJECTED:
         raise tx.TaxTransitionError("only a rejected transmission can be re-sent")
@@ -333,6 +353,7 @@ def resend_tax(name: str) -> dict[str, Any]:
 
 def lookup(name: str) -> dict[str, Any]:
     check(M, "read")
+    check(M, "read", _rec(name))
     inv = _load(name)
     res = get_provider().lookup(inv.provider_invoice_id) if inv.provider_invoice_id else None
     return {
@@ -364,12 +385,15 @@ _LIST_FIELDS = [
 def list_invoices(status: str | None = None, q: str | None = None) -> list[dict[str, Any]]:
     check(M, "read")
     filters = {"status": status} if status else {}
-    rows = [
-        _row(r)
-        for r in frappe.get_all(
-            INV, filters=filters, fields=_LIST_FIELDS, order_by="creation desc", limit=300
-        )
-    ]
+    fetched = frappe.get_all(
+        INV,
+        filters=filters,
+        fields=[*_LIST_FIELDS, "owner", "department", "branch"],
+        order_by="creation desc",
+        limit=1000,
+    )
+    scoped = apply_data_scope(M, "read", [dict(r) for r in fetched])[:300]
+    rows = [_row(SimpleNamespace(**r)) for r in scoped]
     needle = (q or "").strip().lower()
     if needle:
         rows = [
@@ -396,12 +420,13 @@ def _logs(name: str) -> list[dict[str, Any]]:
 
 def get_invoice(name: str) -> dict[str, Any]:
     """Chi tiết: nội dung hiện hành, lịch sử điều chỉnh, nhật ký nhà cung cấp và truyền nhận CQT, thao tác hợp lệ."""
-    check(M, "read")
+    rec = _rec(name)
+    check(M, "read", rec)
     inv = _load(name)
     d = frappe.get_doc(INV, name)
     doc = _doc_of(name)
     perms = {"issue": "submit", "adjust": "write", "replace": "write", "cancel": "cancel"}
-    allowed = [a for a in lc.allowed_actions(inv) if can(M, perms[a])]
+    allowed = [a for a in lc.allowed_actions(inv) if can(M, perms[a], rec)]
     original = d.original_invoice_id or ""
     return {
         **_row(d), "document": _doc_payload(doc), "allowed_actions": allowed,
@@ -424,6 +449,7 @@ def _brief(name: str) -> dict[str, Any] | None:
 def render(name: str, fmt: str) -> dict[str, Any]:
     """Bản thể hiện PDF/XML (base64) sinh offline qua provider dry-run; provider thật chỉ trả liên kết (lookup)."""
     check(M, "read")
+    check(M, "read", _rec(name))
     if fmt not in ("pdf", "xml"):
         raise InvalidArgumentError("format must be pdf or xml")
     provider = get_provider()

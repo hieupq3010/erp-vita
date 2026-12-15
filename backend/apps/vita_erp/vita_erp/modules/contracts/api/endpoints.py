@@ -18,7 +18,7 @@ def _check(action: str, name: str) -> None:
     check(MOD, action, record_of(svc.DOCTYPE, name))
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 @module_guard(MOD)
 @map_errors
 def create_contract(
@@ -28,7 +28,7 @@ def create_contract(
     return svc.create(title, party, value, start_date, end_date)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 @module_guard(MOD)
 @map_errors
 def activate_contract(name: str) -> dict[str, Any]:
@@ -36,7 +36,7 @@ def activate_contract(name: str) -> dict[str, Any]:
     return svc.activate(name)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 @module_guard(MOD)
 @map_errors
 def terminate_contract(name: str) -> dict[str, Any]:
@@ -44,7 +44,7 @@ def terminate_contract(name: str) -> dict[str, Any]:
     return svc.terminate(name)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 @module_guard(MOD)
 @map_errors
 def expire_contract_manually(name: str, reason: str) -> dict[str, Any]:

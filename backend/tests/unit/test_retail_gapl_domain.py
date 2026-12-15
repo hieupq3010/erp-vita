@@ -47,10 +47,10 @@ def test_registration_requires_terms():
     )
 
 
-def test_referral_code_deterministic_and_attempts_differ():
-    assert pt.referral_code("0912345678") == pt.referral_code("0912345678")
-    assert pt.referral_code("0912345678", 1) != pt.referral_code("0912345678", 0)
-    assert len(pt.referral_code("0912345678")) == 8
+def test_referral_code_is_random_and_well_formed():
+    codes = {pt.new_referral_code() for _ in range(50)}
+    assert len(codes) == 50
+    assert all(len(c) == 8 and set(c) <= set(pt.REFERRAL_ALPHABET) for c in codes)
 
 
 def test_otp_verdicts():

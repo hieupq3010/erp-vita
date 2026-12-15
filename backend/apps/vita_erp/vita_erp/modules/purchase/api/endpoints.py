@@ -18,7 +18,7 @@ def _check(action: str, name: str) -> None:
     check(MOD, action, record_of(svc.DOCTYPE, name))
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 @module_guard(MOD)
 @map_errors
 def create_request(title: str, supplier: str, lines_json: str) -> dict[str, Any]:
@@ -26,7 +26,7 @@ def create_request(title: str, supplier: str, lines_json: str) -> dict[str, Any]
     return svc.create(title, supplier, lines_json)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 @module_guard(MOD)
 @map_errors
 def submit_request(name: str) -> dict[str, Any]:
@@ -34,7 +34,7 @@ def submit_request(name: str) -> dict[str, Any]:
     return svc.submit(name, frappe.session.user)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 @module_guard(MOD)
 @map_errors
 def reopen_request(name: str) -> dict[str, Any]:
@@ -42,7 +42,7 @@ def reopen_request(name: str) -> dict[str, Any]:
     return svc.reopen(name)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 @module_guard(MOD)
 @map_errors
 def create_po(name: str, po_reference: str = "") -> dict[str, Any]:
@@ -51,7 +51,7 @@ def create_po(name: str, po_reference: str = "") -> dict[str, Any]:
     return svc.create_po(name, po_reference)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 @module_guard(MOD)
 @map_errors
 def mark_received(name: str, qty: str | None = None) -> dict[str, Any]:
@@ -59,7 +59,7 @@ def mark_received(name: str, qty: str | None = None) -> dict[str, Any]:
     return svc.mark_received(name, qty)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 @module_guard(MOD)
 @map_errors
 def cancel_request(name: str, reason: str = "") -> dict[str, Any]:

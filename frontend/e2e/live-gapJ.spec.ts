@@ -340,9 +340,11 @@ test.describe('Lịch: RSVP', () => {
   test('người được mời trả lời, tổ chức thấy, F5 giữ', async () => {
     const ceo = await login(CEO)
     const sales = await login(SALES)
+    // Seed đặt lịch theo NGÀY ĐỊA PHƯƠNG (TODAY + 2); cửa sổ truy vấn cũng phải theo ngày địa phương.
+    const localDay = (d: Date): string => new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 10)
     const day = new Date(Date.now() + 2 * 86400000)
-    const lo = `${day.toISOString().slice(0, 10)}T00:00:00`
-    const hi = `${new Date(day.getTime() + 86400000).toISOString().slice(0, 10)}T00:00:00`
+    const lo = `${localDay(day)}T00:00:00`
+    const hi = `${localDay(new Date(day.getTime() + 86400000))}T00:00:00`
     const evs = (await raw(sales, 'collab.api.collab.list_events', { start: lo, end: hi }, 'GET')).msg as Json[]
     const ev = evs.find((e) => e.title === 'GJ Giao ban đầu tháng')
     expect(ev, 'sự kiện seed GJ').toBeTruthy()

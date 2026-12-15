@@ -40,6 +40,9 @@ class FakeDoc:
     def __setattr__(self, key: str, value: Any) -> None:
         self._values[key] = value
 
+    def get(self, key: str, default: Any = None) -> Any:
+        return self._values.get(key, default)
+
     def insert(self, **_kw: Any) -> FakeDoc:
         self._fake.write_kw.append(("insert", _kw))
         if not self._values.get("name"):
@@ -85,6 +88,11 @@ _CMP: dict[str, Callable[[Any, Any], bool]] = {
 class _Row:
     def __init__(self, values: dict[str, Any]) -> None:
         self.__dict__.update(values)
+
+    def __getattr__(self, key: str) -> Any:
+        if key.startswith("__"):
+            raise AttributeError(key)
+        return None  # như frappe._dict: trường được yêu cầu nhưng chưa ghi -> None
 
     def __iter__(self) -> Any:
         return iter(self.__dict__.items())
@@ -167,6 +175,9 @@ class FakeDb:
 
     def savepoint(self, name: str) -> None:
         self.savepoints.append(("savepoint", name))
+
+    def commit(self) -> None:
+        self.commits = getattr(self, "commits", 0) + 1
 
     def rollback(self, *, save_point: str | None = None) -> None:
         self.savepoints.append(("rollback", save_point or ""))

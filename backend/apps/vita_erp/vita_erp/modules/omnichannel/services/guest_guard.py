@@ -92,3 +92,19 @@ def enforce_webchat_rate(client_ip: str, session_id: str) -> None:
     by_ip = consume(guard.rate_key("ip", client_ip), _IP_CFG)
     if not by_ip.allowed:
         raise RateLimitedError("Quá nhiều yêu cầu", retry_after=by_ip.retry_after)
+
+
+def enforce_new_conversation_quota(client_ip: str, limit: int) -> None:
+    """Hội thoại webchat mới tối đa `limit`/IP/ngày (cửa sổ cố định 24 giờ kể từ lần tạo đầu). 429 khi vượt."""
+    key = guard.rate_key("newconv", client_ip)
+    now = _now_ms()
+    raw = _load(key, now)
+    count, started = (raw[0], raw[1]) if raw else (0, now)
+    elapsed_s = max(0, (now - started) // 1000)
+    if elapsed_s >= guard.DAY_SECONDS:
+        count, started, elapsed_s = 0, now, 0
+    if count >= limit:
+        raise RateLimitedError(
+            "Quá nhiều hội thoại mới từ nguồn này", retry_after=guard.DAY_SECONDS - elapsed_s
+        )
+    _save(key, [count + 1, started], max(1, guard.DAY_SECONDS - elapsed_s), now)

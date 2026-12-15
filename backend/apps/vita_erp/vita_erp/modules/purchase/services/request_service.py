@@ -38,7 +38,7 @@ def create(title: str, supplier: str, lines_json: str) -> dict[str, Any]:
 
 
 def submit(name: str, requester: str) -> dict[str, Any]:
-    doc = frappe.get_doc(DOCTYPE, name)
+    doc = frappe.get_doc(DOCTYPE, name, for_update=True)
     doc.status = dom.next_status(doc.status, dom.SUBMIT)
     total = Decimal(str(doc.total))
     if dom.needs_approval(total, _threshold()):
@@ -56,14 +56,14 @@ def submit(name: str, requester: str) -> dict[str, Any]:
 
 def finalize(name: str, approved: bool) -> dict[str, Any]:
     """Nhận kết quả duyệt (qua event bus) cho yêu cầu đang Pending Approval."""
-    doc = frappe.get_doc(DOCTYPE, name)
+    doc = frappe.get_doc(DOCTYPE, name, for_update=True)
     doc.status = dom.next_status(doc.status, dom.APPROVE if approved else dom.REJECT)
     doc.save(ignore_permissions=True)
     return {"name": name, "status": doc.status}
 
 
 def reopen(name: str) -> dict[str, Any]:
-    doc = frappe.get_doc(DOCTYPE, name)
+    doc = frappe.get_doc(DOCTYPE, name, for_update=True)
     doc.status = dom.next_status(doc.status, dom.REOPEN)
     doc.save(ignore_permissions=True)
     return {"name": name, "status": doc.status}
@@ -76,7 +76,7 @@ def _close_open_approvals(name: str) -> int:
 
 def create_po(name: str, po_reference: str = "") -> dict[str, Any]:
     """Approved -> PO Created. `po_reference` là số PO bên mua/ERPNext (chuỗi tự do, tuỳ chọn)."""
-    doc = frappe.get_doc(DOCTYPE, name)
+    doc = frappe.get_doc(DOCTYPE, name, for_update=True)
     doc.status = dom.next_status(doc.status, dom.CREATE_PO)
     doc.po_reference = (po_reference or "").strip()[:140]
     doc.save(ignore_permissions=True)
@@ -85,7 +85,7 @@ def create_po(name: str, po_reference: str = "") -> dict[str, Any]:
 
 def mark_received(name: str, qty: Any = None) -> dict[str, Any]:
     """Nhận hàng: `qty` rỗng = nhận nốt phần còn lại (hoàn tất); có số = nhận từng phần."""
-    doc = frappe.get_doc(DOCTYPE, name)
+    doc = frappe.get_doc(DOCTYPE, name, for_update=True)
     ordered = dom.ordered_qty(dom.lines_from_json(doc.lines_json))
     received = Decimal(str(doc.received_qty or "0"))
     delta = None if qty in (None, "") else dom.parse_qty(qty, "qty")
@@ -103,7 +103,7 @@ def mark_received(name: str, qty: Any = None) -> dict[str, Any]:
 
 def cancel(name: str, reason: str = "") -> dict[str, Any]:
     """Huỷ (idempotent), đóng phiếu duyệt mở cùng giao dịch; đã nhận hàng thì không huỷ được."""
-    doc = frappe.get_doc(DOCTYPE, name)
+    doc = frappe.get_doc(DOCTYPE, name, for_update=True)
     if doc.status == dom.CANCELLED:
         return {"name": name, "status": doc.status, "approvals_closed": 0}
     doc.status = dom.next_status(doc.status, dom.CANCEL)

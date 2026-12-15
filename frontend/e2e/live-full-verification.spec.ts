@@ -5,6 +5,11 @@ import { expect, test, type Browser, type BrowserContext, type Page } from '@pla
 import { readFileSync, mkdirSync } from 'node:fs'
 import { resolve } from 'node:path'
 
+function localIso(d: Date): string {
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 10)
+}
+
+
 const BASE = process.env['BASE'] ?? 'http://127.0.0.1:5210'
 const PROOF_DIR = resolve(process.cwd(), '../reports/live_visual_proof')
 const TAG = `E2E${Date.now().toString(36).toUpperCase()}`
@@ -102,14 +107,14 @@ async function restStatus(s: Sess, doctype: string, name: string): Promise<numbe
 function iso(offsetDays: number): string {
   const d = new Date()
   d.setDate(d.getDate() + offsetDays)
-  return d.toISOString().slice(0, 10)
+  return localIso(d)
 }
 /** Ngày làm việc (T2-T6) cách hôm nay ít nhất `from` ngày, cùng năm hiện tại nếu được. */
 function workday(from: number): string {
   const d = new Date()
   d.setDate(d.getDate() + from)
   while (d.getDay() === 0 || d.getDay() === 6) d.setDate(d.getDate() + 1)
-  return d.toISOString().slice(0, 10)
+  return localIso(d)
 }
 
 /** Mở route, chờ mạng yên, trả nội dung body. */

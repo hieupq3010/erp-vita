@@ -17,7 +17,13 @@ LOT_SEP = "|"
 
 
 def to_dec(v: Any) -> Decimal:
-    return Decimal(str(v)) if v not in (None, "") else Decimal(0)
+    """Đọc số từ DB/API. Cột Float trả float nhị phân: làm tròn 6 chữ số rồi qua chuỗi để cộng dồn
+    không tích luỹ sai số nhị phân (0.1 + 0.2 -> 0.3)."""
+    if v in (None, ""):
+        return Decimal(0)
+    if isinstance(v, float):
+        return Decimal(str(round(v, 6)))
+    return Decimal(str(v))
 
 
 def parse_date(v: Any) -> date:

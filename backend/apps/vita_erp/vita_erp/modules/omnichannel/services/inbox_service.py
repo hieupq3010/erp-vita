@@ -16,7 +16,7 @@ from vita_erp.vita_core.frappe_api import can, check, requested_modules, write_a
 from ..domain import inbox_ops as ops
 from ..domain.inbox import STATUSES
 from ..ports import crm_port, payment_link_port
-from . import CONV, MSG, M, send_message
+from . import CONV, MSG, M, conv_record, scope_rows, send_message
 
 SNIPPET = 90
 
@@ -64,10 +64,14 @@ def list_inbox(
             "modified",
             "ad_id",
             "post_id",
+            "owner",
+            "department",
+            "branch",
         ],
         order_by="modified desc",
         limit_page_length=1000,
     )
+    rows = scope_rows("read", [dict(r) for r in rows])
     counts: dict[str, int] = {s: 0 for s in STATUSES}
     by_channel: dict[str, int] = {}
     for r in rows:
@@ -110,8 +114,8 @@ def _conv(name: str) -> Any:
 
 def get_conversation(conv: str, limit: int = 100) -> dict[str, Any]:
     """Hội thoại + tin (cũ -> mới). Người có quyền ghi mở xem thì unread về 0."""
-    check(M, "read")
     doc = _conv(conv)
+    check(M, "read", conv_record(conv))
     msgs = frappe.get_all(
         MSG,
         filters={"conversation": conv},
@@ -120,7 +124,7 @@ def get_conversation(conv: str, limit: int = 100) -> dict[str, Any]:
         limit_page_length=max(1, min(int(limit), 500)),
     )
     msgs.reverse()
-    if int(doc.unread or 0) > 0 and can(M, "write"):
+    if int(doc.unread or 0) > 0 and can(M, "write", conv_record(conv)):
         frappe.db.set_value(CONV, conv, "unread", 0)
     return {
         "name": doc.name,
@@ -158,9 +162,9 @@ def update_contact(
     referral_code: str | None = None,
     note: str | None = None,
 ) -> dict[str, Any]:
-    check(M, "write")
-    upd = ops.clean_contact(contact_name, phone, referral_code, note)
     _conv(conv)
+    check(M, "write", conv_record(conv))
+    upd = ops.clean_contact(contact_name, phone, referral_code, note)
     values = {
         k: v
         for k, v in (
@@ -178,10 +182,10 @@ def update_contact(
 
 def tag_attribution(conv: str, ad_id: str = "", post_id: str = "") -> dict[str, Any]:
     """Gắn (hoặc bỏ gắn khi rỗng) quảng cáo/bài đăng nguồn cho hội thoại."""
-    check(M, "write")
+    _conv(conv)
+    check(M, "write", conv_record(conv))
     ad = ops.clean_ref_id(ad_id, "Mã quảng cáo")
     post = ops.clean_ref_id(post_id, "Mã bài đăng")
-    _conv(conv)
     frappe.db.set_value(CONV, conv, {"ad_id": ad, "post_id": post})
     write_audit(CONV, conv, "tag_attribution", {"ad_id": ad, "post_id": post})
     return {"name": conv, "ad_id": ad, "post_id": post}
@@ -189,7 +193,8 @@ def tag_attribution(conv: str, ad_id: str = "", post_id: str = "") -> dict[str, 
 
 def send_payment_link(conv: str, amount: str, order_ref: str = "") -> dict[str, Any]:
     """Tạo link thanh toán qua Port rồi gửi cho khách trong hội thoại. Chưa cấu hình -> 503 trung thực."""
-    check(M, "write")
+    _conv(conv)
+    check(M, "write", conv_record(conv))
     amt = ops.money(amount)
     if amt <= 0:
         raise InvalidArgumentError("Số tiền phải lớn hơn 0")
@@ -208,8 +213,8 @@ def send_payment_link(conv: str, amount: str, order_ref: str = "") -> dict[str, 
 def create_lead_from_conversation(conv: str) -> dict[str, Any]:
     """Tạo lead CRM từ hội thoại (Port, không import module CRM). Đã gắn lead thì trả lead cũ; cùng SĐT với lead
     đang mở thì dùng lại. CRM tắt hoặc người gọi không có quyền tạo lead -> lỗi thật (409/403)."""
-    check(M, "write")
     doc = _conv(conv)
+    check(M, "write", conv_record(conv))
     have = str(doc.get("lead") or "")
     if have:
         return {"name": conv, "lead": have, "created": False}
