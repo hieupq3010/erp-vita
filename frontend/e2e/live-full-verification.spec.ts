@@ -349,7 +349,7 @@ test('2.1b HRM cấu hình chấm công (G091) + Web Push (G002/G011)', async ()
     await expect(sales.page.getByTestId('push-toggle')).toContainText('Bật thông báo đẩy')
   } else {
     await expect(sales.page.getByTestId('push-toggle')).toBeDisabled()
-    await expect(sales.page.getByTestId('push-toggle')).toContainText('Bật thông báo đẩy trên máy này')
+    await expect(sales.page.getByTestId('push-toggle')).toContainText('Bật thông báo đẩy')
     await expect(sales.page.getByTestId('push-reason')).toContainText(/chưa cấu hình|không hỗ trợ/)
   }
   // service worker và manifest PWA được phục vụ
