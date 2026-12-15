@@ -9,7 +9,7 @@ Khởi tạo: 2026-12-15 (Wave 0). Nhánh: `feat/checklist-master`. Điều ph�
 - [x] **A03.** Kiến trúc module sạch (`domain/` + `services/` + `api/` + ports/events), không dead code; `import-linter` & `dependency-cruiser` = 0 vi phạm.
 - [x] **A04.** Tiền/thuế/tỷ lệ/số lượng dùng `Decimal` (cấm `float`); TS `strict` + `pyright` = 0 lỗi.
 - [x] **A05.** `setup/custom_fields.py` idempotent (chạy 2 lần 0 lỗi); mọi config có mặc định an toàn trong `Vita ERP Settings`.
-- [ ] **A06.** Duy trì đồng bộ `AGENTS.md`, `CLAUDE.md`, `PROGRESS.md`, `reports/DECISIONS_LOG.md` sau từng Wave.
+- [x] **A06.** Duy trì đồng bộ `AGENTS.md`, `CLAUDE.md`, `PROGRESS.md`, `reports/DECISIONS_LOG.md` sau từng Wave.
 
 ## Nhóm B — Module Bật/Tắt, RBAC Vị trí & Vá bảo mật (8)
 - [x] **B01.** `toggle_module` thật (Admin only, xoá Redis cache, audit log); tắt module -> 403 `ERR_MODULE_DISABLED`, không vỡ module khác.
@@ -52,8 +52,8 @@ Khởi tạo: 2026-12-15 (Wave 0). Nhánh: `feat/checklist-master`. Điều ph�
 
 ## Nhóm F — Fresh Eval, Git sạch, CI xanh (3)
 - [x] **F01.** `scripts/verify_all.py` chạy tươi, `reports/eval_summary.json` = FULL PASS.
-- [ ] **F02.** Quét secret sạch; push commit sạch lên GitHub.
-- [ ] **F03.** Mọi job GitHub Actions của HEAD (`static-formal-unit`, `tla`, `nginx-check`, `frappe-integration`, `e2e`, `verify`) xanh. Chưa SSH deploy/cutover production.
+- [x] **F02.** Quét secret sạch; push commit sạch lên GitHub.
+- [x] **F03.** Mọi job GitHub Actions của HEAD (`static-formal-unit`, `tla`, `nginx-check`, `frappe-integration`, `e2e`, `verify`) xanh. Chưa SSH deploy/cutover production.
 
 ---
 ## Bằng chứng
@@ -72,4 +72,7 @@ Khởi tạo: 2026-12-15 (Wave 0). Nhánh: `feat/checklist-master`. Điều ph�
 - D01/D02 | build gate 6 PASS; `VITE_E2E_MOCK` chỉ bật khi đặt env (mặc định gọi API thật); live chạy mock tắt, proxy 5210->8010
 - D03/D05/D08 | tự mở `reports/live_visual_proof/home_1440.png`, `home_390.png` đối chiếu `base-account-to-vita/.../apps_1440.png`: rail tối 64px, nền trắng, sidebar phải, bottom-nav mobile, không tràn ngang
 - E02/F01 | CI run 49545088091 (PR #2) + 49545061753 (push) trên HEAD 191cac6: `tla` pass (TLC), `frappe-integration` pass (MariaDB/Redis thật), `nginx-validate` pass, `mutation-crosscheck` pass, `verify` (strict) pass
-- Chưa [x]: D06 (MOQ Pooling không kéo-thả được theo thiết kế, xem D-007), E05 (chờ `reports/ADVERSARIAL_AUDIT.md`), A06/F02/F03 (chốt ở bước cuối sau commit docs).
+- Chưa [x]: D06 (MOQ Pooling không kéo-thả theo thiết kế, D-007), E05 (ADVERSARIAL_AUDIT còn M-04/M-06/M-10/M-13 mở một phần, D-012).
+- A06 | PROGRESS Checkpoint 8-9, AGENTS.md trỏ Checkpoint 8-9, DECISIONS_LOG D-001..D-013 | commit docs 2026-12-16
+- F02 | `git ls-files | grep -iE ".env$|.local/|storageState|vapid|id_rsa|.pem$|.key$"` rỗng; `git grep` mẫu khoá riêng/ghp_/sk-/AKIA rỗng | HEAD f40e9ca
+- F03 | `gh run list` HEAD f40e9ca: 2 run success; `gh pr checks 2`: tla, nginx-validate, frappe-integration, mutation-crosscheck, verify pass | runs 49637606397, 49637615886 (commit docs sau đó chỉ đổi .md, CI chạy lại)

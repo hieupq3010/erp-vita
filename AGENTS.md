@@ -17,7 +17,7 @@ Luật bất biến:
 - Không commit secret. Lỗi lặp 2 lần cùng nguyên nhân: dừng, đọc root cause.
 
 ## 2. Snapshot trạng thái (ghi lúc viết file)
-> Cập nhật 2026-12-15: xem `CHECKLIST_MASTER.md` + `PROGRESS.md` Checkpoint 8 (nhánh `feat/checklist-master`, PR #2); số liệu cũ bên dưới là lịch sử.
+> Cập nhật 2026-12-15: xem `CHECKLIST_MASTER.md` + `PROGRESS.md` Checkpoint 8-9 (nhánh `feat/checklist-master`, PR #2); số liệu cũ bên dưới là lịch sử.
 
 - Nhánh `feat/latest-work-2026-12-10`, HEAD `cfcef60` (fix CI Frappe v16/MariaDB 11.8), đã push. Đã merge vào `main` (merge --no-ff) sau khi CI xanh 100%.
 - Nhánh `chore/upgrade-frappe-v16` (đã push): nâng stack Frappe/ERPNext v15 lên v16 (commit `f10b765`, `3c88e57`). Chưa merge. Nhánh `feat/latest-work…` được cắt sau nhánh này nên đã chứa 2 commit đó.

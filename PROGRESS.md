@@ -119,3 +119,9 @@ Chạy song song nhiều agent (sở hữu file riêng). Số liệu dưới đ�
 - CI trên HEAD 191cac6 (PR #2): `tla`, `frappe-integration`, `nginx-validate`, `mutation-crosscheck`, `verify` strict đều pass.
 - Chạy live cô lập: `VITA_DEV_LIVE_DIR=<dir> python scripts/dev_live_server.py --port 8010 --reset --seed`; copy `.local/vapid_dev.env` vào dir; `VITE_API_TARGET=http://127.0.0.1:8010 npx vite --port 5210`; test: `VITA_DEV_LIVE_DIR=<dir> BASE=http://127.0.0.1:5210 npx playwright test -c playwright.live.config.ts`.
 - Mở: MOQ Pooling không kéo-thả (D-007), ADVERSARIAL_AUDIT, chưa deploy production.
+
+## Checkpoint 9 (2026-12-16): vá audit đối kháng, CI xanh trên HEAD f40e9ca
+- Vá H-01/H-02, M-01..M-12 (treasury key/rate limit, omnichannel scope, einvoice scope, kho `warehouse_record`, OTP, khoá hàng, POST-only 24 endpoint). Còn mở: M-04, M-06, M-10, M-13 một phần, L-01..L-08 (D-012).
+- Live E2E 103/103 pass (giờ địa phương, D-013). `verify_all --skip-mutation` exit 0 (cổng 1,2,3,6 PASS); bản đầy đủ có mutation exit 0.
+- CI HEAD f40e9ca: tla, nginx-validate, frappe-integration, mutation-crosscheck, verify đều pass (2 run). Sửa fixture kho thật (04185c7) và retries=1 trên CI cho spec mock (f40e9ca).
+- Quét secret: không có file .env/.local/storageState/vapid/pem/key được track; không khớp mẫu khoá. Chưa deploy production.
