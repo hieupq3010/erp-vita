@@ -1,10 +1,20 @@
 name: ci-cd
 on:
+  # Giảm phút Actions: không chạy cho mỗi lần push lên feat/** (đã có pull_request chạy khi mở PR,
+  # trước đây một lần push vào nhánh có PR chạy cả push lẫn pull_request, tốn gấp đôi).
   push:
-    branches: [main, "feat/**"]
+    branches: [main]
     tags: ["v*"]
+    paths-ignore: ["**.md", "docs/**"]
   pull_request:
+    paths-ignore: ["**.md", "docs/**"]
   workflow_dispatch:
+
+# Có lần chạy mới trên cùng nhánh/PR thì hủy lần chạy cũ đang dở. Riêng main không hủy
+# (canary-deploy dùng kết quả của lần chạy trên main).
+concurrency:
+  group: ci-cd-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 # Quyền tối thiểu cho GITHUB_TOKEN: các job chỉ cần đọc mã; cache/upload-artifact dùng dịch vụ runtime riêng, không cần thêm quyền.
 permissions:
